@@ -1,0 +1,100 @@
+# Car Log
+
+A personal and family app for tracking the running costs of vehicles: fuel and charging, other expenses, and when servicing is due.
+
+## People and access
+
+**User**:
+A person with an account in the app. Each **User** owns their own **Vehicles** and cannot see anyone else's.
+_Avoid_: Account, member, customer
+
+**Admin**:
+A **User** who also manages other **Users'** accounts: approving, rejecting, creating, disabling and changing **Roles**. An **Admin** cannot reset anyone's password; **Users** do that themselves by email. An **Admin** cannot see other **Users'** **Vehicles** or records. The first **User** ever registered becomes an **Admin**.
+_Avoid_: Superuser, owner
+
+**Role**:
+The level of access a **User** has: **User** or **Admin**.
+
+**Registration**:
+How a new person gets an account on their own: they verify their email, then choose a username and password, then wait for **Approval**. **Registration** can be turned off for the whole app.
+_Avoid_: Sign-up
+
+**Approval**:
+An **Admin** accepting a newly registered **User**. Until approved, the account is **Pending** and cannot be used. The first **User** ever registered needs no **Approval**.
+
+**Pending**:
+The state of a registered account that has verified its email but has not yet been approved.
+
+**Active**:
+The state of an account that can log in and use the app.
+
+**Disabled**:
+The state of an account an **Admin** has turned off. It cannot log in, but its data is kept.
+_Avoid_: Blocked, banned, deleted
+
+## Vehicles
+
+**Vehicle**:
+A car, motorbike or other vehicle owned by exactly one **User**. It has one profile picture and one or more **Fuels**.
+_Avoid_: Car, auto
+
+**Fuel**:
+One kind of energy a **Vehicle** can use, from a fixed list, each with a fixed unit: Petrol (L), Diesel (L), LPG (L), CNG (kg), Electricity (kWh), Hydrogen (kg).
+_Avoid_: Fuel type, energy type
+
+**Import**:
+Bringing a **User's** **Vehicles**, **Refuelings** and **Expenses** over from the old Refueling Log app into their account. It only adds new **Vehicles**, and either everything is imported or nothing is.
+_Avoid_: Migration, sync
+
+**Odometer reading**:
+The total distance on a **Vehicle**, in km, when a record was made. Across all of a **Vehicle's** **Refuelings** and **Expenses**, a later record never has a lower reading.
+_Avoid_: Mileage, km state
+
+## Refueling
+
+**Refueling**:
+One time a **Fuel** was added to a **Vehicle**, including charging with electricity. It has the amount added, the total cost and an **Odometer reading**. Only one **Refueling** per **Vehicle**, **Fuel** and date and time.
+_Avoid_: Fill-up, charging, charge, tanking, fuel expense
+
+**Full tank**:
+A mark on a **Refueling** meaning the tank was filled up completely, or the battery was charged to its usual target level. **Consumption** is measured only between two **Full tank** **Refuelings**.
+
+**Missed refueling**:
+A mark on a **Refueling** saying at least one earlier **Refueling** was not recorded. **Consumption** is not measured across it.
+
+**Unit price**:
+The cost of one unit of **Fuel** on a **Refueling**, worked out as the total cost divided by the amount.
+_Avoid_: Price per liter
+
+**Consumption**:
+How much of one **Fuel** a **Vehicle** used per 100 km. For a **Vehicle** with more than one **Fuel** it is only an estimate.
+_Avoid_: Fuel economy, efficiency, mileage
+
+**Cost per 100 km**:
+What a **Vehicle** cost to run per 100 km, counting all of its **Fuels**.
+
+## Expenses and servicing
+
+**Expense**:
+A cost for a **Vehicle** other than a **Refueling**, such as insurance, tyres or a repair. It has one **Category**, a price and, optionally, a description and an **Odometer reading**.
+_Avoid_: Cost, payment
+
+**Category**:
+A group for **Expenses**, defined by the **User** separately for each **Vehicle**. A new **Vehicle** has no **Categories**. A **Category** can only be deleted when it has no **Expenses**.
+_Avoid_: Expense type, tag
+
+**Service interval**:
+How often a **Category** should be recorded again, given as a distance, a length of time, or both. Whichever runs out first counts. It is measured from the latest **Expense** in that **Category**, and the time part is given in months.
+_Avoid_: Maintenance schedule, reminder
+
+**Service status**:
+Where a **Category** with a **Service interval** stands: **OK**, **Due soon**, **Overdue** or **Never recorded**. Every status except **OK** means the **Category** needs attention.
+
+**Due soon**:
+A **Service interval** that will run out within 1 000 km or 30 days.
+
+**Overdue**:
+A **Service interval** that has already run out.
+
+**Never recorded**:
+A **Category** that has a **Service interval** but no **Expenses** yet.
