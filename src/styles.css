@@ -1,0 +1,5 @@
+@import 'tailwindcss';
+@import '@tfilo/tope-ui/theme.css';
+@import '@tfilo/tope-ui/base.css';
+
+@source '../node_modules/@tfilo/tope-ui/dist';

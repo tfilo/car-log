@@ -1,0 +1,74 @@
+{
+    "name": "car-log-2",
+    "description": "Personal car expense tracker developed with help of AI tools",
+    "license": "MIT",
+    "author": {
+        "name": "Tomáš Filo",
+        "email": "tfilosk@gmail.com",
+        "url": "https://github.com/tfilo/"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/tfilo/car-log-2.git"
+    },
+    "bugs": {
+        "url": "https://github.com/tfilo/car-log-2/issues"
+    },
+    "homepage": "https://github.com/tfilo/car-log-2#readme",
+    "version": "1.0.0",
+    "type": "module",
+    "sideEffects": false,
+    "scripts": {
+        "dev": "vite dev",
+        "build": "vite build",
+        "start": "node .output/server/index.mjs",
+        "lint": "eslint './src/**/*.{js,jsx,ts,tsx}'",
+        "lint:fix": "eslint './src/**/*.{js,jsx,ts,tsx}' --fix",
+        "prettier": "prettier './src/**/*.{js,jsx,ts,tsx,json,md}' --check",
+        "prettier:fix": "prettier './src/**/*.{js,jsx,ts,tsx,json,md}' --write",
+        "prepare": "husky"
+    },
+    "engines": {
+        "node": ">=26.6.0"
+    },
+    "dependencies": {
+        "@tanstack/react-devtools": "0.10.15",
+        "@tanstack/react-form": "1.33.6",
+        "@tanstack/react-query": "5.108.5",
+        "@tanstack/react-query-devtools": "5.108.5",
+        "@tanstack/react-router": "1.170.46",
+        "@tanstack/react-router-devtools": "1.167.4",
+        "@tanstack/react-router-ssr-query": "1.167.3",
+        "@tanstack/react-start": "1.170.0",
+        "@tfilo/tope-ui": "1.2.0",
+        "i18next": "27.2.11",
+        "nitro": "3.0.261103-rc",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+        "react-i18next": "18.0.3",
+        "zod": "4.6.7"
+    },
+    "devDependencies": {
+        "@eslint/js": "10.0.1",
+        "@rolldown/plugin-babel": "0.3.2",
+        "@tailwindcss/vite": "4.3.5",
+        "@tanstack/eslint-plugin-query": "5.108.5",
+        "@types/node": "26.6.11",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "@vitejs/plugin-react": "6.3.1",
+        "babel-plugin-react-compiler": "1.0.0",
+        "eslint-config-prettier": "10.1.9",
+        "eslint-plugin-react-hooks": "7.1.1",
+        "eslint-plugin-react-refresh": "0.5.8",
+        "eslint-plugin-tailwindcss": "4.4.0",
+        "globals": "17.15.0",
+        "husky": "9.1.7",
+        "lint-staged": "17.6.3",
+        "prettier-plugin-tailwindcss": "0.8.1",
+        "tailwindcss": "4.3.5",
+        "typescript": "6.0.3",
+        "typescript-eslint": "8.74.0",
+        "vite": "8.4.1"
+    }
+}

@@ -1,0 +1,7 @@
+.output
+.tanstack
+.husky
+node_modules
+public
+package-lock.json
+src/routeTree.gen.ts
