@@ -47,8 +47,9 @@ export async function waitForEmail(address: string, { timeout = 10_000 } = {}): 
 
 /** Returns the first link in an email's HTML whose URL starts with `prefix`, e.g. the app's verification link. */
 export function findLink(email: Email, prefix: string): string {
-    const link = [...email.html.matchAll(/href="([^"]+)"/g)]
-        .map((match) => match[1].replaceAll('&amp;', '&'))
+    // Double-quoted, single-quoted or unquoted href values.
+    const link = [...email.html.matchAll(/href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)]
+        .map((match) => (match[1] ?? match[2] ?? match[3]).replaceAll('&amp;', '&'))
         .find((href) => href.startsWith(prefix));
     if (!link) {
         throw new Error(`Email "${email.subject}" has no link starting with ${prefix}`);

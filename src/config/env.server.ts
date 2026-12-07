@@ -39,7 +39,10 @@ const envSchema = z
         path: ['SMTP_PASSWORD']
     });
 
-/** Validates raw environment variables. Throws one error that lists every missing or invalid variable. */
+/**
+ * Validates raw environment variables. Throws one error that lists every missing or invalid variable.
+ * The SMTP_USER/SMTP_PASSWORD pairing is checked only once every variable is valid on its own.
+ */
 export function parseEnv(source: Record<string, string | undefined>): Env {
     const result = envSchema.safeParse(source);
     if (!result.success) {

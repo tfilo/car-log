@@ -28,14 +28,18 @@ export default defineConfig({
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 1 : 0,
     reporter: process.env.CI ? 'github' : 'list',
-    globalSetup: './e2e/global-setup.ts',
     use: {
         baseURL,
         trace: 'retain-on-failure'
     },
     projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
     webServer: {
-        command: 'npm run build && node .output/server/index.mjs',
+        // Migrates here, not in globalSetup: Playwright starts the web server before globalSetup runs.
+        // In CI it serves the build the pipeline already made, so the tested build is the shipped one.
+        // Locally it rebuilds first, which overwrites .output.
+        command: process.env.CI
+            ? 'npx prisma migrate deploy && node .output/server/index.mjs'
+            : 'npx prisma migrate deploy && npm run build && node .output/server/index.mjs',
         url: baseURL,
         env: e2eEnv,
         reuseExistingServer: false,

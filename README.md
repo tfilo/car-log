@@ -40,7 +40,7 @@ Run scripts with `npm run <script>` from the repository root.
 
 ### Environment variables
 
-All configuration is read and validated in one place, `src/config/env.server.ts`. If a variable is missing or invalid, the server refuses to start and lists every problem. For development, copy `.env.example` to `.env`; the dev server and `npm start` read it. In containers, set the variables in the environment.
+All configuration is read and validated in one place, `src/config/env.server.ts`. If a variable is missing or invalid, the server refuses to start and lists every problem. The check that `SMTP_USER` and `SMTP_PASSWORD` are set together runs only once every other variable is valid, so it can show up on a later start. For development, copy `.env.example` to `.env`; the dev server and `npm start` read it. In containers, set the variables in the environment.
 
 | Variable               | Required | Description                                                                                     | Example                                            |
 | ---------------------- | -------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -80,6 +80,8 @@ npm test                   # Vitest against carlog_test; migrates it first and e
 npx playwright install chromium   # once
 npm run test:e2e           # builds the app, starts it on port 3100 against carlog_e2e and MailDev, runs Playwright
 ```
+
+`npm run test:e2e` builds into `.output`, the same folder `npm start` serves, so it replaces any build you made before. Run `npm run build` again before `npm start` if you need your own build. With `CI` set, it skips the build and tests the existing `.output`, so a pipeline runs `npm run build` once, then tests and ships that same build.
 
 Override the test databases with `TEST_DATABASE_URL` and `E2E_DATABASE_URL`, and MailDev with `MAILDEV_URL`. In Playwright tests, read emails with the helpers in `e2e/maildev.ts`.
 
