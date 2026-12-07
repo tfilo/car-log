@@ -50,7 +50,7 @@ export default defineConfig([
     },
     {
         // Tests, test helpers and config files outside src/ run in Node.js.
-        files: ['**/*.{js,ts}'],
+        files: ['**/*.{js,mjs,cjs,ts,mts,cts}'],
         ignores: ['src/**'],
         languageOptions: {
             globals: globals.node

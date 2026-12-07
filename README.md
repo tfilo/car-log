@@ -10,25 +10,25 @@ Development and CI run on Linux and macOS only. Windows is not supported.
 
 Run scripts with `npm run <script>` from the repository root.
 
-| Script          | Description                                                 |
-| --------------- | ----------------------------------------------------------- |
-| `dev`           | Generate the Prisma client and start the development server |
-| `build`         | Generate the Prisma client and build the application        |
-| `start`         | Start the production build (reads `.env` if present)        |
-| `typecheck`     | Generate the Prisma client and run the TypeScript compiler  |
-| `lint`          | Check ESLint rules across the repository                    |
-| `lint:fix`      | Fix ESLint issues across the repository                     |
-| `prettier`      | Check formatting across the repository                      |
-| `prettier:fix`  | Format every file in the repository                         |
-| `test`          | Run the Vitest unit and integration tests once              |
-| `test:watch`    | Run the Vitest tests in watch mode                          |
-| `test:e2e`      | Build the app and run the Playwright browser tests          |
-| `services:up`   | Start PostgreSQL and MailDev with Docker Compose            |
-| `services:down` | Stop the Compose services (data is kept)                    |
-| `db:generate`   | Generate the Prisma client into `src/generated/prisma`      |
-| `db:migrate`    | Create and apply a migration in development                 |
-| `db:deploy`     | Apply pending migrations (no new migrations are created)    |
-| `prepare`       | Configure Husky hooks                                       |
+| Script          | Description                                                     |
+| --------------- | --------------------------------------------------------------- |
+| `dev`           | Generate the Prisma client and start the development server     |
+| `build`         | Generate the Prisma client and build the application            |
+| `start`         | Start the production build (reads `.env` if present)            |
+| `typecheck`     | Generate the Prisma client and run the TypeScript compiler      |
+| `lint`          | Check ESLint rules across the repository                        |
+| `lint:fix`      | Fix ESLint issues across the repository                         |
+| `prettier`      | Check formatting across the repository                          |
+| `prettier:fix`  | Format every file in the repository                             |
+| `test`          | Run the Vitest unit and integration tests once                  |
+| `test:watch`    | Run the Vitest tests in watch mode                              |
+| `test:e2e`      | Build the app (unless `CI` is set) and run the Playwright tests |
+| `services:up`   | Start PostgreSQL and MailDev with Docker Compose                |
+| `services:down` | Stop the Compose services (data is kept)                        |
+| `db:generate`   | Generate the Prisma client into `src/generated/prisma`          |
+| `db:migrate`    | Create and apply a migration in development                     |
+| `db:deploy`     | Apply pending migrations (no new migrations are created)        |
+| `prepare`       | Configure Husky hooks                                           |
 
 ### Main technologies
 
