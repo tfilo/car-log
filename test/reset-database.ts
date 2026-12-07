@@ -7,6 +7,6 @@ export async function resetDatabase(db: PrismaClient) {
     if (tables.length === 0) {
         return;
     }
-    const list = tables.map(({ tablename }) => `"public"."${tablename}"`).join(', ');
-    await db.$executeRawUnsafe(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
+    const tableList = tables.map(({ tablename }) => `"public"."${tablename}"`).join(', ');
+    await db.$executeRawUnsafe(`TRUNCATE TABLE ${tableList} RESTART IDENTITY CASCADE`);
 }

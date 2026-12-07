@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
 
 // Vitest runs against the `carlog_test` database from compose.yaml (override with TEST_DATABASE_URL).
@@ -21,7 +23,7 @@ export default defineConfig({
             SMTP_HOST: 'localhost',
             SMTP_PORT: '1025',
             SMTP_FROM: 'Denník vozidla <noreply@localhost>',
-            UPLOAD_DIR: './uploads-test'
+            UPLOAD_DIR: join(tmpdir(), 'car-log-vitest-uploads')
         }
     }
 });

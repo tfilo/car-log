@@ -45,19 +45,19 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
     if (!result.success) {
         throw new Error(`Invalid environment configuration:\n${z.prettifyError(result.error)}`);
     }
-    const value = result.data;
+    const parsed = result.data;
     return {
-        databaseUrl: value.DATABASE_URL,
-        registrationEnabled: value.REGISTRATION_ENABLED,
-        appUrl: value.APP_URL,
+        databaseUrl: parsed.DATABASE_URL,
+        registrationEnabled: parsed.REGISTRATION_ENABLED,
+        appUrl: parsed.APP_URL,
         smtp: {
-            host: value.SMTP_HOST,
-            port: value.SMTP_PORT,
-            user: value.SMTP_USER,
-            password: value.SMTP_PASSWORD,
-            from: value.SMTP_FROM
+            host: parsed.SMTP_HOST,
+            port: parsed.SMTP_PORT,
+            user: parsed.SMTP_USER,
+            password: parsed.SMTP_PASSWORD,
+            from: parsed.SMTP_FROM
         },
-        uploadDir: value.UPLOAD_DIR
+        uploadDir: parsed.UPLOAD_DIR
     };
 }
 

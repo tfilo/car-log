@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 // Playwright runs against the built app on its own port, using the `carlog_e2e` database and MailDev from compose.yaml.
@@ -13,7 +15,7 @@ export const e2eEnv = {
     SMTP_USER: '',
     SMTP_PASSWORD: '',
     SMTP_FROM: 'Denník vozidla <noreply@localhost>',
-    UPLOAD_DIR: './uploads-e2e',
+    UPLOAD_DIR: join(tmpdir(), 'car-log-e2e-uploads'),
     PORT: String(port)
 };
 

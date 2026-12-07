@@ -6,7 +6,5 @@ node_modules
 !.env.example
 src/generated
 uploads
-uploads-test
-uploads-e2e
 test-results
 playwright-report

@@ -16,19 +16,20 @@ enum Role {
   ADMIN
 }
 
-enum AccountState {
+enum UserState {
   PENDING
   ACTIVE
   DISABLED
 }
 
 model User {
-  id           String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  username     String       @unique
-  email        String       @unique
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  // citext: unique regardless of letter case.
+  username     String    @unique @db.Citext
+  email        String    @unique @db.Citext
   passwordHash String
-  role         Role         @default(USER)
-  state        AccountState @default(PENDING)
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  role         Role      @default(USER)
+  state        UserState @default(PENDING)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 }
