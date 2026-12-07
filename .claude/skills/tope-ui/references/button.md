@@ -91,10 +91,7 @@ type ButtonProps<T extends ElementType> = {
     className?: string;
     as?: T;
     ref?: RefObject<unknown | null>;
-} & Omit<
-    React.ComponentPropsWithRef<T>,
-    'children' | 'variant' | 'icon' | 'textDecoration' | 'showChildren' | 'additionalClassName' | 'className' | 'as'
->;
+} & Omit<React.ComponentPropsWithRef<T>, 'children' | 'variant' | 'icon' | 'textDecoration' | 'showChildren' | 'additionalClassName' | 'className' | 'as'>;
 ```
 
 ## Testing

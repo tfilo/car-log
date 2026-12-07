@@ -27,7 +27,7 @@ import { PencilIcon, TrashIcon } from '@heroicons/react/16/solid';
     ]}
 >
     Actions
-</Dropdown>;
+</Dropdown>
 ```
 
 Icon-only "dots" menu. There are no children, so give the trigger an accessible name with `aria-label` or `title`:
@@ -44,7 +44,7 @@ import { EllipsisVerticalIcon } from '@heroicons/react/16/solid';
         'aria-label': 'More actions'
     }}
     options={[{ label: 'Edit', onClick: () => edit(id) }]}
-/>;
+/>
 ```
 
 ## Props

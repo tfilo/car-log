@@ -108,7 +108,7 @@ All test ids are derived from the `data-testid` prop. In the table `{testid}` is
 | Element                                                  | data-testid / selector |
 | -------------------------------------------------------- | ---------------------- |
 | Checkbox input (visually hidden), use it to assert state | `{testid}`             |
-| Switch track (visible, click it to toggle)               | `{testid}_switch`      |
+| Switch track (visible, click it to toggle)               | `{testid}_switch`   |
 | Label text (only when `label` is set)                    | `{testid}_label`       |
 | Validator error message (`idx` is zero-based)            | `{testid}_error_{idx}` |
 | Message from the `error` prop                            | `{testid}_error_0`     |
