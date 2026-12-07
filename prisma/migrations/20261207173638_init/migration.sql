@@ -15,8 +15,8 @@ CREATE TABLE "User" (
     "passwordHash" TEXT NOT NULL,
     "role" "Role" NOT NULL DEFAULT 'USER',
     "state" "UserState" NOT NULL DEFAULT 'PENDING',
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "createdAt" TIMESTAMP(0) NOT NULL,
+    "updatedAt" TIMESTAMP(0) NOT NULL,
 
     CONSTRAINT "User_pkey" PRIMARY KEY ("id")
 );

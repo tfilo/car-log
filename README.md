@@ -85,7 +85,7 @@ Override the test databases with `TEST_DATABASE_URL` and `E2E_DATABASE_URL`, and
 
 The databases are created only when the `postgres-data` volume is new. To start from scratch, run `docker compose down -v`.
 
-After changing `prisma/schema.prisma`, run `npm run db:migrate -- --name <change>` to create a migration. Every primary key uses `@default(dbgenerated("uuidv7()")) @db.Uuid`.
+After changing `prisma/schema.prisma`, run `npm run db:migrate -- --name <change>` to create a migration. Every primary key uses `@default(dbgenerated("uuidv7()")) @db.Uuid`. Every date and time, system timestamps included, is `DateTime @db.Timestamp(0)` with no default, holding wall-clock time (ADR-0001); convert values with `toDbDateTime`/`fromDbDateTime` from `src/date-time.server.ts`.
 
 ### CI/CD Pipeline
 
