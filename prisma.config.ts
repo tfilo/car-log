@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { defineConfig } from 'prisma/config';
+import { defineConfig, env } from 'prisma/config';
 
 // The Prisma CLI does not read .env on its own. In containers the variables come from the environment.
 if (existsSync('.env')) {
@@ -14,6 +14,6 @@ export default defineConfig({
     datasource: {
         // Not `env('DATABASE_URL')`: that throws when the variable is missing, and `prisma generate`
         // (run by build, test and dev) loads this config but needs no database.
-        url: process.env.DATABASE_URL
+        url: env('DATABASE_URL')
     }
 });
