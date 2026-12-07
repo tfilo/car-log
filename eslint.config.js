@@ -9,7 +9,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import pluginQuery from '@tanstack/eslint-plugin-query';
 
 export default defineConfig([
-    globalIgnores(['node_modules', '.tanstack', '.output', 'src/routeTree.gen.ts', 'src/generated']),
+    globalIgnores(['node_modules', '.tanstack', '.output', 'src/routeTree.gen.ts', 'src/generated', 'test-results', 'playwright-report']),
     eslintPluginTailwindcss.configs['flat/recommended'] || eslintPluginTailwindcss.configs.recommended,
     {
         settings: {
@@ -39,8 +39,21 @@ export default defineConfig([
             pluginQuery.configs['flat/recommended']
         ],
         languageOptions: {
-            ecmaVersion: 2020,
+            ecmaVersion: 2020
+        }
+    },
+    {
+        files: ['src/**/*.{js,jsx,ts,tsx}'],
+        languageOptions: {
             globals: globals.browser
+        }
+    },
+    {
+        // Tests, test helpers and config files outside src/ run in Node.js.
+        files: ['**/*.{js,ts}'],
+        ignores: ['src/**'],
+        languageOptions: {
+            globals: globals.node
         }
     }
 ]);

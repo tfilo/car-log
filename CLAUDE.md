@@ -11,3 +11,7 @@ The five default roles, each label named after its role (`needs-triage`, `needs-
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` plus `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Code review
+
+When reviewing a change, apply the rules in `CODING_STANDARDS.md` at the repo root.

@@ -27,7 +27,8 @@ export default defineConfig({
     workers: 1,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 1 : 0,
-    reporter: process.env.CI ? 'github' : 'list',
+    // In CI the HTML report is kept so the pipeline can upload it when a test fails.
+    reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
     use: {
         baseURL,
         trace: 'retain-on-failure'

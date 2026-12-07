@@ -4,6 +4,8 @@ Car-log-2 is a personal and family vehicle expense tracker with a Slovak user in
 
 ## For developers
 
+Development and CI run on Linux and macOS only. Windows is not supported.
+
 ### npm scripts
 
 Run scripts with `npm run <script>` from the repository root.
@@ -14,10 +16,10 @@ Run scripts with `npm run <script>` from the repository root.
 | `build`         | Generate the Prisma client and build the application        |
 | `start`         | Start the production build (reads `.env` if present)        |
 | `typecheck`     | Generate the Prisma client and run the TypeScript compiler  |
-| `lint`          | Check ESLint rules                                          |
-| `lint:fix`      | Fix ESLint issues                                           |
-| `prettier`      | Check source formatting                                     |
-| `prettier:fix`  | Format source files                                         |
+| `lint`          | Check ESLint rules across the repository                    |
+| `lint:fix`      | Fix ESLint issues across the repository                     |
+| `prettier`      | Check formatting across the repository                      |
+| `prettier:fix`  | Format every file in the repository                         |
 | `test`          | Run the Vitest unit and integration tests once              |
 | `test:watch`    | Run the Vitest tests in watch mode                          |
 | `test:e2e`      | Build the app and run the Playwright browser tests          |
@@ -91,7 +93,22 @@ After changing `prisma/schema.prisma`, run `npm run db:migrate -- --name <change
 
 ### CI/CD Pipeline
 
-TODO
+GitHub Actions runs `.github/workflows/ci.yml` on every pull request and on every push to `main`. A newer push to the same branch or pull request cancels the run it replaces. The workflow needs no repository secrets, so it also runs on pull requests from forks.
+
+One job on Ubuntu with Node.js 26 runs these steps in order. Each check is its own step, so a red run names the check that failed:
+
+1. **Install:** `npm ci` from the lockfile, with the npm cache restored.
+2. **Lint:** `npm run lint` over the whole repository; any error or warning fails.
+3. **Format check:** `npm run prettier` over the whole repository.
+4. **Typecheck:** `npm run typecheck`.
+5. **Start services:** `npm run services:up` starts PostgreSQL and MailDev from `compose.yaml`, the same services used locally.
+6. **Unit tests:** `npm test` (Vitest against `carlog_test`).
+7. **Build:** `npm run build` with no `DATABASE_URL` and no `.env`, so a build that needs a database fails.
+8. **E2E:** `npm run test:e2e` (Playwright against `carlog_e2e` and MailDev). With `CI` set it serves the `.output` from the build step, so the tested build is the shipped build.
+
+When the e2e step fails, the Playwright report and test results (traces included) are uploaded as the `playwright-report` artifact.
+
+The pre-commit hook runs ESLint and Prettier on staged files only. The typecheck, the tests and the build run in CI. Deployment is not part of the pipeline yet.
 
 ### Naming conventions
 
