@@ -19,19 +19,30 @@
     "type": "module",
     "sideEffects": false,
     "scripts": {
-        "dev": "vite dev",
-        "build": "vite build",
-        "start": "node .output/server/index.mjs",
+        "dev": "prisma generate && vite dev",
+        "build": "prisma generate && vite build",
+        "start": "node --env-file-if-exists=.env .output/server/index.mjs",
+        "typecheck": "prisma generate && tsc --noEmit",
         "lint": "eslint './src/**/*.{js,jsx,ts,tsx}'",
         "lint:fix": "eslint './src/**/*.{js,jsx,ts,tsx}' --fix",
         "prettier": "prettier './src/**/*.{js,jsx,ts,tsx,json,md}' --check",
         "prettier:fix": "prettier './src/**/*.{js,jsx,ts,tsx,json,md}' --write",
+        "test": "prisma generate && vitest run",
+        "test:watch": "prisma generate && vitest",
+        "test:e2e": "playwright test",
+        "services:up": "docker compose up -d --wait",
+        "services:down": "docker compose down",
+        "db:generate": "prisma generate",
+        "db:migrate": "prisma migrate dev",
+        "db:deploy": "prisma migrate deploy",
         "prepare": "husky"
     },
     "engines": {
         "node": ">=26.6.0"
     },
     "dependencies": {
+        "@prisma/adapter-pg": "7.10.1",
+        "@prisma/client": "7.10.1",
         "@tanstack/react-devtools": "0.10.15",
         "@tanstack/react-form": "1.33.6",
         "@tanstack/react-query": "5.108.5",
@@ -43,6 +54,7 @@
         "@tfilo/tope-ui": "1.2.0",
         "i18next": "27.2.11",
         "nitro": "3.0.261103-rc",
+        "pg": "8.23.1",
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "react-i18next": "18.0.3",
@@ -50,10 +62,12 @@
     },
     "devDependencies": {
         "@eslint/js": "10.0.1",
+        "@playwright/test": "1.65.2",
         "@rolldown/plugin-babel": "0.3.2",
         "@tailwindcss/vite": "4.3.5",
         "@tanstack/eslint-plugin-query": "5.108.5",
         "@types/node": "26.6.11",
+        "@types/pg": "8.23.1",
         "@types/react": "19.3.3",
         "@types/react-dom": "19.3.0",
         "@vitejs/plugin-react": "6.3.1",
@@ -66,9 +80,11 @@
         "husky": "9.1.7",
         "lint-staged": "17.6.3",
         "prettier-plugin-tailwindcss": "0.8.1",
+        "prisma": "7.10.1",
         "tailwindcss": "4.3.5",
         "typescript": "6.0.3",
         "typescript-eslint": "8.74.0",
-        "vite": "8.4.1"
+        "vite": "8.4.1",
+        "vitest": "5.1.2"
     }
 }

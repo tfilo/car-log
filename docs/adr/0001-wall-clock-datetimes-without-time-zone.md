@@ -11,3 +11,5 @@ Car Log is a personal and family app used in a single time zone, and the UI's `D
 - The odometer ordering check and the Refueling uniqueness rule compare plain wall-clock values.
 - A family travelling to another time zone will record local times there, so a few records may look slightly out of order. This is accepted.
 - Do not use `Date`, or helpers such as `toISOString`, that interpret the value as UTC or local time. Format and parse the stored string directly.
+- The same rule covers system timestamps such as `createdAt` and `updatedAt`: they are `timestamp(0) without time zone` too, written by the services from their explicit `now`, with no database or Prisma defaults (`now()`, `@updatedAt`), because those would record UTC rather than wall-clock time.
+- Prisma reads and writes these columns only as a JS `Date`. `src/date-time.server.ts` is the single exception to the rule above: it converts between the string and Prisma's `Date`, using UTC purely as a neutral carrier, so no time zone shifts the value. No other code handles a `Date`.

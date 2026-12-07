@@ -8,16 +8,25 @@ Car-log-2 is a personal and family vehicle expense tracker with a Slovak user in
 
 Run scripts with `npm run <script>` from the repository root.
 
-| Script         | Description              |
-| -------------- | ------------------------ |
-| `dev`          | start development server |
-| `build`        | build application        |
-| `start`        | Start production build   |
-| `lint`         | Check ESLint rules       |
-| `lint:fix`     | Fix ESLint issues        |
-| `prettier`     | Check source formatting  |
-| `prettier:fix` | Format source files      |
-| `prepare`      | Configure Husky hooks    |
+| Script          | Description                                                 |
+| --------------- | ----------------------------------------------------------- |
+| `dev`           | Generate the Prisma client and start the development server |
+| `build`         | Generate the Prisma client and build the application        |
+| `start`         | Start the production build (reads `.env` if present)        |
+| `typecheck`     | Generate the Prisma client and run the TypeScript compiler  |
+| `lint`          | Check ESLint rules                                          |
+| `lint:fix`      | Fix ESLint issues                                           |
+| `prettier`      | Check source formatting                                     |
+| `prettier:fix`  | Format source files                                         |
+| `test`          | Run the Vitest unit and integration tests once              |
+| `test:watch`    | Run the Vitest tests in watch mode                          |
+| `test:e2e`      | Build the app and run the Playwright browser tests          |
+| `services:up`   | Start PostgreSQL and MailDev with Docker Compose            |
+| `services:down` | Stop the Compose services (data is kept)                    |
+| `db:generate`   | Generate the Prisma client into `src/generated/prisma`      |
+| `db:migrate`    | Create and apply a migration in development                 |
+| `db:deploy`     | Apply pending migrations (no new migrations are created)    |
+| `prepare`       | Configure Husky hooks                                       |
 
 ### Main technologies
 
@@ -25,17 +34,60 @@ Run scripts with `npm run <script>` from the repository root.
 - **Data and forms:** TanStack Query, TanStack Form, and Zod.
 - **Database:** PostgreSQL 19 and Prisma with the PostgreSQL adapter.
 - **Interface:** `@tfilo/tope-ui`, Tailwind CSS, and i18next; Slovak translations, English source and documentation.
-- **Charts and maps:** Recharts, Leaflet, Leaflet.markercluster, and OpenStreetMap tiles.
-- **Server utilities:** Node.js native Argon2id, Sharp images, Nodemailer/Handlebars email, and CSV/ZIP libraries.
+- **Charts:** Recharts.
+- **Server utilities:** Node.js native Argon2id, Sharp images, and Nodemailer/Handlebars email.
 - **Tooling:** Vitest, Playwright, ESLint, Prettier, Docker Compose, and GitHub Actions.
 
 ### Environment variables
 
-TODO
+All configuration is read and validated in one place, `src/config/env.server.ts`. If a variable is missing or invalid, the server refuses to start and lists every problem. The check that `SMTP_USER` and `SMTP_PASSWORD` are set together runs only once every other variable is valid, so it can show up on a later start. For development, copy `.env.example` to `.env`; the dev server and `npm start` read it. In containers, set the variables in the environment.
+
+| Variable               | Required | Description                                                                                     | Example                                            |
+| ---------------------- | -------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `DATABASE_URL`         | yes      | PostgreSQL connection URL                                                                       | `postgresql://carlog:carlog@localhost:5432/carlog` |
+| `REGISTRATION_ENABLED` | yes      | `true` or `false`. Whether visitors can register on their own                                   | `true`                                             |
+| `APP_URL`              | yes      | Public base URL of the app, used to build links in emails                                       | `https://car-log.example.com`                      |
+| `SMTP_HOST`            | yes      | SMTP server host                                                                                | `smtp.example.com`                                 |
+| `SMTP_PORT`            | yes      | SMTP server port                                                                                | `587`                                              |
+| `SMTP_USER`            | no       | SMTP user name. Leave empty, together with `SMTP_PASSWORD`, for a server without authentication | `mailer`                                           |
+| `SMTP_PASSWORD`        | no       | SMTP password. Required when `SMTP_USER` is set                                                 | `secret`                                           |
+| `SMTP_FROM`            | yes      | Sender of all emails. Quote it in `.env` when it contains spaces or `<>`                        | `"Denník vozidla <noreply@example.com>"`           |
+| `UPLOAD_DIR`           | yes      | Directory for uploaded vehicle pictures, outside the public folder                              | `/data/uploads`                                    |
+
+> **Keep `REGISTRATION_ENABLED=true` for the first run.** The first account ever registered becomes the Admin. Once it exists, you can turn Registration off and add other users from the Používatelia page.
 
 ### Development with Compose
 
-TODO
+`compose.yaml` runs the services the app needs for development and testing:
+
+- **PostgreSQL 19** on `localhost:5432` (user and password `carlog`). On first start it creates three databases: `carlog` for development, `carlog_test` for Vitest and `carlog_e2e` for Playwright.
+- **MailDev 2.2.1**: SMTP on `localhost:1025`, web UI and REST API on <http://localhost:1080>. Every email the app sends lands here.
+
+First run:
+
+```sh
+npm ci
+cp .env.example .env
+npm run services:up        # docker compose up -d --wait
+npm run db:deploy          # apply migrations to the development database
+npm run dev                # http://localhost:3000
+```
+
+Tests need the Compose services running:
+
+```sh
+npm test                   # Vitest against carlog_test; migrates it first and empties every table before each test
+npx playwright install chromium   # once
+npm run test:e2e           # builds the app, starts it on port 3100 against carlog_e2e and MailDev, runs Playwright
+```
+
+`npm run test:e2e` builds into `.output`, the same folder `npm start` serves, so it replaces any build you made before. Run `npm run build` again before `npm start` if you need your own build. With `CI` set, it skips the build and tests the existing `.output`, so a pipeline runs `npm run build` once, then tests and ships that same build.
+
+Override the test databases with `TEST_DATABASE_URL` and `E2E_DATABASE_URL`, and MailDev with `MAILDEV_URL`. In Playwright tests, read emails with the helpers in `e2e/maildev.ts`.
+
+The databases are created only when the `postgres-data` volume is new. To start from scratch, run `docker compose down -v`.
+
+After changing `prisma/schema.prisma`, run `npm run db:migrate -- --name <change>` to create a migration. Every primary key uses `@default(dbgenerated("uuidv7()")) @db.Uuid`. Every date and time, system timestamps included, is `DateTime @db.Timestamp(0)` with no default, holding wall-clock time (ADR-0001); convert values with `toDbDateTime`/`fromDbDateTime` from `src/date-time.server.ts`.
 
 ### CI/CD Pipeline
 
