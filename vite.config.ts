@@ -5,10 +5,6 @@ import tailwindcss from '@tailwindcss/vite';
 import { nitro } from 'nitro/vite';
 import { defineConfig } from 'vite';
 
-if (!process.env.DATABASE_URL) {
-    throw new Error('TEMP breakage: build requires DATABASE_URL');
-}
-
 export default defineConfig({
     server: {
         port: 3000
