@@ -19,5 +19,3 @@ export function toDbDateTime(value: string): Date {
 export function fromDbDateTime(value: Date): string {
     return value.toISOString().slice(0, 19);
 }
-
-export const typeBreakage: number = 'not a number';
