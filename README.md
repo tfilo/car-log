@@ -67,7 +67,10 @@ All configuration is read and validated in one place, `src/config/env.server.ts`
 
 First run:
 
+`@tfilo/tope-ui` is installed from GitHub Packages, which needs a token even for public packages. Create a [personal access token (classic)](https://github.com/settings/tokens) with the `read:packages` scope and export it as `NODE_AUTH_TOKEN` before installing; `.npmrc` reads it from the environment. Keep the token out of the repository, for example in your shell profile.
+
 ```sh
+export NODE_AUTH_TOKEN=<your token>   # needed by npm ci and npm install
 npm ci
 cp .env.example .env
 npm run services:up        # docker compose up -d --wait
@@ -93,11 +96,11 @@ After changing `prisma/schema.prisma`, run `npm run db:migrate -- --name <change
 
 ### CI/CD Pipeline
 
-GitHub Actions runs `.github/workflows/ci.yml` on every pull request and on every push to `main`. A newer push to the same branch or pull request cancels the run it replaces. The workflow needs no repository secrets, so it also runs on pull requests from forks.
+GitHub Actions runs `.github/workflows/ci.yml` on every pull request and on every push to `main`. A newer push to the same branch or pull request cancels the run it replaces. The workflow needs no repository secrets.
 
 One job on Ubuntu with Node.js 26 runs these steps in order. Each check is its own step, so a red run names the check that failed:
 
-1. **Install:** `npm ci` from the lockfile, with the npm cache restored.
+1. **Install:** `npm ci` from the lockfile, with the npm cache restored. The workflow's `GITHUB_TOKEN` (with `packages: read`) authenticates to GitHub Packages; the package grants this repository read access.
 2. **Lint:** `npm run lint` over the whole repository; any error or warning fails.
 3. **Format check:** `npm run prettier` over the whole repository.
 4. **Typecheck:** `npm run typecheck`.
