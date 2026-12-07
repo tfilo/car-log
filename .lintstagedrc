@@ -1,3 +1,4 @@
 {
-    "*.{js,jsx,ts,tsx}": ["npx eslint --max-warnings 0 --no-warn-ignored", "npx prettier --check"]
+    "*.{js,jsx,ts,tsx}": "npx eslint --max-warnings 0 --no-warn-ignored",
+    "*": "npx prettier --check --ignore-unknown"
 }

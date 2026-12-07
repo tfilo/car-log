@@ -6,3 +6,6 @@ public
 package-lock.json
 src/routeTree.gen.ts
 src/generated
+test-results
+playwright-report
+.claude/skills
