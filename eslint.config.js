@@ -9,7 +9,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import pluginQuery from '@tanstack/eslint-plugin-query';
 
 export default defineConfig([
-    globalIgnores(['node_modules', '.tanstack', '.output', 'src/routeTree.gen.ts']),
+    globalIgnores(['node_modules', '.tanstack', '.output', 'src/routeTree.gen.ts', 'src/generated']),
     eslintPluginTailwindcss.configs['flat/recommended'] || eslintPluginTailwindcss.configs.recommended,
     {
         settings: {

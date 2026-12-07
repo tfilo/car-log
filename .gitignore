@@ -4,3 +4,9 @@ node_modules
 .env
 .env.*
 !.env.example
+src/generated
+uploads
+uploads-test
+uploads-e2e
+test-results
+playwright-report

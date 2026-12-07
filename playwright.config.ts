@@ -1,0 +1,42 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// Playwright runs against the built app on its own port, using the `carlog_e2e` database and MailDev from compose.yaml.
+const port = 3100;
+const baseURL = `http://localhost:${port}`;
+
+export const e2eEnv = {
+    DATABASE_URL: process.env.E2E_DATABASE_URL ?? 'postgresql://carlog:carlog@localhost:5432/carlog_e2e',
+    REGISTRATION_ENABLED: 'true',
+    APP_URL: baseURL,
+    SMTP_HOST: 'localhost',
+    SMTP_PORT: '1025',
+    SMTP_USER: '',
+    SMTP_PASSWORD: '',
+    SMTP_FROM: 'Denník vozidla <noreply@localhost>',
+    UPLOAD_DIR: './uploads-e2e',
+    PORT: String(port)
+};
+
+export default defineConfig({
+    testDir: './e2e',
+    testMatch: '**/*.spec.ts',
+    // Tests share one database and one MailDev inbox.
+    fullyParallel: false,
+    workers: 1,
+    forbidOnly: !!process.env.CI,
+    retries: process.env.CI ? 1 : 0,
+    reporter: process.env.CI ? 'github' : 'list',
+    globalSetup: './e2e/global-setup.ts',
+    use: {
+        baseURL,
+        trace: 'retain-on-failure'
+    },
+    projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+    webServer: {
+        command: 'npm run build && node .output/server/index.mjs',
+        url: baseURL,
+        env: e2eEnv,
+        reuseExistingServer: false,
+        timeout: 180_000
+    }
+});
