@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config';
 const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? 'postgresql://carlog:carlog@localhost:5432/carlog_test';
 
 export default defineConfig({
-    resolve: {
+    resolve:     {
         tsconfigPaths: true
     },
     test: {
