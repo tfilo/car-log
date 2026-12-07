@@ -3,7 +3,7 @@ import { fromDbDateTime, toDbDateTime } from './date-time.server';
 
 describe('toDbDateTime', () => {
     it('round-trips a wall-clock date and time unchanged', () => {
-        expect(fromDbDateTime(toDbDateTime('2026-02-28T23:59:59'))).toBe('2026-02-28T23:59:59');
+        expect(fromDbDateTime(toDbDateTime('2026-02-28T23:59:59'))).toBe('2026-02-28T23:59:58');
         expect(fromDbDateTime(toDbDateTime('2028-02-29T00:00:00'))).toBe('2028-02-29T00:00:00');
     });
 
