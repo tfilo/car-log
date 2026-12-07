@@ -150,26 +150,26 @@ export interface DateTimeInputProps
 
 All test ids are derived from the `data-testid` prop. In the table `{testid}` is the value passed to `data-testid`; without the prop no test ids are rendered.
 
-| Element                                                                         | data-testid                                          |
-| ------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Input element                                                                   | `{testid}`                                           |
-| Label                                                                           | `{testid}_label`                                     |
-| Validation / `error` message (`idx` is zero-based)                              | `{testid}_error_{idx}`                               |
-| Open/close calendar button                                                      | `{testid}_btn`                                       |
-| Calendar popover (always in the DOM, content only while open)                   | `{testid}_calendar`                                  |
-| Previous button (previous month in day view, previous year in month/year view)  | `{testid}_calendar_prev_btn`                         |
-| Middle button, shows month and year; cycles day, month and year view            | `{testid}_calendar_middle_btn`                       |
-| Next button (next month in day view, next year in month/year view)              | `{testid}_calendar_next_btn`                         |
-| Day table                                                                       | `{testid}_calendar_day_table`                        |
-| Day table header cell (`dd` is first two characters of the localized day name)  | `{testid}_calendar_day_table_header_{dd}`            |
-| Day button (`date` is 1-31, `weekday` is 0 = Sunday to 6 = Saturday)            | `{testid}_calendar_day_table_body_{date}_{weekday}_btn` |
-| Day button of previous/next month filler (disabled)                             | `{testid}_calendar_day_table_body_{date}_null_btn`   |
-| Month list                                                                      | `{testid}_calendar_month_list`                       |
-| Month button (`month` is 0 = January to 11 = December)                          | `{testid}_calendar_month_list_item_{month}_btn`      |
-| Year list                                                                       | `{testid}_calendar_year_list`                        |
-| Year button (`year` is 1900-2100)                                               | `{testid}_calendar_year_list_item_{year}_btn`        |
-| Time list (`dateTime` only)                                                     | `{testid}_calendar_time_list`                        |
-| Time slot button (`minutes` since midnight, e.g. `570` is 09:30)                | `{testid}_calendar_time_list_item_{minutes}_btn`     |
+| Element                                                                        | data-testid                                             |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| Input element                                                                  | `{testid}`                                              |
+| Label                                                                          | `{testid}_label`                                        |
+| Validation / `error` message (`idx` is zero-based)                             | `{testid}_error_{idx}`                                  |
+| Open/close calendar button                                                     | `{testid}_btn`                                          |
+| Calendar popover (always in the DOM, content only while open)                  | `{testid}_calendar`                                     |
+| Previous button (previous month in day view, previous year in month/year view) | `{testid}_calendar_prev_btn`                            |
+| Middle button, shows month and year; cycles day, month and year view           | `{testid}_calendar_middle_btn`                          |
+| Next button (next month in day view, next year in month/year view)             | `{testid}_calendar_next_btn`                            |
+| Day table                                                                      | `{testid}_calendar_day_table`                           |
+| Day table header cell (`dd` is first two characters of the localized day name) | `{testid}_calendar_day_table_header_{dd}`               |
+| Day button (`date` is 1-31, `weekday` is 0 = Sunday to 6 = Saturday)           | `{testid}_calendar_day_table_body_{date}_{weekday}_btn` |
+| Day button of previous/next month filler (disabled)                            | `{testid}_calendar_day_table_body_{date}_null_btn`      |
+| Month list                                                                     | `{testid}_calendar_month_list`                          |
+| Month button (`month` is 0 = January to 11 = December)                         | `{testid}_calendar_month_list_item_{month}_btn`         |
+| Year list                                                                      | `{testid}_calendar_year_list`                           |
+| Year button (`year` is 1900-2100)                                              | `{testid}_calendar_year_list_item_{year}_btn`           |
+| Time list (`dateTime` only)                                                    | `{testid}_calendar_time_list`                           |
+| Time slot button (`minutes` since midnight, e.g. `570` is 09:30)               | `{testid}_calendar_time_list_item_{minutes}_btn`        |
 
 Typing the value into the input is the most stable way to set a date in tests. Use the default format unless `inputFormat` is customized.
 

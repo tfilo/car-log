@@ -115,19 +115,19 @@ Validation is done by TanStack Form validators on the field. `required` is visua
 
 ## Props
 
-| Prop          | Type                                                         | Required | Default                | Description                                                                                                                                                 |
-| ------------- | ------------------------------------------------------------ | -------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `label`       | `string`                                                     | No       | -                      | Label rendered above the input and linked to it via `htmlFor`.                                                                                              |
-| `required`    | `boolean`                                                    | No       | `false`                | **Visual only**: shows a red asterisk and sets the native `required` attribute. It does not validate in TanStack Form.                                      |
-| `error`       | `string`                                                     | No       | -                      | Externally provided error message. When set (not `undefined`), it **replaces** the field validation errors. Leave it `undefined` to show validator errors. |
-| `type`        | `InputHTMLAttributes<HTMLInputElement>['type']`              | No       | native default (text)  | Native input type. `'number'` stores `number \| null`, other types store `string`.                                                                          |
-| `startAction` | `InputActionProps \| InputActionProps[]`                     | No       | -                      | Icons or icon buttons displayed before the text. See [Actions](#actions).                                                                                   |
-| `endAction`   | `InputActionProps \| InputActionProps[]`                     | No       | -                      | Icons or icon buttons displayed after the text. See [Actions](#actions).                                                                                    |
-| `disabled`    | `boolean`                                                    | No       | `false`                | Disables the input and all actions. Styled as disabled.                                                                                                     |
-| `readOnly`    | `boolean`                                                    | No       | `false`                | Native read-only input. Actions stay enabled.                                                                                                               |
-| `id`          | `string`                                                     | No       | `input-{useId()}`      | DOM id of the input (the label points to it). Used as is, without prefix.                                                                                   |
-| `data-testid` | `string`                                                     | No       | -                      | Base test id, all inner elements derive their test id from it. See [Testing](#testing).                                                                     |
-| other props   | `InputHTMLAttributes<HTMLInputElement>`                      | No       | -                      | Spread to the inner `<input>`, e.g. `placeholder`, `min`, `max`, `step`, `maxLength`, `autoComplete`, `inputMode`, `aria-*`, `onKeyDown`.                   |
+| Prop          | Type                                            | Required | Default               | Description                                                                                                                                                |
+| ------------- | ----------------------------------------------- | -------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `label`       | `string`                                        | No       | -                     | Label rendered above the input and linked to it via `htmlFor`.                                                                                             |
+| `required`    | `boolean`                                       | No       | `false`               | **Visual only**: shows a red asterisk and sets the native `required` attribute. It does not validate in TanStack Form.                                     |
+| `error`       | `string`                                        | No       | -                     | Externally provided error message. When set (not `undefined`), it **replaces** the field validation errors. Leave it `undefined` to show validator errors. |
+| `type`        | `InputHTMLAttributes<HTMLInputElement>['type']` | No       | native default (text) | Native input type. `'number'` stores `number \| null`, other types store `string`.                                                                         |
+| `startAction` | `InputActionProps \| InputActionProps[]`        | No       | -                     | Icons or icon buttons displayed before the text. See [Actions](#actions).                                                                                  |
+| `endAction`   | `InputActionProps \| InputActionProps[]`        | No       | -                     | Icons or icon buttons displayed after the text. See [Actions](#actions).                                                                                   |
+| `disabled`    | `boolean`                                       | No       | `false`               | Disables the input and all actions. Styled as disabled.                                                                                                    |
+| `readOnly`    | `boolean`                                       | No       | `false`               | Native read-only input. Actions stay enabled.                                                                                                              |
+| `id`          | `string`                                        | No       | `input-{useId()}`     | DOM id of the input (the label points to it). Used as is, without prefix.                                                                                  |
+| `data-testid` | `string`                                        | No       | -                     | Base test id, all inner elements derive their test id from it. See [Testing](#testing).                                                                    |
+| other props   | `InputHTMLAttributes<HTMLInputElement>`         | No       | -                     | Spread to the inner `<input>`, e.g. `placeholder`, `min`, `max`, `step`, `maxLength`, `autoComplete`, `inputMode`, `aria-*`, `onKeyDown`.                  |
 
 Props that are always overridden internally even if passed: `name` (taken from the field), `value`, `onChange`, `onBlur`. Do not pass `className`, it would replace the library's input styling.
 
@@ -135,12 +135,12 @@ Props that are always overridden internally even if passed: `name` (taken from t
 
 Each action is an object:
 
-| Field      | Type                           | Required | Description                                                                                                         |
-| ---------- | ------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------- |
-| `icon`     | `Icon`                         | Yes      | Icon component, e.g. from `@heroicons/react/16/solid`.                                                              |
-| `title`    | `string`                       | Yes      | Accessible name and tooltip of the action.                                                                          |
-| `onClick`  | `() => void \| Promise<void>`  | No       | When set, the action is a button. Without it, the action is a non-interactive icon.                                 |
-| `disabled` | `boolean`                      | No       | Disables the button. Always disabled when the input is `disabled`.                                                  |
+| Field      | Type                          | Required | Description                                                                         |
+| ---------- | ----------------------------- | -------- | ----------------------------------------------------------------------------------- |
+| `icon`     | `Icon`                        | Yes      | Icon component, e.g. from `@heroicons/react/16/solid`.                              |
+| `title`    | `string`                      | Yes      | Accessible name and tooltip of the action.                                          |
+| `onClick`  | `() => void \| Promise<void>` | No       | When set, the action is a button. Without it, the action is a non-interactive icon. |
+| `disabled` | `boolean`                     | No       | Disables the button. Always disabled when the input is `disabled`.                  |
 
 Do not pass `_idx` and `_position`, they are internal.
 
@@ -183,13 +183,13 @@ export interface InputProps
 
 All test ids are derived from the `data-testid` prop. In the table `{testid}` is the value passed to `data-testid`; without the prop no test ids are rendered.
 
-| Element                                                         | data-testid                   |
-| --------------------------------------------------------------- | ----------------------------- |
-| Input element                                                   | `{testid}`                    |
-| Label                                                           | `{testid}_label`              |
-| Validation / `error` message (`idx` is zero-based)              | `{testid}_error_{idx}`        |
-| Start action, button or icon (`idx` is zero-based)              | `{testid}_start_action_{idx}` |
-| End action, button or icon (`idx` is zero-based)                | `{testid}_end_action_{idx}`   |
+| Element                                            | data-testid                   |
+| -------------------------------------------------- | ----------------------------- |
+| Input element                                      | `{testid}`                    |
+| Label                                              | `{testid}_label`              |
+| Validation / `error` message (`idx` is zero-based) | `{testid}_error_{idx}`        |
+| Start action, button or icon (`idx` is zero-based) | `{testid}_start_action_{idx}` |
+| End action, button or icon (`idx` is zero-based)   | `{testid}_end_action_{idx}`   |
 
 Cypress example, typing a value and clicking an action:
 

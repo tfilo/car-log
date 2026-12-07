@@ -25,7 +25,13 @@ Important: must be rendered inside `<form.AppForm>`.
 - It does not need to be rendered inside `form.AppField`.
 
 ```tsx
-<form onSubmit={(e) => { e.preventDefault(); form.handleSubmit(); }} noValidate>
+<form
+    onSubmit={(e) => {
+        e.preventDefault();
+        form.handleSubmit();
+    }}
+    noValidate
+>
     {/* fields */}
     <form.AppForm>
         <form.ResetButton data-testid='reset'>Reset</form.ResetButton>
