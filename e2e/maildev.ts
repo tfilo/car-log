@@ -45,11 +45,20 @@ export async function waitForEmail(address: string, { timeout = 10_000 } = {}): 
     return found!;
 }
 
+/** Decodes the character references a template engine writes into attributes, e.g. `&amp;` and Handlebars' `&#x3D;` for `=`. */
+function decodeCharacterReferences(value: string): string {
+    return value
+        .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+        .replace(/&#(\d+);/g, (_, decimal: string) => String.fromCodePoint(Number(decimal)))
+        .replaceAll('&quot;', '"')
+        .replaceAll('&amp;', '&');
+}
+
 /** Returns the first link in an email's HTML whose URL starts with `prefix`, e.g. the app's verification link. */
 export function findLink(email: Email, prefix: string): string {
     // Double-quoted, single-quoted or unquoted href values.
     const link = [...email.html.matchAll(/href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)]
-        .map((match) => (match[1] ?? match[2] ?? match[3]).replaceAll('&amp;', '&'))
+        .map((match) => decodeCharacterReferences(match[1] ?? match[2] ?? match[3]))
         .find((href) => href.startsWith(prefix));
     if (!link) {
         throw new Error(`Email "${email.subject}" has no link starting with ${prefix}`);

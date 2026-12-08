@@ -58,6 +58,10 @@ All configuration is read and validated in one place, `src/config/env.server.ts`
 
 > **Keep `REGISTRATION_ENABLED=true` for the first run.** The first account ever registered becomes the Admin. Once it exists, you can turn Registration off and add other users from the Používatelia page.
 
+> **Serve the app over HTTPS.** The session cookie is `Secure`, so browsers send it only over HTTPS (and to `http://localhost` during development). Without HTTPS nobody can stay logged in.
+
+> **Set `TZ` to your time zone**, for example `TZ=Europe/Bratislava`. Dates and times are stored as local wall-clock time (ADR-0001), and the server takes "now" from its own time zone, which is UTC in most containers.
+
 ### Development with Compose
 
 `compose.yaml` runs the services the app needs for development and testing:

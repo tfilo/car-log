@@ -9,3 +9,5 @@ src/generated
 test-results
 playwright-report
 .claude/skills
+# Prettier's Handlebars parser drops <!DOCTYPE html> from email templates.
+src/mail/templates

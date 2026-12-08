@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { renderEmail } from './mailer.server';
+
+/** The first href in the HTML, with character references decoded as a browser or mail client would. */
+function firstHref(html: string): string | undefined {
+    return /href="([^"]*)"/
+        .exec(html)?.[1]
+        .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+        .replaceAll('&amp;', '&');
+}
+
+describe('renderEmail', () => {
+    it('renders the Slovak verification email, with a Slovak subject and the link as a clickable address', () => {
+        const link = 'https://car-log.example.com/register/verify?token=abc_DEF-123';
+
+        const rendered = renderEmail({ to: 'jana@example.com', template: 'registration-verification', variables: { link } });
+
+        expect(rendered.subject).toBe('Overenie e-mailovej adresy');
+        expect(firstHref(rendered.html)).toBe(link);
+        expect(rendered.html).toContain('24 hodín');
+        expect(rendered.html).toMatch(/^<!DOCTYPE html>/);
+    });
+
+    it('escapes variables, so they cannot inject markup', () => {
+        const rendered = renderEmail({
+            to: 'jana@example.com',
+            template: 'registration-verification',
+            variables: { link: 'https://x.example/"><script>alert(1)</script>' }
+        });
+
+        expect(rendered.html).not.toContain('<script>');
+        expect(rendered.html).toContain('&lt;script&gt;');
+    });
+});
