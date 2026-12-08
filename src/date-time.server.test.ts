@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, addHours, fromDbDateTime, toDbDateTime } from './date-time.server';
+import { addDays, addHours, fromDbDateTime, isReached, toDbDateTime } from './date-time.server';
 
 describe('toDbDateTime', () => {
     it('round-trips a wall-clock date and time unchanged', () => {
@@ -41,8 +41,26 @@ describe('addHours and addDays', () => {
         expect(addHours('2026-03-28T02:30:00', 24)).toBe('2026-03-29T02:30:00');
     });
 
-    it.each(['2026-02-30T10:00:00', '2026-01-01', 'yesterday'])('rejects the invalid date and time %s', (value) => {
+    it.each([
+        '2026-02-30T10:00:00',
+        '2026-13-01T10:00:00',
+        '2026-01-01T25:00:00',
+        '2026-01-01',
+        '2026-01-01T10:00:00:00',
+        '2026-01-01T10:00:00Z',
+        'yesterday'
+    ])('rejects the invalid date and time %s', (value) => {
         expect(() => addHours(value, 1)).toThrow(`Expected a valid date and time as YYYY-MM-DDTHH:mm:ss, got "${value}"`);
         expect(() => addDays(value, 1)).toThrow(`Expected a valid date and time as YYYY-MM-DDTHH:mm:ss, got "${value}"`);
+    });
+});
+
+describe('isReached', () => {
+    it('is reached at the moment itself and after it, not one second before', () => {
+        const deadline = toDbDateTime('2026-12-09T10:00:00');
+
+        expect(isReached(deadline, '2026-12-09T09:59:59')).toBe(false);
+        expect(isReached(deadline, '2026-12-09T10:00:00')).toBe(true);
+        expect(isReached(deadline, '2027-01-01T00:00:00')).toBe(true);
     });
 });

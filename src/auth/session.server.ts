@@ -1,5 +1,5 @@
 import { db } from '../db.server';
-import { addDays, fromDbDateTime, toDbDateTime } from '../date-time.server';
+import { addDays, isReached, toDbDateTime } from '../date-time.server';
 import { UserState } from '../generated/prisma/client';
 import type { LoginInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
@@ -10,7 +10,8 @@ import { generateToken, hashToken } from './token.server';
 /** A session ends this many days after it was last used. */
 export const SESSION_DAYS = 30;
 
-const sessionUserSelect = { id: true, username: true, email: true, role: true } as const;
+/** The User columns a SessionUser is read from. */
+export const sessionUserSelect = { id: true, username: true, email: true, role: true } as const;
 
 /**
  * Checks a username or email and a password, and starts a session for an Active User.
@@ -57,8 +58,7 @@ export async function resolveSession(token: string, now: string): Promise<{ user
     if (!session) {
         return null;
     }
-    // Wall-clock strings in one fixed format compare correctly as text.
-    if (fromDbDateTime(session.expiresAt) <= now) {
+    if (isReached(session.expiresAt, now)) {
         await db.session.deleteMany({ where: { id: session.id } });
         return null;
     }

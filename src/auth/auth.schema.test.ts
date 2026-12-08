@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { emailSchema, passwordSchema, registrationCompleteSchema, usernameSchema } from './auth.schema';
+import {
+    emailSchema,
+    loginSchema,
+    passwordSchema,
+    registrationCompleteSchema,
+    registrationTokenSchema,
+    usernameSchema
+} from './auth.schema';
 
 function errorsOf(schema: z.ZodType, value: unknown): string[] {
     const result = schema.safeParse(value);
@@ -76,5 +83,38 @@ describe('registrationCompleteSchema', () => {
         const result = registrationCompleteSchema.safeParse({ ...valid, passwordConfirmation: 'Abcdefghij13' });
 
         expect(result.error?.issues).toMatchObject([{ path: ['passwordConfirmation'], message: 'Heslá sa nezhodujú.' }]);
+    });
+});
+
+describe('loginSchema', () => {
+    it('accepts a username or an email and trims the identifier', () => {
+        expect(loginSchema.parse({ identifier: ' jana ', password: 'x' })).toEqual({ identifier: 'jana', password: 'x' });
+    });
+
+    it.each([
+        [{ identifier: '', password: 'x' }, 'identifier'],
+        [{ identifier: '   ', password: 'x' }, 'identifier'],
+        [{ identifier: 'jana', password: '' }, 'password']
+    ])('rejects %j as missing its %s', (value, field) => {
+        expect(loginSchema.safeParse(value).error?.issues).toMatchObject([{ path: [field], message: 'Toto pole je povinné.' }]);
+    });
+
+    it.each([
+        [{ identifier: 'a'.repeat(255), password: 'x' }, 'identifier'],
+        [{ identifier: 'jana', password: 'a'.repeat(129) }, 'password'],
+        [{ identifier: 42, password: 'x' }, 'identifier'],
+        [{ identifier: 'jana' }, 'password']
+    ])('rejects %j for its %s', (value, field) => {
+        expect(loginSchema.safeParse(value).error?.issues).toMatchObject([{ path: [field] }]);
+    });
+});
+
+describe('registrationTokenSchema', () => {
+    it('accepts a token from a link', () => {
+        expect(errorsOf(registrationTokenSchema, { token: 'abc_DEF-123' })).toEqual([]);
+    });
+
+    it.each([{ token: '' }, { token: 'a'.repeat(201) }, { token: 42 }, {}])('rejects %j', (value) => {
+        expect(errorsOf(registrationTokenSchema, value)).not.toEqual([]);
     });
 });

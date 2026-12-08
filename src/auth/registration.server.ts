@@ -1,10 +1,12 @@
 import { db } from '../db.server';
-import { addHours, fromDbDateTime, toDbDateTime } from '../date-time.server';
+import { addHours, isReached, toDbDateTime } from '../date-time.server';
 import { EmailVerificationPurpose, Role, UserState, type Prisma } from '../generated/prisma/client';
 import type { Mailer } from '../mail/mailer.types';
 import type { RegistrationCompleteInput, RegistrationStartInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
+import type { SessionUser } from './auth.types';
 import { hashPassword } from './password.server';
+import { sessionUserSelect } from './session.server';
 import { generateToken, hashToken } from './token.server';
 
 /** How long a verification link works. */
@@ -18,13 +20,7 @@ export type RegistrationDeps = {
 };
 
 /** The account Registration created. */
-export type RegisteredUser = {
-    id: string;
-    username: string;
-    email: string;
-    role: Role;
-    state: UserState;
-};
+export type RegisteredUser = SessionUser & { state: UserState };
 
 function assertRegistrationEnabled(deps: RegistrationDeps) {
     if (!deps.registrationEnabled) {
@@ -66,8 +62,7 @@ async function findUsableRegistrationToken(client: Prisma.TransactionClient, tok
     if (stored.usedAt) {
         throw new AuthError(AuthErrorCode.TOKEN_USED);
     }
-    // Wall-clock strings in one fixed format compare correctly as text.
-    if (fromDbDateTime(stored.expiresAt) <= now) {
+    if (isReached(stored.expiresAt, now)) {
         throw new AuthError(AuthErrorCode.TOKEN_EXPIRED);
     }
     return stored;
@@ -123,7 +118,7 @@ export async function completeRegistration(deps: RegistrationDeps, input: Regist
                 createdAt: toDbDateTime(now),
                 updatedAt: toDbDateTime(now)
             },
-            select: { id: true, username: true, email: true, role: true, state: true }
+            select: { ...sessionUserSelect, state: true }
         });
     });
 }

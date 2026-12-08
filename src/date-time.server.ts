@@ -41,3 +41,9 @@ export function wallClockNow(): string {
         `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
     );
 }
+
+/** Whether a moment read from a `timestamp(0)` column, such as an expiry, has been reached at the wall-clock `now`. */
+export function isReached(moment: Date, now: string): boolean {
+    // Wall-clock strings in one fixed format compare correctly as text.
+    return fromDbDateTime(moment) <= now;
+}
