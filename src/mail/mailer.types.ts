@@ -1,6 +1,7 @@
 /** The variables each email template needs, by template name. */
 export type EmailTemplates = {
     'registration-verification': { link: string };
+    'registration-account-exists': { loginLink: string };
 };
 
 /** One email for one recipient, rendered from a template. */

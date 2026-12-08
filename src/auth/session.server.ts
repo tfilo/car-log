@@ -68,10 +68,15 @@ export async function resolveSession(token: string, now: string): Promise<{ user
     }
 
     const expiresAt = addDays(now, SESSION_DAYS);
-    await db.session.update({
+    // updateMany, not update: a logout in another tab may delete the session after it was read,
+    // and then this request is simply logged out rather than failing.
+    const extended = await db.session.updateMany({
         where: { id: session.id },
         data: { expiresAt: toDbDateTime(expiresAt), lastUsedAt: toDbDateTime(now) }
     });
+    if (extended.count === 0) {
+        return null;
+    }
     return { user, expiresAt };
 }
 

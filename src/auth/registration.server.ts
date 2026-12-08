@@ -32,9 +32,15 @@ function assertRegistrationEnabled(deps: RegistrationDeps) {
 export async function startRegistration(deps: RegistrationDeps, input: RegistrationStartInput, now: string): Promise<void> {
     assertRegistrationEnabled(deps);
 
-    // The caller shows the same answer either way, so the form does not reveal which addresses have an account.
+    // An address that already has an account gets a login link instead. Sending an email either way keeps the answer
+    // and its timing the same, so the form does not reveal which addresses have an account.
     // The email column is citext, so this match ignores letter case.
     if (await db.user.findUnique({ where: { email: input.email }, select: { id: true } })) {
+        await deps.mailer.send({
+            to: input.email,
+            template: 'registration-account-exists',
+            variables: { loginLink: `${deps.appUrl}/login` }
+        });
         return;
     }
 
@@ -82,7 +88,9 @@ export async function checkRegistrationToken(deps: RegistrationDeps, token: stri
  */
 export async function completeRegistration(deps: RegistrationDeps, input: RegistrationCompleteInput, now: string): Promise<RegisteredUser> {
     assertRegistrationEnabled(deps);
-    // Hashing is slow on purpose, so it runs before the transaction opens.
+    // A made-up or used link is refused before the deliberately slow hashing, so it costs the server nothing.
+    await findUsableRegistrationToken(db, input.token, now);
+    // Hashing runs before the transaction opens, so the transaction stays short; the link is checked again inside it.
     const passwordHash = await hashPassword(input.password);
 
     return db.$transaction(async (tx) => {

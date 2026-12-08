@@ -65,12 +65,16 @@
             "EMAIL_TAKEN": "K tejto e-mailovej adrese už existuje účet.",
             "INVALID_CREDENTIALS": "Nesprávne používateľské meno, e-mail alebo heslo.",
             "ACCOUNT_PENDING": "Váš účet ešte čaká na schválenie správcom.",
-            "ACCOUNT_DISABLED": "Váš účet je deaktivovaný. Obráťte sa na správcu."
+            "ACCOUNT_DISABLED": "Váš účet je deaktivovaný. Obráťte sa na správcu.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
     },
     "email": {
         "registrationVerification": {
             "subject": "Overenie e-mailovej adresy"
+        },
+        "registrationAccountExists": {
+            "subject": "K vašej adrese už existuje účet"
         }
     }
 }

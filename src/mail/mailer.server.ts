@@ -3,18 +3,23 @@ import nodemailer from 'nodemailer';
 import { getEnv, type Env } from '../config/env.server';
 import { i18n } from '../i18n';
 import type { Email, EmailTemplates, Mailer } from './mailer.types';
+import skRegistrationAccountExists from './templates/sk/registration-account-exists.hbs?raw';
 import skRegistrationVerification from './templates/sk/registration-verification.hbs?raw';
 
 type TemplateName = keyof EmailTemplates;
 
 // Templates are bundled as text at build time, one folder per language.
 const templateSources: Record<string, Record<TemplateName, string>> = {
-    sk: { 'registration-verification': skRegistrationVerification }
+    sk: {
+        'registration-verification': skRegistrationVerification,
+        'registration-account-exists': skRegistrationAccountExists
+    }
 };
 
 // The i18next key of each template's subject.
 const subjectKeys: Record<TemplateName, string> = {
-    'registration-verification': 'email.registrationVerification.subject'
+    'registration-verification': 'email.registrationVerification.subject',
+    'registration-account-exists': 'email.registrationAccountExists.subject'
 };
 
 const compiled = new Map<string, Handlebars.TemplateDelegate>();

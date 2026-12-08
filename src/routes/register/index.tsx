@@ -5,6 +5,7 @@ import { Button, Flex, Page, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { getRegistrationEnabled, startRegistrationFn } from '../../auth/auth.functions';
 import { registrationStartSchema } from '../../auth/auth.schema';
+import { authErrorKey, runAuthAction } from '../../auth/run-auth-action';
 import { FormError } from '../../components/form-error';
 
 // Step 1 of Registration: the visitor enters an email and gets a verification link.
@@ -30,8 +31,8 @@ function RegisterPage() {
         validators: {
             onChange: registrationStartSchema,
             onSubmitAsync: async ({ value }) => {
-                const result = await startRegistrationFn({ data: value });
-                return result.ok ? undefined : t(`auth.errors.${result.error}`);
+                const result = await runAuthAction(() => startRegistrationFn({ data: value }));
+                return result.ok ? undefined : t(authErrorKey(result.error));
             }
         },
         onSubmit: ({ value }) => setSentTo(registrationStartSchema.parse(value).email)

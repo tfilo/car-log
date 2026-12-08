@@ -32,3 +32,15 @@ describe('renderEmail', () => {
         expect(rendered.html).toContain('&lt;script&gt;');
     });
 });
+
+describe('renderEmail for an address that already has an account', () => {
+    it('renders the Slovak notice with a login link', () => {
+        const loginLink = 'https://car-log.example.com/login';
+
+        const rendered = renderEmail({ to: 'jana@example.com', template: 'registration-account-exists', variables: { loginLink } });
+
+        expect(rendered.subject).toBe('K vašej adrese už existuje účet');
+        expect(firstHref(rendered.html)).toBe(loginLink);
+        expect(rendered.html).toMatch(/^<!DOCTYPE html>/);
+    });
+});

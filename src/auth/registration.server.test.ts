@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInMemoryMailer } from '../../test/in-memory-mailer';
+import type { Email } from '../mail/mailer.types';
 import { db } from '../db.server';
 import { toDbDateTime } from '../date-time.server';
 import { AuthErrorCode } from './auth.errors';
@@ -17,10 +18,18 @@ async function createUser(username: string, email: string) {
 
 const PASSWORD = 'Abcdefghij12';
 
+/** The verification link in an email, failing the test if the email is any other kind. */
+function verificationLink(email: Email | undefined): string {
+    if (email?.template !== 'registration-verification') {
+        throw new Error(`Expected a verification email, got ${JSON.stringify(email)}`);
+    }
+    return email.variables.link;
+}
+
 /** Starts Registration for `email` and returns the token from the emailed link. */
 async function registrationToken(deps: RegistrationDeps & { mailer: ReturnType<typeof createInMemoryMailer> }, email: string, now = NOW) {
     await startRegistration(deps, { email }, now);
-    return new URL(deps.mailer.sent.at(-1)!.variables.link).searchParams.get('token')!;
+    return new URL(verificationLink(deps.mailer.sent.at(-1))).searchParams.get('token')!;
 }
 
 function complete(deps: RegistrationDeps, token: string, username: string, now = NOW) {
@@ -40,7 +49,7 @@ describe('startRegistration', () => {
 
         expect(mailer.sent).toHaveLength(1);
         expect(mailer.sent[0]).toMatchObject({ to: 'jana@example.com', template: 'registration-verification' });
-        expect(mailer.sent[0].variables.link).toMatch(/^https:\/\/car-log\.example\.com\/register\/verify\?token=[A-Za-z0-9_-]{43}$/);
+        expect(verificationLink(mailer.sent[0])).toMatch(/^https:\/\/car-log\.example\.com\/register\/verify\?token=[A-Za-z0-9_-]{43}$/);
     });
 
     it('stores only a hash of the token, and creates no User before verification', async () => {
@@ -48,7 +57,7 @@ describe('startRegistration', () => {
 
         await startRegistration(deps, { email: 'jana@example.com' }, NOW);
 
-        const token = new URL(mailer.sent[0].variables.link).searchParams.get('token')!;
+        const token = new URL(verificationLink(mailer.sent[0])).searchParams.get('token')!;
         const [stored] = await db.emailVerificationToken.findMany();
         expect(stored.tokenHash).not.toContain(token);
         expect(stored.tokenHash).toMatch(/^[0-9a-f]{64}$/);
@@ -64,14 +73,18 @@ describe('startRegistration', () => {
         expect(mailer.sent).toEqual([]);
     });
 
-    // Answering the same way whether or not the address has an account keeps the form from revealing who is registered.
-    it('sends no link to an address that already has an account, ignoring letter case', async () => {
+    // Doing the same work either way (an email per request) keeps the form, and its response time,
+    // from revealing who is registered, and tells the real owner someone tried.
+    it('emails the owner a login link instead of a verification link when the address has an account, ignoring letter case', async () => {
         await createUser('jana', 'jana@example.com');
         const { mailer, deps } = setup();
 
         await startRegistration(deps, { email: 'Jana@Example.COM' }, NOW);
 
-        expect(mailer.sent).toEqual([]);
+        expect(mailer.sent).toEqual([
+            { to: 'Jana@Example.COM', template: 'registration-account-exists', variables: { loginLink: `${APP_URL}/login` } }
+        ]);
+        expect(await db.emailVerificationToken.count()).toBe(0);
     });
 });
 

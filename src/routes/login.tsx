@@ -7,6 +7,7 @@ import { getRegistrationEnabled, loginFn } from '../auth/auth.functions';
 import { loginSchema } from '../auth/auth.schema';
 import { safeRedirect } from '../auth/safe-redirect';
 import { usePasswordVisibility } from '../auth/use-password-visibility';
+import { authErrorKey, runAuthAction } from '../auth/run-auth-action';
 import { FormError } from '../components/form-error';
 
 export const Route = createFileRoute('/login')({
@@ -33,8 +34,8 @@ function LoginPage() {
         validators: {
             onChange: loginSchema,
             onSubmitAsync: async ({ value }) => {
-                const result = await loginFn({ data: value });
-                return result.ok ? undefined : t(`auth.errors.${result.error}`);
+                const result = await runAuthAction(() => loginFn({ data: value }));
+                return result.ok ? undefined : t(authErrorKey(result.error));
             }
         },
         onSubmit: async () => {

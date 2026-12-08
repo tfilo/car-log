@@ -8,6 +8,7 @@ import { checkRegistrationTokenFn, completeRegistrationFn } from '../../auth/aut
 import { AuthErrorCode } from '../../auth/auth.errors';
 import { registrationCompleteSchema } from '../../auth/auth.schema';
 import { usePasswordVisibility } from '../../auth/use-password-visibility';
+import { authErrorKey, runAuthAction } from '../../auth/run-auth-action';
 import { FormError } from '../../components/form-error';
 import { UserState } from '../../generated/prisma/enums';
 
@@ -54,12 +55,12 @@ function VerifyPage() {
         validators: {
             onChange: registrationCompleteSchema,
             onSubmitAsync: async ({ value }) => {
-                const result = await completeRegistrationFn({ data: value });
+                const result = await runAuthAction(() => completeRegistrationFn({ data: value }));
                 if (result.ok) {
                     created.current = result.value.state;
                     return undefined;
                 }
-                const message = t(`auth.errors.${result.error}`);
+                const message = t(authErrorKey(result.error));
                 return result.error === AuthErrorCode.USERNAME_TAKEN ? { fields: { username: message } } : message;
             }
         },
@@ -73,7 +74,7 @@ function VerifyPage() {
                 title={t('auth.verify.title')}
             >
                 <FormError
-                    message={t(`auth.errors.${check.error}`)}
+                    message={t(authErrorKey(check.error))}
                     data-testid='verify-error'
                 />
                 <Flex justify='start'>
