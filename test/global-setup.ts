@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process';
 import type { TestProject } from 'vitest/node';
+import { generatePrismaClient } from './generate-prisma-client';
 import { migrateDatabase } from './migrate-database';
 
 /**
@@ -7,11 +7,10 @@ import { migrateDatabase } from './migrate-database';
  * Vitest was started, then brings the test database up to the latest migration.
  */
 export default function setup(project: TestProject) {
+    generatePrismaClient();
     const databaseUrl = project.config.env.DATABASE_URL;
     if (!databaseUrl) {
         throw new Error('vitest.config.ts must set test.env.DATABASE_URL');
     }
-    // Needs no database: prisma.config.ts tolerates a missing DATABASE_URL.
-    execFileSync('npx', ['prisma', 'generate'], { stdio: 'pipe' });
     migrateDatabase(databaseUrl);
 }
