@@ -2,7 +2,7 @@
 
 ## When to use
 
-Use `Flex` for a **one-dimensional group of elements** with unified spacing: the buttons under a form, a stack of sections, a toolbar. Use it instead of writing `flex` classes by hand.
+Use `Flex` for a **one-dimensional group of elements** with unified spacing: the buttons under a form, a stack of sections, a toolbar. Use it instead of writing `flex` classes by hand. Use it to wrap buttons or other elements inside <Column>. For overal form layout use Grid and Column instead.
 
 - `direction='row'` (default) puts the children side by side, **aligned to the right** by default. This fits form buttons (submit, reset).
 - `direction='column'` stacks the children vertically.

@@ -24,6 +24,10 @@ enum UserState {
   DISABLED
 }
 
+enum EmailVerificationPurpose {
+  REGISTRATION
+}
+
 model User {
   id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   // citext: unique regardless of letter case.
@@ -34,4 +38,30 @@ model User {
   state        UserState @default(PENDING)
   createdAt    DateTime  @db.Timestamp(0)
   updatedAt    DateTime  @db.Timestamp(0)
+  sessions     Session[]
+}
+
+// A link sent by email to prove the address belongs to the person. Only a SHA-256 hash of its token is stored.
+model EmailVerificationToken {
+  id        String                   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tokenHash String                   @unique
+  email     String                   @db.Citext
+  purpose   EmailVerificationPurpose
+  expiresAt DateTime                 @db.Timestamp(0)
+  // Set when the token is used, so it works only once.
+  usedAt    DateTime?                @db.Timestamp(0)
+  createdAt DateTime                 @db.Timestamp(0)
+}
+
+// A logged-in browser. Only a SHA-256 hash of the cookie's token is stored.
+model Session {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tokenHash  String   @unique
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime @db.Timestamp(0)
+  lastUsedAt DateTime @db.Timestamp(0)
+  createdAt  DateTime @db.Timestamp(0)
+
+  @@index([userId])
 }

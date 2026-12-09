@@ -19,3 +19,31 @@ export function toDbDateTime(value: string): Date {
 export function fromDbDateTime(value: Date): string {
     return value.toISOString().slice(0, 19);
 }
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/** Adds whole hours to a wall-clock date and time. Daylight saving is ignored (ADR-0001). */
+export function addHours(value: string, hours: number): string {
+    return fromDbDateTime(new Date(toDbDateTime(value).getTime() + hours * HOUR_MS));
+}
+
+/** Adds whole days to a wall-clock date and time. Daylight saving is ignored (ADR-0001). */
+export function addDays(value: string, days: number): string {
+    return addHours(value, days * 24);
+}
+
+/** The server's current local wall-clock date and time, the `now` that server functions pass to services. */
+export function wallClockNow(): string {
+    const date = new Date();
+    const pad = (part: number) => String(part).padStart(2, '0');
+    return (
+        `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+        `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+    );
+}
+
+/** Whether a moment read from a `timestamp(0)` column, such as an expiry, has been reached at the wall-clock `now`. */
+export function isReached(moment: Date, now: string): boolean {
+    // Wall-clock strings in one fixed format compare correctly as text.
+    return fromDbDateTime(moment) <= now;
+}

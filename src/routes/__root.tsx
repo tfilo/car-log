@@ -1,16 +1,21 @@
 /* eslint-disable react-refresh/only-export-components */
 // src/routes/__root.tsx
 import { lazy, Suspense, type ReactNode } from 'react';
-import { Outlet, createRootRoute, HeadContent, Scripts, ClientOnly } from '@tanstack/react-router';
+import { Outlet, createRootRouteWithContext, HeadContent, Scripts, ClientOnly } from '@tanstack/react-router';
+import type { QueryClient } from '@tanstack/react-query';
 import { I18nextProvider } from 'react-i18next';
-import { Content, Header } from '@tfilo/tope-ui';
+import { Content } from '@tfilo/tope-ui';
 
+import { getCurrentUser } from '../auth/auth.functions';
+import { AppHeader } from '../components/app-header';
 import { i18n } from '../i18n';
 import '../styles.css';
 
 const Devtools = import.meta.env.DEV ? lazy(() => import('../devtools')) : () => null;
 
-export const Route = createRootRoute({
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+    // Runs on every navigation, so the current User (and the session's extension) is always fresh.
+    beforeLoad: async () => ({ user: await getCurrentUser() }),
     head: () => ({
         meta: [
             {
@@ -54,7 +59,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
             </head>
             <body className='text-default'>
                 <I18nextProvider i18n={i18n}>
-                    <Header /* menu={...} onLogout={...} */ />
+                    <AppHeader />
                     <Content>{children}</Content>
                     <ClientOnly>
                         <Suspense fallback={null}>
