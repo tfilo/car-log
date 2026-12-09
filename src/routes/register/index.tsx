@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useState } from 'react';
 import { Link, createFileRoute, redirect } from '@tanstack/react-router';
-import { Button, Flex, Page, useAppForm } from '@tfilo/tope-ui';
+import { Button, Column, Flex, Grid, Page, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { getRegistrationEnabled, startRegistrationFn } from '../../auth/auth.functions';
 import { registrationStartSchema } from '../../auth/auth.schema';
@@ -29,13 +29,21 @@ function RegisterPage() {
     const form = useAppForm({
         defaultValues: { email: '' },
         validators: {
-            onChange: registrationStartSchema,
-            onSubmitAsync: async ({ value }) => {
-                const result = await runAuthAction(() => startRegistrationFn({ data: value }));
-                return result.ok ? undefined : t(authErrorKey(result.error));
-            }
+            onChange: registrationStartSchema
         },
-        onSubmit: ({ value }) => setSentTo(registrationStartSchema.parse(value).email)
+        onSubmit: async ({ value, formApi }) => {
+            const result = await runAuthAction(() => startRegistrationFn({ data: value }));
+            if (!result.ok) {
+                formApi.setErrorMap({
+                    onSubmit: {
+                        form: t(authErrorKey(result.error)),
+                        fields: {}
+                    }
+                });
+                return;
+            }
+            setSentTo(registrationStartSchema.parse(value).email);
+        }
     });
 
     const backToLogin = (
@@ -56,8 +64,10 @@ function RegisterPage() {
                 data-testid='register'
                 title={t('auth.register.title')}
             >
-                <p data-testid='register-email-sent'>{t('auth.register.emailSent', { email: sentTo })}</p>
-                <Flex justify='start'>{backToLogin}</Flex>
+                <Section>
+                    <p data-testid='register-email-sent'>{t('auth.register.emailSent', { email: sentTo })}</p>
+                    <Flex justify='start'>{backToLogin}</Flex>
+                </Section>
             </Page>
         );
     }
@@ -74,28 +84,32 @@ function RegisterPage() {
                 data-testid='register'
                 title={t('auth.register.title')}
             >
-                <Flex direction='column'>
-                    <form.AppField name='email'>
-                        {(field) => (
-                            <field.Input
-                                data-testid='register-email'
-                                label={t('auth.register.email')}
-                                type='email'
-                                autoComplete='email'
-                                required
-                            />
-                        )}
-                    </form.AppField>
-                    <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                        {(error) => <FormError message={error} />}
-                    </form.Subscribe>
-                </Flex>
-                <Flex justify='between'>
-                    {backToLogin}
-                    <form.AppForm>
-                        <form.SubscribeButton data-testid='register-submit'>{t('auth.register.submit')}</form.SubscribeButton>
-                    </form.AppForm>
-                </Flex>
+                <Section>
+                    <Grid maxRows={1}>
+                        <Column>
+                            <form.AppField name='email'>
+                                {(field) => (
+                                    <field.Input
+                                        data-testid='register-email'
+                                        label={t('auth.register.email')}
+                                        type='email'
+                                        autoComplete='email'
+                                        required
+                                    />
+                                )}
+                            </form.AppField>
+                            <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
+                                {(error) => <FormError message={error} />}
+                            </form.Subscribe>
+                        </Column>
+                    </Grid>
+                    <Flex justify='between'>
+                        {backToLogin}
+                        <form.AppForm>
+                            <form.SubscribeButton data-testid='register-submit'>{t('auth.register.submit')}</form.SubscribeButton>
+                        </form.AppForm>
+                    </Flex>
+                </Section>
             </Page>
         </form>
     );

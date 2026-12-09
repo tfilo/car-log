@@ -62,7 +62,7 @@ export async function startRegistration(deps: RegistrationDeps, input: Registrat
 /** Throws unless the token is a Registration token that is unused and not yet expired. */
 async function findUsableRegistrationToken(client: Prisma.TransactionClient, token: string, now: string) {
     const stored = await client.emailVerificationToken.findUnique({ where: { tokenHash: hashToken(token) } });
-    if (!stored || stored.purpose !== EmailVerificationPurpose.REGISTRATION) {
+    if (stored?.purpose !== EmailVerificationPurpose.REGISTRATION) {
         throw new AuthError(AuthErrorCode.TOKEN_INVALID);
     }
     if (stored.usedAt) {
