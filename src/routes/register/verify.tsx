@@ -8,7 +8,8 @@ import { checkRegistrationTokenFn, completeRegistrationFn } from '../../auth/aut
 import { AuthErrorCode } from '../../auth/auth.errors';
 import { registrationCompleteSchema } from '../../auth/auth.schema';
 import { usePasswordVisibility } from '../../auth/use-password-visibility';
-import { authErrorKey, runAuthAction } from '../../auth/run-auth-action';
+import { authErrorKey } from '../../auth/auth-error-key';
+import { runAction } from '../../run-action';
 import { FormError } from '../../components/form-error';
 import { UserState } from '../../generated/prisma/enums';
 
@@ -56,7 +57,7 @@ function VerifyPage() {
             onChange: registrationCompleteSchema
         },
         onSubmit: async ({ value, formApi }) => {
-            const result = await runAuthAction(() => completeRegistrationFn({ data: value }));
+            const result = await runAction(() => completeRegistrationFn({ data: value }));
             if (!result.ok) {
                 const message = t(authErrorKey(result.error));
                 if (result.error === AuthErrorCode.USERNAME_TAKEN) {

@@ -14,7 +14,7 @@ Rules applied when reviewing a change.
 
 - **A write to a row that was read earlier, outside a transaction, still works when the row has been deleted in between.** Use `updateMany`/`deleteMany` and check the returned count, or catch Prisma's not-found error (`P2025`). For example, extending a **Session** that a logout in another tab has just deleted must log the request out, not fail.
 - **Anything a visitor who is not logged in can call answers the same way, in content and in timing, whether or not an account exists.** Do the same kind of work in both cases: **Registration**, for example, sends an email either way, a verification link or a "you already have an account" notice to the owner.
-- **Every form that calls a server function shows a translated message when the call fails for a reason other than a domain refusal.** The auth forms call through the `runAuthAction` wrapper, which turns unexpected failures into the `UNEXPECTED` message; other forms use the same wrapper, or a shared generalisation of it once one exists.
+- **Every form that calls a server function shows a translated message when the call fails for a reason other than a domain refusal.** Forms and buttons call server functions through the `runAction` wrapper (`src/run-action.ts`), which turns unexpected failures into the `UNEXPECTED` message.
 
 ## Forms
 

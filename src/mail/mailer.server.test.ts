@@ -44,3 +44,42 @@ describe('renderEmail for an address that already has an account', () => {
         expect(rendered.html).toMatch(/^<!DOCTYPE html>/);
     });
 });
+
+describe('renderEmail for Approval', () => {
+    it('renders the Slovak notice to Admins, naming the Pending account and linking to Používatelia', () => {
+        const usersLink = 'https://car-log.example.com/users';
+
+        const rendered = renderEmail({
+            to: 'jana@example.com',
+            template: 'account-pending',
+            variables: { username: 'peter', email: 'peter@example.com', usersLink }
+        });
+
+        expect(rendered.subject).toBe('Nový účet čaká na schválenie');
+        expect(firstHref(rendered.html)).toBe(usersLink);
+        expect(rendered.html).toContain('peter@example.com');
+        expect(rendered.html).toContain('<strong>peter</strong>');
+    });
+
+    it('renders the Slovak "account approved" email with a login link', () => {
+        const loginLink = 'https://car-log.example.com/login';
+
+        const rendered = renderEmail({
+            to: 'peter@example.com',
+            template: 'account-approved',
+            variables: { username: 'peter', loginLink }
+        });
+
+        expect(rendered.subject).toBe('Váš účet bol schválený');
+        expect(firstHref(rendered.html)).toBe(loginLink);
+        expect(rendered.html).toContain('<strong>peter</strong>');
+    });
+
+    it('renders the Slovak "account rejected" email without any link', () => {
+        const rendered = renderEmail({ to: 'peter@example.com', template: 'account-rejected', variables: { username: 'peter' } });
+
+        expect(rendered.subject).toBe('Váš účet nebol schválený');
+        expect(firstHref(rendered.html)).toBeUndefined();
+        expect(rendered.html).toContain('<strong>peter</strong>');
+    });
+});

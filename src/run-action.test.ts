@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AuthErrorCode } from './auth.errors';
-import { runAuthAction } from './run-auth-action';
+import { AuthErrorCode } from './auth/auth.errors';
+import { runAction } from './run-action';
 
-describe('runAuthAction', () => {
+describe('runAction', () => {
     it('passes a success or a refusal through unchanged', async () => {
-        await expect(runAuthAction(async () => ({ ok: true, value: 42 }))).resolves.toEqual({ ok: true, value: 42 });
-        await expect(runAuthAction(async () => ({ ok: false, error: AuthErrorCode.TOKEN_USED }))).resolves.toEqual({
+        await expect(runAction(async () => ({ ok: true, value: 42 }))).resolves.toEqual({ ok: true, value: 42 });
+        await expect(runAction(async () => ({ ok: false, error: AuthErrorCode.TOKEN_USED }))).resolves.toEqual({
             ok: false,
             error: AuthErrorCode.TOKEN_USED
         });
@@ -15,7 +15,7 @@ describe('runAuthAction', () => {
         const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
         await expect(
-            runAuthAction(async () => {
+            runAction(async () => {
                 throw new Error('connect ECONNREFUSED 127.0.0.1:1025');
             })
         ).resolves.toEqual({ ok: false, error: 'UNEXPECTED' });

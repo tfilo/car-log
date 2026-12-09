@@ -7,7 +7,8 @@ import { getRegistrationEnabled, loginFn } from '../auth/auth.functions';
 import { loginSchema } from '../auth/auth.schema';
 import { safeRedirect } from '../auth/safe-redirect';
 import { usePasswordVisibility } from '../auth/use-password-visibility';
-import { authErrorKey, runAuthAction } from '../auth/run-auth-action';
+import { authErrorKey } from '../auth/auth-error-key';
+import { runAction } from '../run-action';
 import { FormError } from '../components/form-error';
 
 export const Route = createFileRoute('/login')({
@@ -35,7 +36,7 @@ function LoginPage() {
             onChange: loginSchema
         },
         onSubmit: async ({ value, formApi }) => {
-            const result = await runAuthAction(() => loginFn({ data: value }));
+            const result = await runAction(() => loginFn({ data: value }));
             if (!result.ok) {
                 formApi.setErrorMap({
                     onSubmit: {

@@ -1,0 +1,27 @@
+import { expect, type Page } from '@playwright/test';
+import { findLink, waitForEmail } from './maildev';
+
+export const PASSWORD = 'Abcdefghij12';
+
+/** Registers an account through the UI: email, the emailed verification link, then username and password. */
+export async function registerAccount(page: Page, baseURL: string, { email, username }: { email: string; username: string }) {
+    await page.goto('/register');
+    await page.getByTestId('register-email').fill(email);
+    await page.getByTestId('register-submit').click();
+    await expect(page.getByTestId('register-email-sent')).toContainText(email);
+
+    const verification = await waitForEmail(email);
+    await page.goto(findLink(verification, `${baseURL}/register/verify?token=`));
+    await page.getByTestId('verify-username').fill(username);
+    await page.getByTestId('verify-password').fill(PASSWORD);
+    await page.getByTestId('verify-password-confirmation').fill(PASSWORD);
+    await page.getByTestId('verify-submit').click();
+}
+
+/** Fills in and submits the login form. */
+export async function submitLogin(page: Page, identifier: string) {
+    await page.goto('/login');
+    await page.getByTestId('login-identifier').fill(identifier);
+    await page.getByTestId('login-password').fill(PASSWORD);
+    await page.getByTestId('login-submit').click();
+}

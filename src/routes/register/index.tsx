@@ -5,7 +5,8 @@ import { Button, Column, Flex, Grid, Page, Section, useAppForm } from '@tfilo/to
 import { useTranslation } from 'react-i18next';
 import { getRegistrationEnabled, startRegistrationFn } from '../../auth/auth.functions';
 import { registrationStartSchema } from '../../auth/auth.schema';
-import { authErrorKey, runAuthAction } from '../../auth/run-auth-action';
+import { authErrorKey } from '../../auth/auth-error-key';
+import { runAction } from '../../run-action';
 import { FormError } from '../../components/form-error';
 
 // Step 1 of Registration: the visitor enters an email and gets a verification link.
@@ -32,7 +33,7 @@ function RegisterPage() {
             onChange: registrationStartSchema
         },
         onSubmit: async ({ value, formApi }) => {
-            const result = await runAuthAction(() => startRegistrationFn({ data: value }));
+            const result = await runAction(() => startRegistrationFn({ data: value }));
             if (!result.ok) {
                 formApi.setErrorMap({
                     onSubmit: {

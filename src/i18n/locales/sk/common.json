@@ -1,7 +1,8 @@
 {
     "appName": "Denník vozidla",
     "navigation": {
-        "dashboard": "Nástenka"
+        "dashboard": "Nástenka",
+        "users": "Používatelia"
     },
     "dashboard": {
         "title": "Nástenka"
@@ -69,12 +70,58 @@
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
     },
+    "users": {
+        "title": "Používatelia",
+        "columns": {
+            "username": "Používateľské meno",
+            "email": "E-mail",
+            "role": "Rola",
+            "state": "Stav",
+            "actions": "Akcie"
+        },
+        "role": {
+            "USER": "Používateľ",
+            "ADMIN": "Správca"
+        },
+        "state": {
+            "PENDING": "Čaká na schválenie",
+            "ACTIVE": "Aktívny",
+            "DISABLED": "Deaktivovaný"
+        },
+        "approve": "Schváliť",
+        "reject": "Zamietnuť",
+        "approved": "Účet {{username}} bol schválený.",
+        "rejected": "Účet {{username}} bol zamietnutý a odstránený.",
+        "rejectModal": {
+            "title": "Zamietnuť účet",
+            "body": "Účet {{username}} bude odstránený a používateľ dostane e-mail o zamietnutí. Túto akciu nie je možné vrátiť.",
+            "confirm": "Zamietnuť"
+        },
+        "empty": "Zatiaľ tu nie sú žiadni používatelia."
+    },
+    "accounts": {
+        "errors": {
+            "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
+            "USER_NOT_FOUND": "Používateľ už neexistuje.",
+            "INVALID_ACCOUNT_STATE": "Účet už nečaká na schválenie.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        }
+    },
     "email": {
         "registrationVerification": {
             "subject": "Overenie e-mailovej adresy"
         },
         "registrationAccountExists": {
             "subject": "K vašej adrese už existuje účet"
+        },
+        "accountPending": {
+            "subject": "Nový účet čaká na schválenie"
+        },
+        "accountApproved": {
+            "subject": "Váš účet bol schválený"
+        },
+        "accountRejected": {
+            "subject": "Váš účet nebol schválený"
         }
     }
 }

@@ -1,8 +1,9 @@
 import { useRouteContext, useRouter, useRouterState } from '@tanstack/react-router';
 import { Header, type MenuItem } from '@tfilo/tope-ui';
-import { HomeIcon } from '@heroicons/react/16/solid';
+import { HomeIcon, UsersIcon } from '@heroicons/react/16/solid';
 import { useTranslation } from 'react-i18next';
 import { logoutFn } from '../auth/auth.functions';
+import { Role } from '../generated/prisma/enums';
 
 /** The app's header with the main menu and Logout. Shown only to a logged-in User. */
 export function AppHeader() {
@@ -21,7 +22,18 @@ export function AppHeader() {
             icon: HomeIcon,
             active: pathname === '/',
             onClick: () => router.navigate({ to: '/' })
-        }
+        },
+        // Admin only; the page and its server functions refuse everyone else too.
+        ...(user.role === Role.ADMIN
+            ? [
+                  {
+                      label: t('navigation.users'),
+                      icon: UsersIcon,
+                      active: pathname.startsWith('/users'),
+                      onClick: () => router.navigate({ to: '/users' })
+                  }
+              ]
+            : [])
     ];
 
     const handleLogout = async () => {
