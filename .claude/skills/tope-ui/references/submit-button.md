@@ -50,6 +50,23 @@ const form = useAppForm({
 </form>;
 ```
 
+## Server errors
+
+Validators only check input. Call the server in `onSubmit` and report a failed call on the form:
+
+```tsx
+onSubmit: async ({ value, formApi }) => {
+    const result = await save(value);
+    if (!result.ok) {
+        formApi.setErrorMap({ onSubmit: { form: result.message, fields: {} } });
+        return;
+    }
+    // success: navigate or update state
+}
+```
+
+Show it with `form.Subscribe selector={(state) => state.errorMap.onSubmit}`. For an error on one field, use `formApi.setFieldMeta(name, (prev) => ({ ...prev, errorMap: { ...prev.errorMap, onSubmit: message } }))`.
+
 ## Props
 
 Props are the `Button` props without `as`, `ref` and `type`.

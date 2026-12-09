@@ -1,3 +1,80 @@
 {
-    "appName": "Denník vozidla"
+    "appName": "Denník vozidla",
+    "navigation": {
+        "dashboard": "Nástenka"
+    },
+    "dashboard": {
+        "title": "Nástenka"
+    },
+    "validation": {
+        "required": "Toto pole je povinné.",
+        "email": {
+            "invalid": "Zadajte platnú e-mailovú adresu.",
+            "tooLong": "E-mailová adresa môže mať najviac 254 znakov."
+        },
+        "username": {
+            "length": "Používateľské meno musí mať 3 až 32 znakov.",
+            "characters": "Používateľské meno môže obsahovať iba malé písmená a-z, číslice a znaky . _ -"
+        },
+        "password": {
+            "tooShort": "Heslo musí mať aspoň 12 znakov.",
+            "tooLong": "Heslo môže mať najviac 128 znakov.",
+            "characters": "Heslo môže obsahovať iba písmená a-z, A-Z, číslice a znaky !@#$%^&*",
+            "lowercase": "Heslo musí obsahovať aspoň jedno malé písmeno.",
+            "uppercase": "Heslo musí obsahovať aspoň jedno veľké písmeno.",
+            "digit": "Heslo musí obsahovať aspoň jednu číslicu.",
+            "mismatch": "Heslá sa nezhodujú."
+        }
+    },
+    "auth": {
+        "login": {
+            "title": "Prihlásenie",
+            "identifier": "Používateľské meno alebo e-mail",
+            "password": "Heslo",
+            "submit": "Prihlásiť sa",
+            "register": "Nemáte účet? Zaregistrujte sa"
+        },
+        "register": {
+            "title": "Registrácia",
+            "email": "E-mail",
+            "submit": "Poslať overovací odkaz",
+            "emailSent": "Na adresu {{email}} sme poslali odkaz na overenie. Odkaz platí 24 hodín a dá sa použiť iba raz.",
+            "backToLogin": "Späť na prihlásenie"
+        },
+        "verify": {
+            "title": "Dokončenie registrácie",
+            "intro": "E-mailová adresa {{email}} je overená. Zvoľte si používateľské meno a heslo.",
+            "username": "Používateľské meno",
+            "usernameHint": "3 až 32 znakov: malé písmená a-z, číslice a znaky . _ -",
+            "password": "Heslo",
+            "passwordHint": "12 až 128 znakov, aspoň jedno malé písmeno, jedno veľké písmeno a jedna číslica. Povolené sú písmená a-z, A-Z, číslice a znaky !@#$%^&*",
+            "passwordConfirmation": "Heslo znova",
+            "submit": "Vytvoriť účet",
+            "created": "Účet bol vytvorený. Teraz sa môžete prihlásiť.",
+            "createdPending": "Účet bol vytvorený. Prihlásiť sa môžete, keď ho schváli správca.",
+            "toLogin": "Prihlásiť sa"
+        },
+        "showPassword": "Zobraziť heslo",
+        "hidePassword": "Skryť heslo",
+        "errors": {
+            "REGISTRATION_DISABLED": "Registrácia je vypnutá.",
+            "TOKEN_INVALID": "Overovací odkaz je neplatný.",
+            "TOKEN_EXPIRED": "Platnosť overovacieho odkazu vypršala. Zaregistrujte sa znova.",
+            "TOKEN_USED": "Overovací odkaz už bol použitý.",
+            "USERNAME_TAKEN": "Toto používateľské meno už niekto používa.",
+            "EMAIL_TAKEN": "K tejto e-mailovej adrese už existuje účet.",
+            "INVALID_CREDENTIALS": "Nesprávne používateľské meno, e-mail alebo heslo.",
+            "ACCOUNT_PENDING": "Váš účet ešte čaká na schválenie správcom.",
+            "ACCOUNT_DISABLED": "Váš účet je deaktivovaný. Obráťte sa na správcu.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        }
+    },
+    "email": {
+        "registrationVerification": {
+            "subject": "Overenie e-mailovej adresy"
+        },
+        "registrationAccountExists": {
+            "subject": "K vašej adrese už existuje účet"
+        }
+    }
 }
