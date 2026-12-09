@@ -1,6 +1,6 @@
 import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
-import { toDbDateTime } from '../date-time.server';
+import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import { Role, UserState, type Prisma } from '../generated/prisma/client';
 import type { Mailer } from '../mail/mailer.types';
 import { AccountError, AccountErrorCode } from './accounts.errors';
@@ -33,9 +33,13 @@ const userListSelect = { id: true, username: true, email: true, role: true, stat
 export async function listUsers(actor: SessionUser): Promise<UserListItem[]> {
     assertAdmin(actor);
     // One query, so a User approved meanwhile is listed exactly once.
-    const users = await db.user.findMany({ select: userListSelect, orderBy: { username: 'asc' } });
-    // Array.prototype.sort is stable, so Pending accounts created at the same time stay in username order.
-    const pending = users.filter((user) => user.state === UserState.PENDING).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    const users = (await db.user.findMany({ select: userListSelect, orderBy: { username: 'asc' } })).map(({ createdAt, ...user }) => ({
+        ...user,
+        createdAt: fromDbDateTime(createdAt)
+    }));
+    // Wall-clock strings sort in time order. Array.prototype.sort is stable, so Pending accounts created at the same
+    // time stay in username order.
+    const pending = users.filter((user) => user.state === UserState.PENDING).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     const others = users.filter((user) => user.state !== UserState.PENDING);
     return [...pending, ...others].map(({ id, username, email, role, state }) => ({ id, username, email, role, state }));
 }

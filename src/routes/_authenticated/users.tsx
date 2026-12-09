@@ -29,6 +29,14 @@ const stateTagVariant = {
     [UserState.DISABLED]: 'danger'
 } as const;
 
+/** What each Approval decision calls, and the message that confirms it. */
+const decisions = {
+    approve: { serverFn: approveUserFn, successKey: 'users.approved' },
+    reject: { serverFn: rejectUserFn, successKey: 'users.rejected' }
+} as const;
+
+type Decision = keyof typeof decisions;
+
 /** What the page tells the Admin after an action: a confirmation, or why it failed. */
 type Notice = { kind: 'success' | 'error'; message: string };
 
@@ -40,14 +48,15 @@ function UsersPage() {
     const [busyUserId, setBusyUserId] = useState<string | null>(null);
     const [rejecting, setRejecting] = useState<UserListItem | null>(null);
 
-    const act = async (user: UserListItem, action: 'approve' | 'reject') => {
+    /** Approves or rejects a Pending account, then tells the Admin how it went. */
+    const decide = async (user: UserListItem, decision: Decision) => {
         setBusyUserId(user.id);
         setNotice(null);
-        const fn = action === 'approve' ? approveUserFn : rejectUserFn;
-        const outcome = await runAction(() => fn({ data: { userId: user.id } }));
+        const { serverFn, successKey } = decisions[decision];
+        const outcome = await runAction(() => serverFn({ data: { userId: user.id } }));
         setNotice(
             outcome.ok
-                ? { kind: 'success', message: t(action === 'approve' ? 'users.approved' : 'users.rejected', { username: user.username }) }
+                ? { kind: 'success', message: t(successKey, { username: user.username }) }
                 : { kind: 'error', message: t(accountErrorKey(outcome.error)) }
         );
         // Reloads the list either way: a refusal usually means another Admin already decided.
@@ -80,7 +89,7 @@ function UsersPage() {
                             data-testid={`users-approve-${user.username}`}
                             icon={CheckIcon}
                             disabled={busyUserId !== null}
-                            onClick={() => act(user, 'approve')}
+                            onClick={() => decide(user, 'approve')}
                         >
                             {t('users.approve')}
                         </Button>
@@ -146,7 +155,7 @@ function UsersPage() {
                     const user = rejecting;
                     setRejecting(null);
                     if (confirm && user) {
-                        await act(user, 'reject');
+                        await decide(user, 'reject');
                     }
                 }}
             />
