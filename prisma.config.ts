@@ -13,7 +13,7 @@ export default defineConfig({
     },
     datasource: {
         // Not `env('DATABASE_URL')`: that throws when the variable is missing, and `prisma generate`
-        // (run by build, test and dev) loads this config but needs no database.
+        // (run by build, dev, typecheck and the Vitest global setup) loads this config but needs no database.
         url: process.env.DATABASE_URL
     }
 });
