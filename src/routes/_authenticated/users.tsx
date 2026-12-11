@@ -29,16 +29,19 @@ const stateTagVariant = {
     [UserState.DISABLED]: 'danger'
 } as const;
 
-/** What each Approval decision calls, and the message that confirms it. */
+/**
+ * What each Approval decision calls, the message that confirms it, and the warning when the decision was saved but the
+ * person could not be emailed.
+ */
 const decisions = {
-    approve: { serverFn: approveUserFn, successKey: 'users.approved' },
-    reject: { serverFn: rejectUserFn, successKey: 'users.rejected' }
+    approve: { serverFn: approveUserFn, successKey: 'users.approved', notNotifiedKey: 'users.approvedNotNotified' },
+    reject: { serverFn: rejectUserFn, successKey: 'users.rejected', notNotifiedKey: 'users.rejectedNotNotified' }
 } as const;
 
 type Decision = keyof typeof decisions;
 
-/** What the page tells the Admin after an action: a confirmation, or why it failed. */
-type Notice = { kind: 'success' | 'error'; message: string };
+/** What the page tells the Admin after an action: a confirmation, a warning that the person was not emailed, or why it failed. */
+type Notice = { kind: 'success' | 'warning' | 'error'; message: string };
 
 function UsersPage() {
     const { t } = useTranslation();
@@ -52,14 +55,17 @@ function UsersPage() {
     const decide = async (user: UserListItem, decision: Decision) => {
         setBusyUserId(user.id);
         setNotice(null);
-        const { serverFn, successKey } = decisions[decision];
+        const { serverFn, successKey, notNotifiedKey } = decisions[decision];
         const outcome = await runAction(() => serverFn({ data: { userId: user.id } }));
-        setNotice(
-            outcome.ok
-                ? { kind: 'success', message: t(successKey, { username: user.username }) }
-                : { kind: 'error', message: t(usersErrorKey(outcome.error)) }
-        );
-        // Reloads the list either way: a refusal usually means another Admin already decided.
+        if (!outcome.ok) {
+            setNotice({ kind: 'error', message: t(usersErrorKey(outcome.error)) });
+        } else if (outcome.value.notified) {
+            setNotice({ kind: 'success', message: t(successKey, { username: outcome.value.username }) });
+        } else {
+            setNotice({ kind: 'warning', message: t(notNotifiedKey, { username: outcome.value.username, email: outcome.value.email }) });
+        }
+        // Reloads the list in every case: the decision is saved even when the email failed, and a refusal usually means
+        // another Admin already decided.
         await router.invalidate();
         setBusyUserId(null);
     };
@@ -118,6 +124,15 @@ function UsersPage() {
                         <p
                             role='status'
                             data-testid='users-notice'
+                        >
+                            {notice.message}
+                        </p>
+                    )}
+                    {notice?.kind === 'warning' && (
+                        <p
+                            role='alert'
+                            className='text-warning'
+                            data-testid='users-warning'
                         >
                             {notice.message}
                         </p>
