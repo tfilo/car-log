@@ -2,7 +2,7 @@ import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import { Role, UserState, type Prisma } from '../generated/prisma/client';
-import type { Mailer } from '../mail/mailer.types';
+import type { Email, Mailer } from '../mail/mailer.types';
 import { UsersError, UsersErrorCode } from './users.errors';
 
 export type UsersDeps = {
@@ -44,8 +44,13 @@ export async function listUsers(actor: SessionUser): Promise<UserListItem[]> {
     return [...pending, ...others].map(({ id, username, email, role, state }) => ({ id, username, email, role, state }));
 }
 
-/** Sending an email inside a transaction can take longer than Prisma's default 5 seconds. */
-const EMAILING_TRANSACTION = { timeout: 30_000 } as const;
+/** The outcome of an Approval or rejection that was saved: whether the person was emailed about it, and who they are. */
+export type DecisionOutcome = {
+    /** False when the email could not be sent: the decision stands, and the Admin has to tell the person another way. */
+    notified: boolean;
+    username: string;
+    email: string;
+};
 
 /**
  * Locks a Pending User's row for the rest of the transaction, so a simultaneous approve and reject cannot both act on it.
@@ -65,31 +70,49 @@ async function lockPendingUser(tx: Prisma.TransactionClient, userId: string) {
 }
 
 /**
- * Approval: makes a Pending User Active and emails the person that they can log in.
- * The email is sent before the change is committed: if it cannot be sent, the User stays Pending and the Admin can try again.
+ * Emails the person about a decision that is already saved. A failed email does not undo the decision: it is logged and
+ * reported in the outcome, so the Admin can tell the person another way.
  */
-export async function approveUser(deps: UsersDeps, actor: SessionUser, userId: string, now: string): Promise<void> {
-    assertAdmin(actor);
-    await db.$transaction(async (tx) => {
-        const user = await lockPendingUser(tx, userId);
-        await tx.user.update({ where: { id: user.id }, data: { state: UserState.ACTIVE, updatedAt: toDbDateTime(now) } });
-        await deps.mailer.send({
-            to: user.email,
-            template: 'user-approved',
-            variables: { username: user.username, loginLink: `${deps.appUrl}/login` }
-        });
-    }, EMAILING_TRANSACTION);
+async function notify(deps: UsersDeps, email: Email, user: { username: string; email: string }): Promise<DecisionOutcome> {
+    try {
+        await deps.mailer.send(email);
+        return { notified: true, username: user.username, email: user.email };
+    } catch (error) {
+        console.error(`Could not send the ${email.template} email to a User`, error);
+        return { notified: false, username: user.username, email: user.email };
+    }
 }
 
 /**
- * Rejection: deletes a Pending User and emails them that they were not approved.
- * The email is sent before the delete is committed: if it cannot be sent, the User stays Pending and the Admin can try again.
+ * Approval: makes a Pending User Active, then emails the person that they can log in.
+ * The email is sent after the change is committed, so it never announces a decision that was not saved, and the row is
+ * not kept locked while the mail server answers.
  */
-export async function rejectUser(deps: UsersDeps, actor: SessionUser, userId: string): Promise<void> {
+export async function approveUser(deps: UsersDeps, actor: SessionUser, userId: string, now: string): Promise<DecisionOutcome> {
     assertAdmin(actor);
-    await db.$transaction(async (tx) => {
-        const user = await lockPendingUser(tx, userId);
-        await tx.user.delete({ where: { id: user.id } });
-        await deps.mailer.send({ to: user.email, template: 'user-rejected', variables: { username: user.username } });
-    }, EMAILING_TRANSACTION);
+    const user = await db.$transaction(async (tx) => {
+        const pending = await lockPendingUser(tx, userId);
+        await tx.user.update({ where: { id: pending.id }, data: { state: UserState.ACTIVE, updatedAt: toDbDateTime(now) } });
+        return pending;
+    });
+    return notify(
+        deps,
+        { to: user.email, template: 'user-approved', variables: { username: user.username, loginLink: `${deps.appUrl}/login` } },
+        user
+    );
+}
+
+/**
+ * Rejection: deletes a Pending User, then emails the person that they were not approved.
+ * The email is sent after the delete is committed, so it never announces a decision that was not saved, and the row is
+ * not kept locked while the mail server answers.
+ */
+export async function rejectUser(deps: UsersDeps, actor: SessionUser, userId: string): Promise<DecisionOutcome> {
+    assertAdmin(actor);
+    const user = await db.$transaction(async (tx) => {
+        const pending = await lockPendingUser(tx, userId);
+        await tx.user.delete({ where: { id: pending.id } });
+        return pending;
+    });
+    return notify(deps, { to: user.email, template: 'user-rejected', variables: { username: user.username } }, user);
 }

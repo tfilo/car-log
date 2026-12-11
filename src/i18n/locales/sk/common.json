@@ -92,6 +92,8 @@
         "reject": "Zamietnuť",
         "approved": "Účet {{username}} bol schválený.",
         "rejected": "Účet {{username}} bol zamietnutý a odstránený.",
+        "approvedNotNotified": "Účet {{username}} bol schválený, ale e-mail o schválení sa nepodarilo odoslať. Dajte to používateľovi vedieť inak, napríklad na adresu {{email}}.",
+        "rejectedNotNotified": "Účet {{username}} bol zamietnutý a odstránený, ale e-mail o zamietnutí sa nepodarilo odoslať. Dajte to používateľovi vedieť inak, napríklad na adresu {{email}}.",
         "rejectModal": {
             "title": "Zamietnuť účet",
             "body": "Účet {{username}} bude odstránený a používateľ dostane e-mail o zamietnutí. Túto akciu nie je možné vrátiť.",

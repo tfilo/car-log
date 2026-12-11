@@ -10,7 +10,7 @@ import { wallClockNow } from '../date-time.server';
 import { getMailer } from '../mail/mailer.server';
 import { UsersError, UsersErrorCode, isUsersError } from './users.errors';
 import { userIdSchema } from './users.schema';
-import { approveUser, listUsers, rejectUser, type UsersDeps, type UserListItem } from './users.server';
+import { approveUser, listUsers, rejectUser, type DecisionOutcome, type UsersDeps, type UserListItem } from './users.server';
 
 /** The outcome of an action on Users: its value, or why it was refused. */
 export type UsersResult<T> = ActionResult<T, UsersErrorCode>;
@@ -34,12 +34,12 @@ export const listUsersFn = createServerFn({ method: 'GET' }).handler((): Promise
 
 export const approveUserFn = createServerFn({ method: 'POST' })
     .validator(userIdSchema)
-    .handler(({ data }): Promise<UsersResult<void>> =>
+    .handler(({ data }): Promise<UsersResult<DecisionOutcome>> =>
         toResult(isUsersError, async () => approveUser(usersDeps(), await requireActor(), data.userId, wallClockNow()))
     );
 
 export const rejectUserFn = createServerFn({ method: 'POST' })
     .validator(userIdSchema)
-    .handler(({ data }): Promise<UsersResult<void>> =>
+    .handler(({ data }): Promise<UsersResult<DecisionOutcome>> =>
         toResult(isUsersError, async () => rejectUser(usersDeps(), await requireActor(), data.userId))
     );
