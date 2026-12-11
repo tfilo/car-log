@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { PASSWORD, registerAccount, submitLogin } from './accounts';
+import { PASSWORD, registerUser, submitLogin } from './users';
 import { resetDatabase } from './database';
 import { clearEmails, findLink, waitForEmail } from './maildev';
 
@@ -9,11 +9,11 @@ test.beforeEach(async () => {
 });
 
 test('a new person registers, waits for Approval, an Admin approves them, and they log in', async ({ page, baseURL }) => {
-    // The first account becomes the Admin.
-    await registerAccount(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
+    // The first User becomes the Admin.
+    await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await expect(page.getByTestId('verify-created')).toBeVisible();
 
-    await registerAccount(page, baseURL!, { email: 'peter@example.com', username: 'peter' });
+    await registerUser(page, baseURL!, { email: 'peter@example.com', username: 'peter' });
     await expect(page.getByTestId('verify-created')).toHaveText('Účet bol vytvorený. Prihlásiť sa môžete, keď ho schváli správca.');
 
     // Until Approval, the Pending person cannot log in.

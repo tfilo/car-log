@@ -5,31 +5,31 @@ A personal and family app for tracking the running costs of vehicles: fuel and c
 ## People and access
 
 **User**:
-A person with an account in the app. Each **User** owns their own **Vehicles** and cannot see anyone else's.
+A person who uses the app. Each **User** owns their own **Vehicles** and cannot see anyone else's.
 _Avoid_: Account, member, customer
 
 **Admin**:
-A **User** who also manages other **Users'** accounts: approving, rejecting, creating, disabling and changing **Roles**. An **Admin** cannot reset anyone's password; **Users** do that themselves by email. An **Admin** cannot see other **Users'** **Vehicles** or records. The first **User** ever registered becomes an **Admin**.
+A **User** who also manages other **Users**: approving, rejecting, creating, disabling and changing **Roles**. An **Admin** cannot reset anyone's password; **Users** do that themselves by email. An **Admin** cannot see other **Users'** **Vehicles** or records. The first **User** ever registered becomes an **Admin**.
 _Avoid_: Superuser, owner
 
 **Role**:
 The level of access a **User** has: **User** or **Admin**.
 
 **Registration**:
-How a new person gets an account on their own: they verify their email, then choose a username and password, then wait for **Approval**. **Registration** can be turned off for the whole app.
+How a new person becomes a **User** on their own: they verify their email, then choose a username and password, then wait for **Approval**. **Registration** can be turned off for the whole app.
 _Avoid_: Sign-up
 
 **Approval**:
-An **Admin** accepting a newly registered **User**. Until approved, the account is **Pending** and cannot be used. The first **User** ever registered needs no **Approval**.
+An **Admin** accepting a newly registered **User**. Until approved, the **User** is **Pending** and cannot log in. The first **User** ever registered needs no **Approval**.
 
 **Pending**:
-The state of a registered account that has verified its email but has not yet been approved.
+The state of a **User** who has verified their email but has not yet been approved.
 
 **Active**:
-The state of an account that can log in and use the app.
+The state of a **User** who can log in and use the app.
 
 **Disabled**:
-The state of an account an **Admin** has turned off. It cannot log in, but its data is kept.
+The state of a **User** an **Admin** has turned off. They cannot log in, but their data is kept.
 _Avoid_: Blocked, banned, deleted
 
 ## Vehicles
@@ -43,7 +43,7 @@ One kind of energy a **Vehicle** can use, from a fixed list, each with a fixed u
 _Avoid_: Fuel type, energy type
 
 **Import**:
-Bringing a **User's** **Vehicles**, **Refuelings** and **Expenses** over from the old Refueling Log app into their account. It only adds new **Vehicles**, and either everything is imported or nothing is.
+Bringing a **User's** **Vehicles**, **Refuelings** and **Expenses** over from the old Refueling Log app. It only adds new **Vehicles**, and either everything is imported or nothing is.
 _Avoid_: Migration, sync
 
 **Odometer reading**:

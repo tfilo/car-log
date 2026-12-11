@@ -3,8 +3,8 @@ import { findLink, waitForEmail } from './maildev';
 
 export const PASSWORD = 'Abcdefghij12';
 
-/** Registers an account through the UI: email, the emailed verification link, then username and password. */
-export async function registerAccount(page: Page, baseURL: string, { email, username }: { email: string; username: string }) {
+/** Registers a User through the UI: email, the emailed verification link, then username and password. */
+export async function registerUser(page: Page, baseURL: string, { email, username }: { email: string; username: string }) {
     await page.goto('/register');
     await page.getByTestId('register-email').fill(email);
     await page.getByTestId('register-submit').click();

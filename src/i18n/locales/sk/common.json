@@ -65,8 +65,8 @@
             "USERNAME_TAKEN": "Toto používateľské meno už niekto používa.",
             "EMAIL_TAKEN": "K tejto e-mailovej adrese už existuje účet.",
             "INVALID_CREDENTIALS": "Nesprávne používateľské meno, e-mail alebo heslo.",
-            "ACCOUNT_PENDING": "Váš účet ešte čaká na schválenie správcom.",
-            "ACCOUNT_DISABLED": "Váš účet je deaktivovaný. Obráťte sa na správcu.",
+            "USER_PENDING": "Váš účet ešte čaká na schválenie správcom.",
+            "USER_DISABLED": "Váš účet je deaktivovaný. Obráťte sa na správcu.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
     },
@@ -97,13 +97,11 @@
             "body": "Účet {{username}} bude odstránený a používateľ dostane e-mail o zamietnutí. Túto akciu nie je možné vrátiť.",
             "confirm": "Zamietnuť"
         },
-        "empty": "Zatiaľ tu nie sú žiadni používatelia."
-    },
-    "accounts": {
+        "empty": "Zatiaľ tu nie sú žiadni používatelia.",
         "errors": {
             "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
             "USER_NOT_FOUND": "Používateľ už neexistuje.",
-            "INVALID_ACCOUNT_STATE": "Účet už nečaká na schválenie.",
+            "INVALID_USER_STATE": "Účet už nečaká na schválenie.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
     },
@@ -111,16 +109,16 @@
         "registrationVerification": {
             "subject": "Overenie e-mailovej adresy"
         },
-        "registrationAccountExists": {
+        "registrationUserExists": {
             "subject": "K vašej adrese už existuje účet"
         },
-        "accountPending": {
+        "userPending": {
             "subject": "Nový účet čaká na schválenie"
         },
-        "accountApproved": {
+        "userApproved": {
             "subject": "Váš účet bol schválený"
         },
-        "accountRejected": {
+        "userRejected": {
             "subject": "Váš účet nebol schválený"
         }
     }

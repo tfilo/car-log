@@ -75,21 +75,21 @@ describe('startRegistration', () => {
 
     // Doing the same work either way (an email per request) keeps the form, and its response time,
     // from revealing who is registered, and tells the real owner someone tried.
-    it('emails the owner a login link instead of a verification link when the address has an account, ignoring letter case', async () => {
+    it('emails the owner a login link instead of a verification link when the address already belongs to a User, ignoring letter case', async () => {
         await createUser('jana', 'jana@example.com');
         const { mailer, deps } = setup();
 
         await startRegistration(deps, { email: 'Jana@Example.COM' }, NOW);
 
         expect(mailer.sent).toEqual([
-            { to: 'Jana@Example.COM', template: 'registration-account-exists', variables: { loginLink: `${APP_URL}/login` } }
+            { to: 'Jana@Example.COM', template: 'registration-user-exists', variables: { loginLink: `${APP_URL}/login` } }
         ]);
         expect(await db.emailVerificationToken.count()).toBe(0);
     });
 });
 
 describe('completeRegistration', () => {
-    it('makes the first account ever an Active Admin, without Approval', async () => {
+    it('makes the first User ever an Active Admin, without Approval', async () => {
         const { deps } = setup();
         const token = await registrationToken(deps, 'jana@example.com');
 
@@ -98,7 +98,7 @@ describe('completeRegistration', () => {
         expect(user).toMatchObject({ username: 'jana', email: 'jana@example.com', role: Role.ADMIN, state: UserState.ACTIVE });
     });
 
-    it('makes every later account a Pending User', async () => {
+    it('makes every later User Pending', async () => {
         const { deps } = setup();
         await complete(deps, await registrationToken(deps, 'jana@example.com'), 'jana');
 
@@ -107,7 +107,7 @@ describe('completeRegistration', () => {
         expect(user).toMatchObject({ role: Role.USER, state: UserState.PENDING });
     });
 
-    it('emails every Active Admin about a new Pending account, and nobody else', async () => {
+    it('emails every Active Admin about a new Pending User, and nobody else', async () => {
         const { mailer, deps } = setup();
         await complete(deps, await registrationToken(deps, 'jana@example.com'), 'jana');
         await createUser('eva', 'eva@example.com', { role: Role.ADMIN, state: UserState.ACTIVE });
@@ -119,7 +119,7 @@ describe('completeRegistration', () => {
         await complete(deps, token, 'peter');
 
         const notice = {
-            template: 'account-pending',
+            template: 'user-pending',
             variables: { username: 'peter', email: 'peter@example.com', usersLink: `${APP_URL}/users` }
         };
         expect(mailer.sent).toHaveLength(2);
@@ -131,8 +131,8 @@ describe('completeRegistration', () => {
         );
     });
 
-    // The account exists and the link is used up by then, so failing here would leave the person stuck with an error.
-    it('still creates the Pending account when an Admin notice cannot be sent', async () => {
+    // The User exists and the link is used up by then, so failing here would leave the person stuck with an error.
+    it('still creates the Pending User when an Admin notice cannot be sent', async () => {
         const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const { mailer, deps } = setup();
         await complete(deps, await registrationToken(deps, 'jana@example.com'), 'jana');
@@ -145,12 +145,12 @@ describe('completeRegistration', () => {
         const user = await complete(failingDeps, token, 'peter');
 
         expect(user).toMatchObject({ username: 'peter', state: UserState.PENDING });
-        expect(mailer.sent.map((email) => email.template)).not.toContain('account-pending');
+        expect(mailer.sent.map((email) => email.template)).not.toContain('user-pending');
         expect(consoleError).toHaveBeenCalled();
         consoleError.mockRestore();
     });
 
-    it('emails no Admin when the first account becomes the Admin', async () => {
+    it('emails no Admin when the first User becomes the Admin', async () => {
         const { mailer, deps } = setup();
         const token = await registrationToken(deps, 'jana@example.com');
         mailer.sent.length = 0;
@@ -207,7 +207,7 @@ describe('completeRegistration', () => {
         await expect(complete(deps, token, 'peter')).resolves.toMatchObject({ username: 'peter' });
     });
 
-    it('rejects an email that got an account after the link was sent, ignoring letter case', async () => {
+    it('rejects an email that another User registered after the link was sent, ignoring letter case', async () => {
         const { deps } = setup();
         const token = await registrationToken(deps, 'Jana@Example.com');
         await complete(deps, await registrationToken(deps, 'jana@example.com'), 'jana');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { userIdSchema } from './accounts.schema';
+import { userIdSchema } from './users.schema';
 
 describe('userIdSchema', () => {
     it('accepts a UUID', () => {

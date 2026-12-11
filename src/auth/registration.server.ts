@@ -19,7 +19,7 @@ export type RegistrationDeps = {
     appUrl: string;
 };
 
-/** The account Registration created. */
+/** The User Registration created. */
 export type RegisteredUser = SessionUser & { state: UserState };
 
 function assertRegistrationEnabled(deps: RegistrationDeps) {
@@ -32,13 +32,13 @@ function assertRegistrationEnabled(deps: RegistrationDeps) {
 export async function startRegistration(deps: RegistrationDeps, input: RegistrationStartInput, now: string): Promise<void> {
     assertRegistrationEnabled(deps);
 
-    // An address that already has an account gets a login link instead. Sending an email either way keeps the answer
-    // and its timing the same, so the form does not reveal which addresses have an account.
+    // An address that already belongs to a User gets a login link instead. Sending an email either way keeps the answer
+    // and its timing the same, so the form does not reveal which addresses belong to a User.
     // The email column is citext, so this match ignores letter case.
     if (await db.user.findUnique({ where: { email: input.email }, select: { id: true } })) {
         await deps.mailer.send({
             to: input.email,
-            template: 'registration-account-exists',
+            template: 'registration-user-exists',
             variables: { loginLink: `${deps.appUrl}/login` }
         });
         return;
@@ -82,10 +82,10 @@ export async function checkRegistrationToken(deps: RegistrationDeps, token: stri
 }
 
 /**
- * Step 2 of Registration: uses the verification token once and creates the account with the chosen username and password.
- * The first account ever becomes an Active Admin without Approval; every later one is Pending, and every Active Admin
+ * Step 2 of Registration: uses the verification token once and creates the User with the chosen username and password.
+ * The first User ever becomes an Active Admin without Approval; every later one is Pending, and every Active Admin
  * is emailed about it.
- * If the account cannot be created (for example, the username is taken), the token stays usable.
+ * If the User cannot be created (for example, the username is taken), the token stays usable.
  */
 export async function completeRegistration(deps: RegistrationDeps, input: RegistrationCompleteInput, now: string): Promise<RegisteredUser> {
     assertRegistrationEnabled(deps);
@@ -105,7 +105,7 @@ export async function completeRegistration(deps: RegistrationDeps, input: Regist
             throw new AuthError(AuthErrorCode.TOKEN_USED);
         }
 
-        // Serialises account creation, so two Registrations finishing at once cannot both become the first account.
+        // Serialises User creation, so two Registrations finishing at once cannot both become the first User.
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('car-log:create-user'))`;
 
         // username and email are citext, so these matches ignore letter case.
@@ -115,15 +115,15 @@ export async function completeRegistration(deps: RegistrationDeps, input: Regist
         if (await tx.user.findUnique({ where: { email: token.email }, select: { id: true } })) {
             throw new AuthError(AuthErrorCode.EMAIL_TAKEN);
         }
-        const isFirstAccount = (await tx.user.count()) === 0;
+        const isFirstUser = (await tx.user.count()) === 0;
 
         return tx.user.create({
             data: {
                 username: input.username,
                 email: token.email,
                 passwordHash,
-                role: isFirstAccount ? Role.ADMIN : Role.USER,
-                state: isFirstAccount ? UserState.ACTIVE : UserState.PENDING,
+                role: isFirstUser ? Role.ADMIN : Role.USER,
+                state: isFirstUser ? UserState.ACTIVE : UserState.PENDING,
                 createdAt: toDbDateTime(now),
                 updatedAt: toDbDateTime(now)
             },
@@ -131,31 +131,31 @@ export async function completeRegistration(deps: RegistrationDeps, input: Regist
         });
     });
 
-    // Sent after the account is committed, so no Admin hears about an account that then fails to be created.
+    // Sent after the User is committed, so no Admin hears about a User that then fails to be created.
     if (user.state === UserState.PENDING) {
-        await notifyAdminsOfPendingAccount(deps, user);
+        await notifyAdminsOfPendingUser(deps, user);
     }
     return user;
 }
 
 /**
- * Emails every Active Admin that a new account waits for Approval. A notice that cannot be sent is logged, not thrown:
- * the account exists and its link is used up, so the person must still be told it was created. Admins see it on Používatelia.
+ * Emails every Active Admin that a new User waits for Approval. A notice that cannot be sent is logged, not thrown:
+ * the User exists and its link is used up, so the person must still be told it was created. Admins see it on Používatelia.
  */
-async function notifyAdminsOfPendingAccount(deps: RegistrationDeps, user: RegisteredUser) {
+async function notifyAdminsOfPendingUser(deps: RegistrationDeps, user: RegisteredUser) {
     const admins = await db.user.findMany({ where: { role: Role.ADMIN, state: UserState.ACTIVE }, select: { email: true } });
     const results = await Promise.allSettled(
         admins.map((admin) =>
             deps.mailer.send({
                 to: admin.email,
-                template: 'account-pending',
+                template: 'user-pending',
                 variables: { username: user.username, email: user.email, usersLink: `${deps.appUrl}/users` }
             })
         )
     );
     for (const result of results) {
         if (result.status === 'rejected') {
-            console.error('Could not email an Admin about a Pending account', result.reason);
+            console.error('Could not email an Admin about a Pending User', result.reason);
         }
     }
 }

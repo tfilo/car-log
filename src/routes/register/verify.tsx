@@ -22,7 +22,7 @@ export const Route = createFileRoute('/register/verify')({
         }
     },
     loaderDeps: ({ search }) => ({ token: search.token }),
-    // Checks the link without using it up; it is used only when the account is created.
+    // Checks the link without using it up; it is used only when the User is created.
     loader: ({ deps }) =>
         deps.token
             ? checkRegistrationTokenFn({ data: { token: deps.token } })

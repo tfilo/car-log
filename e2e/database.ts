@@ -1,7 +1,7 @@
 import pg from 'pg';
 import { e2eEnv } from '../playwright.config';
 
-/** Empties every application table of the e2e database, so a test starts with no accounts. */
+/** Empties every application table of the e2e database, so a test starts with no Users. */
 export async function resetDatabase(): Promise<void> {
     const client = new pg.Client({ connectionString: e2eEnv.DATABASE_URL });
     await client.connect();

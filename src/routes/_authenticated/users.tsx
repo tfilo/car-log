@@ -4,14 +4,14 @@ import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { Button, Flex, Modal, Page, Table, Tag, createColumns } from '@tfilo/tope-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { accountErrorKey } from '../../accounts/account-error-key';
-import { approveUserFn, listUsersFn, rejectUserFn } from '../../accounts/accounts.functions';
-import type { UserListItem } from '../../accounts/accounts.server';
+import { usersErrorKey } from '../../users/users-error-key';
+import { approveUserFn, listUsersFn, rejectUserFn } from '../../users/users.functions';
+import type { UserListItem } from '../../users/users.server';
 import { FormError } from '../../components/form-error';
 import { Role, UserState } from '../../generated/prisma/enums';
 import { runAction } from '../../run-action';
 
-// Používatelia: the Admin's list of every account, with Approval of Pending ones.
+// Používatelia: the Admin's list of every User, with Approval of Pending ones.
 export const Route = createFileRoute('/_authenticated/users')({
     // Guards the page only; the server functions check that the User is an Admin themselves.
     beforeLoad: ({ context }) => {
@@ -48,7 +48,7 @@ function UsersPage() {
     const [busyUserId, setBusyUserId] = useState<string | null>(null);
     const [rejecting, setRejecting] = useState<UserListItem | null>(null);
 
-    /** Approves or rejects a Pending account, then tells the Admin how it went. */
+    /** Approves or rejects a Pending User, then tells the Admin how it went. */
     const decide = async (user: UserListItem, decision: Decision) => {
         setBusyUserId(user.id);
         setNotice(null);
@@ -57,7 +57,7 @@ function UsersPage() {
         setNotice(
             outcome.ok
                 ? { kind: 'success', message: t(successKey, { username: user.username }) }
-                : { kind: 'error', message: t(accountErrorKey(outcome.error)) }
+                : { kind: 'error', message: t(usersErrorKey(outcome.error)) }
         );
         // Reloads the list either way: a refusal usually means another Admin already decided.
         await router.invalidate();
@@ -141,7 +141,7 @@ function UsersPage() {
             ) : (
                 <FormError
                     data-testid='users-error'
-                    message={t(accountErrorKey(result.error))}
+                    message={t(usersErrorKey(result.error))}
                 />
             )}
             <Modal

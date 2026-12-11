@@ -52,9 +52,9 @@ describe('login', () => {
     });
 
     it.each([
-        [UserState.PENDING, AuthErrorCode.ACCOUNT_PENDING],
-        [UserState.DISABLED, AuthErrorCode.ACCOUNT_DISABLED]
-    ])('refuses a %s account with the right password, saying why', async (state, code) => {
+        [UserState.PENDING, AuthErrorCode.USER_PENDING],
+        [UserState.DISABLED, AuthErrorCode.USER_DISABLED]
+    ])('refuses a %s User with the right password, saying why', async (state, code) => {
         await createUser({ state });
 
         await expect(login({ identifier: 'jana', password: PASSWORD }, NOW)).rejects.toMatchObject({ code });
