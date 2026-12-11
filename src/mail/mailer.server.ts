@@ -3,6 +3,9 @@ import nodemailer from 'nodemailer';
 import { getEnv, type Env } from '../config/env.server';
 import { i18n } from '../i18n';
 import type { Email, EmailTemplates, Mailer } from './mailer.types';
+import skAccountApproved from './templates/sk/account-approved.hbs?raw';
+import skAccountPending from './templates/sk/account-pending.hbs?raw';
+import skAccountRejected from './templates/sk/account-rejected.hbs?raw';
 import skRegistrationAccountExists from './templates/sk/registration-account-exists.hbs?raw';
 import skRegistrationVerification from './templates/sk/registration-verification.hbs?raw';
 
@@ -12,14 +15,20 @@ type TemplateName = keyof EmailTemplates;
 const templateSources: Record<string, Record<TemplateName, string>> = {
     sk: {
         'registration-verification': skRegistrationVerification,
-        'registration-account-exists': skRegistrationAccountExists
+        'registration-account-exists': skRegistrationAccountExists,
+        'account-pending': skAccountPending,
+        'account-approved': skAccountApproved,
+        'account-rejected': skAccountRejected
     }
 };
 
 // The i18next key of each template's subject.
 const subjectKeys: Record<TemplateName, string> = {
     'registration-verification': 'email.registrationVerification.subject',
-    'registration-account-exists': 'email.registrationAccountExists.subject'
+    'registration-account-exists': 'email.registrationAccountExists.subject',
+    'account-pending': 'email.accountPending.subject',
+    'account-approved': 'email.accountApproved.subject',
+    'account-rejected': 'email.accountRejected.subject'
 };
 
 const compiled = new Map<string, Handlebars.TemplateDelegate>();

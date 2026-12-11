@@ -83,7 +83,8 @@ export async function checkRegistrationToken(deps: RegistrationDeps, token: stri
 
 /**
  * Step 2 of Registration: uses the verification token once and creates the account with the chosen username and password.
- * The first account ever becomes an Active Admin without Approval; every later one is Pending.
+ * The first account ever becomes an Active Admin without Approval; every later one is Pending, and every Active Admin
+ * is emailed about it.
  * If the account cannot be created (for example, the username is taken), the token stays usable.
  */
 export async function completeRegistration(deps: RegistrationDeps, input: RegistrationCompleteInput, now: string): Promise<RegisteredUser> {
@@ -93,7 +94,7 @@ export async function completeRegistration(deps: RegistrationDeps, input: Regist
     // Hashing runs before the transaction opens, so the transaction stays short; the link is checked again inside it.
     const passwordHash = await hashPassword(input.password);
 
-    return db.$transaction(async (tx) => {
+    const user = await db.$transaction(async (tx) => {
         const token = await findUsableRegistrationToken(tx, input.token, now);
         // The condition on usedAt lets only the first of two simultaneous uses of one link through.
         const claimed = await tx.emailVerificationToken.updateMany({
@@ -129,4 +130,32 @@ export async function completeRegistration(deps: RegistrationDeps, input: Regist
             select: { ...sessionUserSelect, state: true }
         });
     });
+
+    // Sent after the account is committed, so no Admin hears about an account that then fails to be created.
+    if (user.state === UserState.PENDING) {
+        await notifyAdminsOfPendingAccount(deps, user);
+    }
+    return user;
+}
+
+/**
+ * Emails every Active Admin that a new account waits for Approval. A notice that cannot be sent is logged, not thrown:
+ * the account exists and its link is used up, so the person must still be told it was created. Admins see it on Používatelia.
+ */
+async function notifyAdminsOfPendingAccount(deps: RegistrationDeps, user: RegisteredUser) {
+    const admins = await db.user.findMany({ where: { role: Role.ADMIN, state: UserState.ACTIVE }, select: { email: true } });
+    const results = await Promise.allSettled(
+        admins.map((admin) =>
+            deps.mailer.send({
+                to: admin.email,
+                template: 'account-pending',
+                variables: { username: user.username, email: user.email, usersLink: `${deps.appUrl}/users` }
+            })
+        )
+    );
+    for (const result of results) {
+        if (result.status === 'rejected') {
+            console.error('Could not email an Admin about a Pending account', result.reason);
+        }
+    }
 }

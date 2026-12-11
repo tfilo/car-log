@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createInMemoryMailer } from '../../test/in-memory-mailer';
 import type { Email } from '../mail/mailer.types';
 import { db } from '../db.server';
@@ -10,9 +10,9 @@ import { Role, UserState } from '../generated/prisma/client';
 const NOW = '2026-12-08T10:00:00';
 const APP_URL = 'https://car-log.example.com';
 
-async function createUser(username: string, email: string) {
+async function createUser(username: string, email: string, { role = Role.USER as Role, state = UserState.PENDING as UserState } = {}) {
     await db.user.create({
-        data: { username, email, passwordHash: 'not-a-real-hash', createdAt: toDbDateTime(NOW), updatedAt: toDbDateTime(NOW) }
+        data: { username, email, passwordHash: 'not-a-real-hash', role, state, createdAt: toDbDateTime(NOW), updatedAt: toDbDateTime(NOW) }
     });
 }
 
@@ -105,6 +105,59 @@ describe('completeRegistration', () => {
         const user = await complete(deps, await registrationToken(deps, 'peter@example.com'), 'peter');
 
         expect(user).toMatchObject({ role: Role.USER, state: UserState.PENDING });
+    });
+
+    it('emails every Active Admin about a new Pending account, and nobody else', async () => {
+        const { mailer, deps } = setup();
+        await complete(deps, await registrationToken(deps, 'jana@example.com'), 'jana');
+        await createUser('eva', 'eva@example.com', { role: Role.ADMIN, state: UserState.ACTIVE });
+        await createUser('olda', 'olda@example.com', { role: Role.ADMIN, state: UserState.DISABLED });
+        await createUser('fero', 'fero@example.com', { role: Role.USER, state: UserState.ACTIVE });
+        const token = await registrationToken(deps, 'peter@example.com');
+        mailer.sent.length = 0;
+
+        await complete(deps, token, 'peter');
+
+        const notice = {
+            template: 'account-pending',
+            variables: { username: 'peter', email: 'peter@example.com', usersLink: `${APP_URL}/users` }
+        };
+        expect(mailer.sent).toHaveLength(2);
+        expect(mailer.sent).toEqual(
+            expect.arrayContaining([
+                { to: 'jana@example.com', ...notice },
+                { to: 'eva@example.com', ...notice }
+            ])
+        );
+    });
+
+    // The account exists and the link is used up by then, so failing here would leave the person stuck with an error.
+    it('still creates the Pending account when an Admin notice cannot be sent', async () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const { mailer, deps } = setup();
+        await complete(deps, await registrationToken(deps, 'jana@example.com'), 'jana');
+        const token = await registrationToken(deps, 'peter@example.com');
+        const failingDeps = {
+            ...deps,
+            mailer: { send: () => Promise.reject(new Error('connect ECONNREFUSED 127.0.0.1:1025')) }
+        };
+
+        const user = await complete(failingDeps, token, 'peter');
+
+        expect(user).toMatchObject({ username: 'peter', state: UserState.PENDING });
+        expect(mailer.sent.map((email) => email.template)).not.toContain('account-pending');
+        expect(consoleError).toHaveBeenCalled();
+        consoleError.mockRestore();
+    });
+
+    it('emails no Admin when the first account becomes the Admin', async () => {
+        const { mailer, deps } = setup();
+        const token = await registrationToken(deps, 'jana@example.com');
+        mailer.sent.length = 0;
+
+        await complete(deps, token, 'jana');
+
+        expect(mailer.sent).toEqual([]);
     });
 
     it('stores the password only as an argon2id hash', async () => {
