@@ -1,4 +1,4 @@
-/** Why a users operation was refused. Each code has a Slovak message under `users.errors` in the translations. */
+/** Why an operation on Users was refused. Each code has a Slovak message under `users.errors` in the translations. */
 export const UsersErrorCode = {
     /** The acting User is not an Admin. */
     FORBIDDEN: 'FORBIDDEN',
@@ -9,7 +9,7 @@ export const UsersErrorCode = {
 
 export type UsersErrorCode = (typeof UsersErrorCode)[keyof typeof UsersErrorCode];
 
-/** A typed domain error thrown by the users services. */
+/** A typed domain error thrown by the services that manage Users. */
 export class UsersError extends Error {
     readonly code: UsersErrorCode;
 

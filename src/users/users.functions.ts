@@ -1,5 +1,5 @@
 // Server functions for the Admin's Používatelia page. Each one resolves the session, validates its input with the shared
-// schema, calls the users services with the current wall-clock time, and turns a refused operation into an error code
+// schema, calls the services that manage Users with the current wall-clock time, and turns a refused operation into an error code
 // that the page translates. Their bodies run only on the server.
 import { createServerFn } from '@tanstack/react-start';
 import { toResult, type ActionResult } from '../action-result';
@@ -12,7 +12,7 @@ import { UsersError, UsersErrorCode, isUsersError } from './users.errors';
 import { userIdSchema } from './users.schema';
 import { approveUser, listUsers, rejectUser, type UsersDeps, type UserListItem } from './users.server';
 
-/** The outcome of a users action: its value, or why it was refused. */
+/** The outcome of an action on Users: its value, or why it was refused. */
 export type UsersResult<T> = ActionResult<T, UsersErrorCode>;
 
 function usersDeps(): UsersDeps {

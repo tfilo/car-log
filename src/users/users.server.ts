@@ -82,7 +82,7 @@ export async function approveUser(deps: UsersDeps, actor: SessionUser, userId: s
 }
 
 /**
- * Rejection: deletes a Pending User and emails the person that it was not approved.
+ * Rejection: deletes a Pending User and emails them that they were not approved.
  * The email is sent before the delete is committed: if it cannot be sent, the User stays Pending and the Admin can try again.
  */
 export async function rejectUser(deps: UsersDeps, actor: SessionUser, userId: string): Promise<void> {

@@ -56,7 +56,7 @@ All configuration is read and validated in one place, `src/config/env.server.ts`
 | `SMTP_FROM`            | yes      | Sender of all emails. Quote it in `.env` when it contains spaces or `<>`                        | `"Denník vozidla <noreply@example.com>"`           |
 | `UPLOAD_DIR`           | yes      | Directory for uploaded vehicle pictures, outside the public folder                              | `/data/uploads`                                    |
 
-> **Keep `REGISTRATION_ENABLED=true` for the first run.** The first User ever registered becomes the Admin. Once it exists, you can turn Registration off and add other users from the Používatelia page.
+> **Keep `REGISTRATION_ENABLED=true` for the first run.** The first User ever registered becomes the Admin. Once that Admin exists, you can turn Registration off and add other Users from the Používatelia page.
 
 > **Serve the app over HTTPS.** The session cookie is `Secure`, so browsers send it only over HTTPS (and to `http://localhost` during development). Without HTTPS nobody can stay logged in.
 

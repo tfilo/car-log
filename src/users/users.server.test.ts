@@ -67,7 +67,7 @@ describe('listUsers', () => {
 });
 
 describe('approveUser', () => {
-    it('makes a Pending User Active and emails the person that it was approved', async () => {
+    it('makes a Pending User Active and emails them that they were approved', async () => {
         const admin = await createAdmin();
         const peter = await createUser('peter', { state: UserState.PENDING });
         const { mailer, deps } = setup();
@@ -125,7 +125,7 @@ describe('approveUser', () => {
 });
 
 describe('rejectUser', () => {
-    it('deletes a Pending User and emails the person that it was rejected', async () => {
+    it('deletes a Pending User and emails them that they were rejected', async () => {
         const admin = await createAdmin();
         const peter = await createUser('peter', { state: UserState.PENDING });
         const { mailer, deps } = setup();

@@ -19,7 +19,7 @@ export type RegistrationDeps = {
     appUrl: string;
 };
 
-/** The User Registration created. */
+/** The User that Registration created. */
 export type RegisteredUser = SessionUser & { state: UserState };
 
 function assertRegistrationEnabled(deps: RegistrationDeps) {
@@ -140,7 +140,7 @@ export async function completeRegistration(deps: RegistrationDeps, input: Regist
 
 /**
  * Emails every Active Admin that a new User waits for Approval. A notice that cannot be sent is logged, not thrown:
- * the User exists and its link is used up, so the person must still be told it was created. Admins see it on Používatelia.
+ * the User exists and the link is used up, so the person must still be told they are registered. Admins see it on Používatelia.
  */
 async function notifyAdminsOfPendingUser(deps: RegistrationDeps, user: RegisteredUser) {
     const admins = await db.user.findMany({ where: { role: Role.ADMIN, state: UserState.ACTIVE }, select: { email: true } });
