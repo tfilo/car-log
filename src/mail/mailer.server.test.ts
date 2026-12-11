@@ -33,11 +33,11 @@ describe('renderEmail', () => {
     });
 });
 
-describe('renderEmail for an address that already has an account', () => {
+describe('renderEmail for an address that already belongs to a User', () => {
     it('renders the Slovak notice with a login link', () => {
         const loginLink = 'https://car-log.example.com/login';
 
-        const rendered = renderEmail({ to: 'jana@example.com', template: 'registration-account-exists', variables: { loginLink } });
+        const rendered = renderEmail({ to: 'jana@example.com', template: 'registration-user-exists', variables: { loginLink } });
 
         expect(rendered.subject).toBe('K vašej adrese už existuje účet');
         expect(firstHref(rendered.html)).toBe(loginLink);
@@ -46,12 +46,12 @@ describe('renderEmail for an address that already has an account', () => {
 });
 
 describe('renderEmail for Approval', () => {
-    it('renders the Slovak notice to Admins, naming the Pending account and linking to Používatelia', () => {
+    it('renders the Slovak notice to Admins, naming the Pending User and linking to Používatelia', () => {
         const usersLink = 'https://car-log.example.com/users';
 
         const rendered = renderEmail({
             to: 'jana@example.com',
-            template: 'account-pending',
+            template: 'user-pending',
             variables: { username: 'peter', email: 'peter@example.com', usersLink }
         });
 
@@ -61,12 +61,12 @@ describe('renderEmail for Approval', () => {
         expect(rendered.html).toContain('<strong>peter</strong>');
     });
 
-    it('renders the Slovak "account approved" email with a login link', () => {
+    it('renders the Slovak "User approved" email with a login link', () => {
         const loginLink = 'https://car-log.example.com/login';
 
         const rendered = renderEmail({
             to: 'peter@example.com',
-            template: 'account-approved',
+            template: 'user-approved',
             variables: { username: 'peter', loginLink }
         });
 
@@ -75,8 +75,8 @@ describe('renderEmail for Approval', () => {
         expect(rendered.html).toContain('<strong>peter</strong>');
     });
 
-    it('renders the Slovak "account rejected" email without any link', () => {
-        const rendered = renderEmail({ to: 'peter@example.com', template: 'account-rejected', variables: { username: 'peter' } });
+    it('renders the Slovak "User rejected" email without any link', () => {
+        const rendered = renderEmail({ to: 'peter@example.com', template: 'user-rejected', variables: { username: 'peter' } });
 
         expect(rendered.subject).toBe('Váš účet nebol schválený');
         expect(firstHref(rendered.html)).toBeUndefined();

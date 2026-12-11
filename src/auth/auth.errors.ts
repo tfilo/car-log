@@ -7,8 +7,8 @@ export const AuthErrorCode = {
     USERNAME_TAKEN: 'USERNAME_TAKEN',
     EMAIL_TAKEN: 'EMAIL_TAKEN',
     INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
-    ACCOUNT_PENDING: 'ACCOUNT_PENDING',
-    ACCOUNT_DISABLED: 'ACCOUNT_DISABLED'
+    USER_PENDING: 'USER_PENDING',
+    USER_DISABLED: 'USER_DISABLED'
 } as const;
 
 export type AuthErrorCode = (typeof AuthErrorCode)[keyof typeof AuthErrorCode];

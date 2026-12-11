@@ -24,12 +24,12 @@ export async function login(input: LoginInput, now: string): Promise<{ token: st
     if (!user || !passwordMatches) {
         throw new AuthError(AuthErrorCode.INVALID_CREDENTIALS);
     }
-    // The account state is revealed only to someone who knows the password.
+    // The User's state is revealed only to someone who knows the password.
     if (user.state === UserState.PENDING) {
-        throw new AuthError(AuthErrorCode.ACCOUNT_PENDING);
+        throw new AuthError(AuthErrorCode.USER_PENDING);
     }
     if (user.state === UserState.DISABLED) {
-        throw new AuthError(AuthErrorCode.ACCOUNT_DISABLED);
+        throw new AuthError(AuthErrorCode.USER_DISABLED);
     }
 
     const token = generateToken();
