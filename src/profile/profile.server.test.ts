@@ -199,6 +199,17 @@ describe('requestEmailChange', () => {
 
         expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).email).toBe('Jana@Example.com');
     });
+
+    it('refuses a User who no longer exists', async () => {
+        const user = await createUser();
+        await db.user.delete({ where: { id: user.id } });
+        const { mailer, deps } = setup();
+
+        await expect(requestEmailChange(deps, user, { email: 'jana.nova@example.com' }, NOW)).rejects.toMatchObject({
+            code: ProfileErrorCode.UNAUTHENTICATED
+        });
+        expect(mailer.sent).toHaveLength(0);
+    });
 });
 
 describe('confirmEmailChange', () => {

@@ -17,7 +17,7 @@ export async function lockAndFindTakenIdentity(
     { username, email }: { username?: string; email?: string },
     exceptUserId?: string
 ): Promise<TakenIdentity | null> {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('car-log:create-user'))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('car-log:user-identity'))`;
     const other = exceptUserId === undefined ? {} : { id: { not: exceptUserId } };
     // username and email are citext, so these matches ignore letter case.
     if (username !== undefined && (await tx.user.findFirst({ where: { username, ...other }, select: { id: true } }))) {

@@ -7,7 +7,7 @@ import { addHours, toDbDateTime } from '../date-time.server';
 import { EmailVerificationPurpose, UserState, type Prisma } from '../generated/prisma/client';
 import type { Mailer } from '../mail/mailer.types';
 import { ProfileError, ProfileErrorCode } from './profile.errors';
-import { lockAndFindTakenIdentity } from '../users/user-creation.server';
+import { lockAndFindTakenIdentity } from '../users/user-identity.server';
 import type { EmailChangeInput, PasswordChangeInput, UsernameChangeInput } from './profile.schema';
 
 export type ProfileDeps = {
@@ -78,22 +78,26 @@ export async function changeUsername(actor: SessionUser, input: UsernameChangeIn
  * visitor could not learn.
  */
 export async function requestEmailChange(deps: ProfileDeps, actor: SessionUser, input: EmailChangeInput, now: string): Promise<void> {
-    const user = await db.user.findUnique({ where: { id: actor.id }, select: { username: true, email: true, state: true } });
-    if (user?.state !== UserState.ACTIVE) {
-        throw new ProfileError(ProfileErrorCode.UNAUTHENTICATED);
-    }
-    if (input.email === user.email) {
-        throw new ProfileError(ProfileErrorCode.EMAIL_UNCHANGED);
-    }
-    // email is citext, so this match ignores letter case. The User may change the letter case of their own email.
-    if (await db.user.findFirst({ where: { email: input.email, id: { not: actor.id } }, select: { id: true } })) {
-        throw new ProfileError(ProfileErrorCode.EMAIL_TAKEN);
-    }
-
     const { tokenHash, link } = createLinkToken(deps.appUrl, '/verify-email');
-    await db.$transaction([
-        db.emailVerificationToken.deleteMany({ where: { userId: actor.id, purpose: EmailVerificationPurpose.EMAIL_CHANGE } }),
-        db.emailVerificationToken.create({
+    const username = await db.$transaction(async (tx) => {
+        // The identity lock first, as everywhere else, then the User's row: locked, it cannot be deleted before the
+        // token that points at it is stored.
+        const taken = await lockAndFindTakenIdentity(tx, { email: input.email }, actor.id);
+        const [user] = await tx.$queryRaw<{ username: string; email: string; state: UserState }[]>`
+            SELECT username::text AS username, email::text AS email, state::text AS state
+            FROM "User" WHERE id = ${actor.id}::uuid FOR UPDATE`;
+        if (user?.state !== UserState.ACTIVE) {
+            throw new ProfileError(ProfileErrorCode.UNAUTHENTICATED);
+        }
+        // Compared exactly: the User may change only the letter case of their own email.
+        if (input.email === user.email) {
+            throw new ProfileError(ProfileErrorCode.EMAIL_UNCHANGED);
+        }
+        if (taken) {
+            throw new ProfileError(ProfileErrorCode[taken]);
+        }
+        await tx.emailVerificationToken.deleteMany({ where: { userId: actor.id, purpose: EmailVerificationPurpose.EMAIL_CHANGE } });
+        await tx.emailVerificationToken.create({
             data: {
                 tokenHash,
                 email: input.email,
@@ -102,12 +106,13 @@ export async function requestEmailChange(deps: ProfileDeps, actor: SessionUser, 
                 expiresAt: toDbDateTime(addHours(now, VERIFICATION_LINK_HOURS)),
                 createdAt: toDbDateTime(now)
             }
-        })
-    ]);
+        });
+        return user.username;
+    });
     await deps.mailer.send({
         to: input.email,
         template: 'email-change-verification',
-        variables: { username: user.username, link, validHours: VERIFICATION_LINK_HOURS }
+        variables: { username, link, validHours: VERIFICATION_LINK_HOURS }
     });
 }
 

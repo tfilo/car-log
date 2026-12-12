@@ -8,7 +8,7 @@ import type { SessionUser } from './auth.types';
 import { VERIFICATION_LINK_HOURS, assertLinkTokenUsable, createLinkToken, type LinkTokenRefusal } from './link-token.server';
 import { hashPassword } from './password.server';
 import { sessionUserSelect } from './session.server';
-import { lockAndFindTakenIdentity } from '../users/user-creation.server';
+import { lockAndFindTakenIdentity } from '../users/user-identity.server';
 import { hashToken } from './token.server';
 
 const REGISTRATION_TOKEN_ERRORS: Record<LinkTokenRefusal, AuthErrorCode> = {

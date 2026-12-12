@@ -7,7 +7,7 @@ import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import { Role, UserState, type Prisma } from '../generated/prisma/client';
 import type { Mailer } from '../mail/mailer.types';
 import { UsersError, UsersErrorCode } from './users.errors';
-import { lockAndFindTakenIdentity } from './user-creation.server';
+import { lockAndFindTakenIdentity } from './user-identity.server';
 import type { CreateUserInput } from './users.schema';
 
 export type UsersDeps = {
