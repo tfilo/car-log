@@ -9,7 +9,7 @@ A person who uses the app. Each **User** owns their own **Vehicles** and cannot 
 _Avoid_: Account, member, customer
 
 **Admin**:
-A **User** who also manages other **Users**: approving, rejecting, creating, disabling, permanently deleting **Disabled** ones and changing **Roles**. The app always keeps at least one **Active** **Admin** who has set their own password; one an **Admin** created who has not set it yet does not count. An **Admin** cannot reset anyone's password; **Users** do that themselves by email. An **Admin** cannot see other **Users'** **Vehicles** or records. The first **User** ever registered becomes an **Admin**.
+A **User** who also manages other **Users**: approving, rejecting, creating, disabling, permanently deleting **Disabled** ones and changing **Roles**. The app always keeps at least one **Active** **Admin** who has set their own password; one an **Admin** created who has not set it yet does not count. An **Admin** cannot set or reset anyone's password; **Users** do that themselves by email. A **User** an **Admin** creates gets an email saying so, with a link to set their password that is valid for 72 hours (see ADR 0002). An **Admin** cannot see other **Users'** **Vehicles** or records. The first **User** ever registered becomes an **Admin**.
 _Avoid_: Superuser, owner
 
 **Role**:

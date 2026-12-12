@@ -1,8 +1,10 @@
-import { Modal, useAppForm } from '@tfilo/tope-ui';
+import { useStore } from '@tanstack/react-form';
+import { useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
-import { FormError } from '../components/form-error';
+import { FormModal } from '../components/form-modal';
 import { runAction } from '../run-action';
 import { usersErrorKey } from './users-error-key';
+import { UsersErrorCode } from './users.errors';
 import { deleteUserFn } from './users.functions';
 import type { UserListItem } from './users.server';
 
@@ -21,7 +23,7 @@ export function DeleteUserModal({
         defaultValues: { username: '' },
         validators: {
             onChange: ({ value }) =>
-                value.username === user.username ? undefined : { fields: { username: t('users.deleteModal.mismatch') } }
+                value.username === user.username ? undefined : { fields: { username: t(usersErrorKey(UsersErrorCode.USERNAME_MISMATCH)) } }
         },
         onSubmit: async ({ value, formApi }) => {
             const result = await runAction(() => deleteUserFn({ data: { userId: user.id, username: value.username } }));
@@ -33,50 +35,31 @@ export function DeleteUserModal({
         }
     });
 
+    const submitError = useStore(form.store, (state) => state.errorMap.onSubmit);
+
     return (
-        <Modal
+        <FormModal
             data-testid='users-delete-modal'
-            openModal
+            open
             variant='danger'
             title={t('users.deleteModal.title')}
             confirmLabel={t('users.deleteModal.confirm')}
-            closedby='closerequest'
-            onClose={async (confirm) => {
-                if (confirm) {
-                    await form.handleSubmit();
-                } else {
-                    onCancel();
-                }
-            }}
-            body={
-                <form
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        void form.handleSubmit();
-                    }}
-                    noValidate
-                >
-                    <p>{t('users.deleteModal.body', { username: user.username })}</p>
-                    <form.AppField name='username'>
-                        {(field) => (
-                            <field.Input
-                                data-testid='users-delete-username'
-                                label={t('users.deleteModal.label', { username: user.username })}
-                                autoComplete='off'
-                                required
-                            />
-                        )}
-                    </form.AppField>
-                    <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                        {(error) => (
-                            <FormError
-                                data-testid='users-delete-error'
-                                message={error}
-                            />
-                        )}
-                    </form.Subscribe>
-                </form>
-            }
-        />
+            onSubmit={() => form.handleSubmit()}
+            onCancel={onCancel}
+            error={submitError}
+            errorTestId='users-delete-error'
+        >
+            <p>{t('users.deleteModal.body', { username: user.username })}</p>
+            <form.AppField name='username'>
+                {(field) => (
+                    <field.Input
+                        data-testid='users-delete-username'
+                        label={t('users.deleteModal.label', { username: user.username })}
+                        autoComplete='off'
+                        required
+                    />
+                )}
+            </form.AppField>
+        </FormModal>
     );
 }

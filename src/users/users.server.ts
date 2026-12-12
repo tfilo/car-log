@@ -110,9 +110,9 @@ async function assertNotLastActiveAdmin(tx: Prisma.TransactionClient, user: Lock
  * Emails the person about a change that is already saved. A failed email does not undo the change: it is logged and
  * reported in the outcome, so the Admin can tell the person another way.
  */
-async function notify(send: () => Promise<void>, template: string, user: NotifiedUser): Promise<NotifiedOutcome> {
+async function notify<T extends string>(user: NotifiedUser, template: T, send: (template: T) => Promise<void>): Promise<NotifiedOutcome> {
     try {
-        await send();
+        await send(template);
         return { notified: true, username: user.username, email: user.email };
     } catch (error) {
         console.error(`Could not send the ${template} email to a User`, error);
@@ -133,15 +133,8 @@ export async function approveUser(deps: UsersDeps, actor: SessionUser, userId: s
         await tx.user.update({ where: { id: pending.id }, data: { state: UserState.ACTIVE, updatedAt: toDbDateTime(now) } });
         return pending;
     });
-    return notify(
-        () =>
-            deps.mailer.send({
-                to: user.email,
-                template: 'user-approved',
-                variables: { username: user.username, loginLink: `${deps.appUrl}/login` }
-            }),
-        'user-approved',
-        user
+    return notify(user, 'user-approved', (template) =>
+        deps.mailer.send({ to: user.email, template, variables: { username: user.username, loginLink: `${deps.appUrl}/login` } })
     );
 }
 
@@ -157,10 +150,8 @@ export async function rejectUser(deps: UsersDeps, actor: SessionUser, userId: st
         await tx.user.delete({ where: { id: pending.id } });
         return pending;
     });
-    return notify(
-        () => deps.mailer.send({ to: user.email, template: 'user-rejected', variables: { username: user.username } }),
-        'user-rejected',
-        user
+    return notify(user, 'user-rejected', (template) =>
+        deps.mailer.send({ to: user.email, template, variables: { username: user.username } })
     );
 }
 
@@ -197,7 +188,7 @@ export async function createUser(deps: UsersDeps, actor: SessionUser, input: Cre
             select: { id: true, username: true, email: true }
         });
     });
-    return notify(() => sendPasswordLink(deps, user, 'user-created', now), 'user-created', user);
+    return notify(user, 'user-created', (template) => sendPasswordLink(deps, user, template, now));
 }
 
 /**

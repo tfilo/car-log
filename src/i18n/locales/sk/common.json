@@ -153,7 +153,6 @@
             "title": "Natrvalo odstrániť používateľa",
             "body": "Používateľ {{username}} bude natrvalo odstránený spolu so všetkými svojimi vozidlami a záznamami. Túto akciu nie je možné vrátiť.",
             "label": "Pre potvrdenie zadajte používateľské meno {{username}}",
-            "mismatch": "Zadané meno sa nezhoduje s používateľským menom.",
             "confirm": "Odstrániť natrvalo"
         },
         "empty": "Zatiaľ tu nie sú žiadni používatelia.",
