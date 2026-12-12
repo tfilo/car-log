@@ -41,6 +41,17 @@ function resetLink(email: Email | undefined): string {
     return email.variables.link;
 }
 
+/**
+ * Requests a reset link and waits until the email that is sent in the background reaches the mailer.
+ * Returns that email.
+ */
+async function requestAndReceive(deps: ReturnType<typeof setup>['deps'], identifier: string, now = NOW) {
+    const before = deps.mailer.sent.length;
+    await requestPasswordReset(deps, { identifier }, now);
+    await vi.waitFor(() => expect(deps.mailer.sent.length).toBeGreaterThan(before));
+    return deps.mailer.sent.at(-1);
+}
+
 /** The token in an emailed reset link. */
 function tokenOf(email: Email | undefined): string {
     return new URL(resetLink(email)).searchParams.get('token')!;
@@ -51,7 +62,7 @@ describe('requestPasswordReset', () => {
         await createUser();
         const { mailer, deps } = setup();
 
-        await requestPasswordReset(deps, { identifier: 'jana' }, NOW);
+        await requestAndReceive(deps, 'jana');
 
         expect(mailer.sent).toHaveLength(1);
         expect(mailer.sent[0]).toMatchObject({ to: 'jana@example.com', template: 'password-reset', variables: { username: 'jana' } });
@@ -62,7 +73,7 @@ describe('requestPasswordReset', () => {
         await createUser();
         const { mailer, deps } = setup();
 
-        await requestPasswordReset(deps, { identifier: 'Jana@Example.COM' }, NOW);
+        await requestAndReceive(deps, 'Jana@Example.COM');
 
         expect(mailer.sent).toMatchObject([{ to: 'jana@example.com', template: 'password-reset' }]);
     });
@@ -75,6 +86,8 @@ describe('requestPasswordReset', () => {
         const { mailer, deps } = setup();
 
         await expect(requestPasswordReset(deps, { identifier }, NOW)).resolves.toBeUndefined();
+        // Gives a wrongly started background send time to show up.
+        await new Promise((resolve) => setTimeout(resolve, 100));
 
         expect(mailer.sent).toEqual([]);
         expect(await db.passwordResetToken.count()).toBe(0);
@@ -91,18 +104,16 @@ describe('requestPasswordReset', () => {
         await expect(requestPasswordReset({ mailer: stalled, appUrl: APP_URL }, { identifier: 'jana' }, NOW)).resolves.toBeUndefined();
         await expect(requestPasswordReset({ mailer: failing, appUrl: APP_URL }, { identifier: 'jana' }, NOW)).resolves.toBeUndefined();
 
-        expect(stalled.send).toHaveBeenCalledOnce();
+        await vi.waitFor(() => expect(stalled.send).toHaveBeenCalledOnce());
         await vi.waitFor(() => expect(consoleError).toHaveBeenCalled());
         consoleError.mockRestore();
     });
 
     it('stores only a hash of the token', async () => {
         await createUser();
-        const { mailer, deps } = setup();
+        const { deps } = setup();
 
-        await requestPasswordReset(deps, { identifier: 'jana' }, NOW);
-
-        const token = tokenOf(mailer.sent[0]);
+        const token = tokenOf(await requestAndReceive(deps, 'jana'));
         const [stored] = await db.passwordResetToken.findMany();
         expect(stored.tokenHash).toMatch(/^[0-9a-f]{64}$/);
         expect(stored.tokenHash).not.toContain(token);
@@ -111,9 +122,7 @@ describe('requestPasswordReset', () => {
 
 /** Requests a reset link for jana at `now` and returns the link's token. */
 async function requestedToken(now = NOW) {
-    const { mailer, deps } = setup();
-    await requestPasswordReset(deps, { identifier: 'jana' }, now);
-    return tokenOf(mailer.sent.at(-1));
+    return tokenOf(await requestAndReceive(setup().deps, 'jana', now));
 }
 
 describe('checkPasswordResetToken', () => {

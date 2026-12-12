@@ -1,7 +1,7 @@
 import { db } from '../db.server';
 import { addHours, isReached, toDbDateTime } from '../date-time.server';
 import type { Prisma } from '../generated/prisma/client';
-import type { Email, Mailer } from '../mail/mailer.types';
+import type { Mailer } from '../mail/mailer.types';
 import type { PasswordResetInput, PasswordResetRequestInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
 import { hashPassword } from './password.server';
@@ -18,8 +18,11 @@ export type PasswordResetDeps = {
 
 type ResetLinkUser = { id: string; username: string; email: string };
 
-/** Stores a new single-use reset token for the User, valid for 1 hour, and returns the email that carries its link. */
-async function createResetEmail(deps: PasswordResetDeps, user: ResetLinkUser, now: string): Promise<Email> {
+/**
+ * Emails a User a single-use link to set a new password, valid for 1 hour, and waits until it is sent.
+ * "Zabudnuté heslo" uses it, and so will an Admin creating a User, who then sets their first password the same way.
+ */
+export async function sendPasswordResetLink(deps: PasswordResetDeps, user: ResetLinkUser, now: string): Promise<void> {
     const token = generateToken();
     await db.passwordResetToken.create({
         data: {
@@ -30,21 +33,14 @@ async function createResetEmail(deps: PasswordResetDeps, user: ResetLinkUser, no
         }
     });
     const link = `${deps.appUrl}/reset-password?token=${encodeURIComponent(token)}`;
-    return { to: user.email, template: 'password-reset', variables: { username: user.username, link } };
-}
-
-/**
- * Emails a User a single-use link to set a new password, valid for 1 hour, and waits until it is sent.
- * For callers that know the User, such as an Admin creating one, who then sets their first password the same way.
- */
-export async function sendPasswordResetLink(deps: PasswordResetDeps, user: ResetLinkUser, now: string): Promise<void> {
-    await deps.mailer.send(await createResetEmail(deps, user, now));
+    await deps.mailer.send({ to: user.email, template: 'password-reset', variables: { username: user.username, link } });
 }
 
 /**
  * "Zabudnuté heslo": emails a reset link to the User with this username or email.
- * Answers the same way whether or not such a User exists: the email is sent without waiting for it, because sending takes
- * far longer than anything else here and would let the response time reveal who is a User. A failure to send is logged.
+ * Answers the same way, in content and in timing, whether or not such a User exists: both cases do only the lookup before
+ * answering. The link is created and emailed afterwards, without waiting for it, so neither the database write nor the
+ * much slower sending lets the response time reveal who is a User. A failure is logged.
  */
 export async function requestPasswordReset(deps: PasswordResetDeps, input: PasswordResetRequestInput, now: string): Promise<void> {
     // username and email are citext, so both matches ignore letter case.
@@ -55,8 +51,7 @@ export async function requestPasswordReset(deps: PasswordResetDeps, input: Passw
     if (!user) {
         return;
     }
-    const email = await createResetEmail(deps, user, now);
-    deps.mailer.send(email).catch((error: unknown) => {
+    sendPasswordResetLink(deps, user, now).catch((error: unknown) => {
         console.error('Could not send a password reset email', error);
     });
 }

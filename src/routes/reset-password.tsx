@@ -107,7 +107,7 @@ function ResetPasswordPage() {
             }}
             noValidate
         >
-            {/* Lets the browser's password manager tie the new password to the right account. */}
+            {/* Lets the browser's password manager tie the new password to the right User. */}
             <input
                 type='hidden'
                 name='username'

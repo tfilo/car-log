@@ -63,7 +63,7 @@ function ForgotPasswordPage() {
                 title={t('auth.forgotPassword.title')}
             >
                 <Section>
-                    {/* The same message whether or not the User exists, so the page does not reveal who has an account. */}
+                    {/* The same message whether or not the User exists, so the page does not reveal who is a User. */}
                     <p data-testid='forgot-password-sent'>{t('auth.forgotPassword.sent')}</p>
                     <Flex justify='start'>{backToLogin}</Flex>
                 </Section>

@@ -96,7 +96,10 @@ function LoginPage() {
                         </Column>
                     </Grid>
                     <Flex justify='between'>
-                        <div className='flex flex-col items-start'>
+                        <Flex
+                            direction='column'
+                            gap='none'
+                        >
                             <Button
                                 as={Link}
                                 to='/forgot-password'
@@ -117,7 +120,7 @@ function LoginPage() {
                                     {t('auth.login.register')}
                                 </Button>
                             )}
-                        </div>
+                        </Flex>
                         <form.AppForm>
                             <form.SubscribeButton data-testid='login-submit'>{t('auth.login.submit')}</form.SubscribeButton>
                         </form.AppForm>
