@@ -114,9 +114,10 @@ function UsersPage() {
                 <Button
                     data-testid={`users-disable-${user.username}`}
                     icon={NoSymbolIcon}
-                    variant='outline'
+                    variant='transparent'
                     disabled={busy}
                     onClick={() => disable(user)}
+                    showChildren={false}
                 >
                     {t('users.disable')}
                 </Button>
@@ -124,9 +125,10 @@ function UsersPage() {
                 <Button
                     data-testid={`users-enable-${user.username}`}
                     icon={PlayIcon}
-                    variant='outline'
+                    variant='transparent'
                     disabled={busy}
                     onClick={() => enable(user)}
+                    showChildren={false}
                 >
                     {t('users.enable')}
                 </Button>
@@ -134,9 +136,10 @@ function UsersPage() {
             <Button
                 data-testid={`users-role-${user.username}`}
                 icon={roleChanges[user.role].icon}
-                variant='outline'
+                variant='transparent'
                 disabled={busy}
                 onClick={() => changeRole(user)}
+                showChildren={false}
             >
                 {t(roleChanges[user.role].labelKey)}
             </Button>
@@ -144,9 +147,10 @@ function UsersPage() {
                 <Button
                     data-testid={`users-delete-${user.username}`}
                     icon={TrashIcon}
-                    variant='danger'
+                    variant='transparent'
                     disabled={busy}
                     onClick={() => setDeleting(user)}
+                    showChildren={false}
                 >
                     {t('users.delete')}
                 </Button>
@@ -172,12 +176,15 @@ function UsersPage() {
         {
             header: t('users.columns.actions'),
             accessor: 'id',
+            additionalClassName: 'w-none whitespace-nowrap border-l text-right sticky right-none bg-white ',
             cell: (user) =>
                 user.state === UserState.PENDING ? (
                     <Flex>
                         <Button
                             data-testid={`users-approve-${user.username}`}
                             icon={CheckIcon}
+                            showChildren={false}
+                            variant='transparent'
                             disabled={busy}
                             onClick={() => decide(user, 'approve')}
                         >
@@ -186,7 +193,8 @@ function UsersPage() {
                         <Button
                             data-testid={`users-reject-${user.username}`}
                             icon={XMarkIcon}
-                            variant='danger'
+                            showChildren={false}
+                            variant='transparent'
                             disabled={busy}
                             onClick={() => setRejecting(user)}
                         >
