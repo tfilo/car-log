@@ -45,6 +45,7 @@ model User {
   sessions            Session[]
   passwordResetTokens PasswordResetToken[]
   emailChangeTokens   EmailVerificationToken[]
+  vehicles            Vehicle[]
 }
 
 // A link sent by email to prove the address belongs to the person: for Registration, or for a User changing their email.
@@ -91,4 +92,70 @@ model Session {
   createdAt  DateTime @db.Timestamp(0)
 
   @@index([userId])
+}
+
+// One kind of energy a Vehicle can use. Each has a fixed unit, mapped in code (src/vehicles/fuel.ts).
+enum Fuel {
+  PETROL
+  DIESEL
+  LPG
+  CNG
+  ELECTRICITY
+  HYDROGEN
+}
+
+// A Vehicle belongs to exactly one User and is never shared, not even with an Admin.
+// Deleting it deletes, through the database, everything that belongs to it.
+model Vehicle {
+  id                String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId            String        @db.Uuid
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  manufacturer      String
+  model             String
+  // Date only, stored as a calendar date.
+  firstRegistration DateTime?     @db.Date
+  licensePlate      String?
+  vin               String?
+  colour            String?
+  createdAt         DateTime      @db.Timestamp(0)
+  updatedAt         DateTime      @db.Timestamp(0)
+  fuels             VehicleFuel[]
+  refuelings        Refueling[]
+
+  @@index([userId])
+}
+
+// A Fuel a Vehicle uses. Every Vehicle has at least one, a rule the vehicle services keep.
+model VehicleFuel {
+  vehicleId  String      @db.Uuid
+  vehicle    Vehicle     @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  fuel       Fuel
+  refuelings Refueling[]
+
+  @@id([vehicleId, fuel])
+}
+
+// One time a Fuel was added to a Vehicle, including charging. Its Fuel must be one of the Vehicle's Fuels, and that
+// Fuel cannot be removed from the Vehicle while a Refueling uses it: the vehicle services refuse it, and the foreign key
+// to VehicleFuel (NO ACTION, checked at the end of the statement, so deleting the whole Vehicle still cascades) backs
+// that up.
+model Refueling {
+  id          String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  vehicleId   String      @db.Uuid
+  vehicle     Vehicle     @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  fuel        Fuel
+  vehicleFuel VehicleFuel @relation(fields: [vehicleId, fuel], references: [vehicleId, fuel], onDelete: NoAction)
+  // More than 0.
+  amount      Decimal     @db.Decimal(8, 3)
+  // 0 or more.
+  totalCost   Decimal     @db.Decimal(10, 2)
+  // Odometer reading in whole km.
+  odometer    Int
+  dateTime    DateTime    @db.Timestamp(0)
+  fullTank    Boolean
+  missed      Boolean
+  createdAt   DateTime    @db.Timestamp(0)
+  updatedAt   DateTime    @db.Timestamp(0)
+
+  @@unique([vehicleId, fuel, dateTime])
 }

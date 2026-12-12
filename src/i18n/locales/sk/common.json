@@ -2,6 +2,7 @@
     "appName": "Denník vozidla",
     "navigation": {
         "dashboard": "Nástenka",
+        "vehicles": "Vozidlá",
         "users": "Používatelia"
     },
     "dashboard": {
@@ -32,6 +33,34 @@
             "uppercase": "Heslo musí obsahovať aspoň jedno veľké písmeno.",
             "digit": "Heslo musí obsahovať aspoň jednu číslicu.",
             "mismatch": "Heslá sa nezhodujú."
+        },
+        "vehicleId": {
+            "invalid": "Neplatný identifikátor vozidla."
+        },
+        "vehicle": {
+            "manufacturer": {
+                "tooLong": "Výrobca môže mať najviac 64 znakov."
+            },
+            "model": {
+                "tooLong": "Model môže mať najviac 64 znakov."
+            },
+            "fuels": {
+                "required": "Vyberte aspoň jedno palivo.",
+                "invalid": "Vyberte palivo zo zoznamu.",
+                "duplicate": "Každé palivo môže byť vybrané iba raz."
+            },
+            "firstRegistration": {
+                "invalid": "Zadajte platný dátum v tvare DD.MM.RRRR."
+            },
+            "licensePlate": {
+                "tooLong": "EČV môže mať najviac 20 znakov."
+            },
+            "vin": {
+                "tooLong": "VIN môže mať najviac 32 znakov."
+            },
+            "colour": {
+                "tooLong": "Farba môže mať najviac 32 znakov."
+            }
         }
     },
     "auth": {
@@ -239,6 +268,51 @@
             "EMAIL_TOKEN_INVALID": "Odkaz na overenie e-mailu je neplatný.",
             "EMAIL_TOKEN_EXPIRED": "Platnosť odkazu na overenie e-mailu vypršala. Požiadajte o zmenu e-mailu znova.",
             "EMAIL_TOKEN_USED": "Odkaz na overenie e-mailu už bol použitý.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        }
+    },
+    "vehicles": {
+        "title": "Vozidlá",
+        "add": "Pridať vozidlo",
+        "empty": "Zatiaľ nemáte žiadne vozidlo. Pridajte prvé tlačidlom Pridať vozidlo.",
+        "deleteAction": "Odstrániť vozidlo",
+        "cancel": "Zrušiť",
+        "deleted": "Vozidlo {{name}} bolo odstránené.",
+        "deleteModal": {
+            "title": "Odstrániť vozidlo",
+            "body": "Naozaj chcete odstrániť vozidlo {{name}}? Spolu s ním sa natrvalo odstránia aj všetky jeho tankovania, výdavky a kategórie.",
+            "confirm": "Odstrániť"
+        },
+        "fuel": {
+            "PETROL": "Benzín",
+            "DIESEL": "Nafta",
+            "LPG": "LPG",
+            "CNG": "CNG",
+            "ELECTRICITY": "Elektrina",
+            "HYDROGEN": "Vodík"
+        },
+        "fuelWithUnit": "{{fuel}} ({{unit}})",
+        "form": {
+            "manufacturer": "Výrobca",
+            "model": "Model",
+            "fuels": "Palivá",
+            "firstRegistration": "Dátum prvej registrácie",
+            "licensePlate": "EČV",
+            "vin": "VIN",
+            "colour": "Farba"
+        },
+        "addPage": {
+            "title": "Nové vozidlo",
+            "submit": "Pridať vozidlo"
+        },
+        "editPage": {
+            "title": "Upraviť vozidlo",
+            "submit": "Uložiť zmeny"
+        },
+        "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
+            "VEHICLE_NOT_FOUND": "Vozidlo už neexistuje.",
+            "FUEL_IN_USE": "Palivo, ktoré chcete odobrať, používajú tankovania tohto vozidla. Najprv odstráňte tieto tankovania.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
     }
