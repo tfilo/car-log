@@ -122,11 +122,42 @@
             "body": "Účet {{username}} bude odstránený a používateľ dostane e-mail o zamietnutí. Túto akciu nie je možné vrátiť.",
             "confirm": "Zamietnuť"
         },
+        "create": "Pridať používateľa",
+        "created": "Používateľ {{username}} bol vytvorený a dostal e-mail s odkazom na nastavenie hesla.",
+        "createdNotNotified": "Používateľ {{username}} bol vytvorený, ale e-mail s odkazom na nastavenie hesla sa nepodarilo odoslať. Používateľ si môže heslo nastaviť cez „Zabudnuté heslo“ s adresou {{email}}.",
+        "createModal": {
+            "title": "Pridať používateľa",
+            "intro": "Používateľ bude hneď aktívny a dostane e-mail s odkazom, cez ktorý si sám nastaví heslo.",
+            "confirm": "Pridať"
+        },
+        "disable": "Deaktivovať",
+        "disabled": "Používateľ {{username}} bol deaktivovaný a odhlásený.",
+        "enable": "Aktivovať",
+        "enabled": "Používateľ {{username}} bol znova aktivovaný.",
+        "makeAdmin": "Nastaviť ako správcu",
+        "makeUser": "Nastaviť ako používateľa",
+        "roleChanged": {
+            "ADMIN": "Používateľ {{username}} je teraz správca.",
+            "USER": "Používateľ {{username}} už nie je správca."
+        },
+        "delete": "Odstrániť",
+        "deleted": "Používateľ {{username}} bol natrvalo odstránený spolu so všetkými svojimi údajmi.",
+        "deleteModal": {
+            "title": "Natrvalo odstrániť používateľa",
+            "body": "Používateľ {{username}} bude natrvalo odstránený spolu so všetkými svojimi vozidlami a záznamami. Túto akciu nie je možné vrátiť.",
+            "label": "Pre potvrdenie zadajte používateľské meno {{username}}",
+            "mismatch": "Zadané meno sa nezhoduje s používateľským menom.",
+            "confirm": "Odstrániť natrvalo"
+        },
         "empty": "Zatiaľ tu nie sú žiadni používatelia.",
         "errors": {
             "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
             "USER_NOT_FOUND": "Používateľ už neexistuje.",
-            "INVALID_USER_STATE": "Účet už nečaká na schválenie.",
+            "INVALID_USER_STATE": "Stav účtu sa medzitým zmenil, táto akcia preň už nie je možná.",
+            "USERNAME_TAKEN": "Toto používateľské meno už niekto používa.",
+            "EMAIL_TAKEN": "Táto e-mailová adresa už patrí inému používateľovi.",
+            "LAST_ADMIN": "Aplikácia musí mať aspoň jedného aktívneho správcu. Najprv nastavte za správcu niekoho iného.",
+            "USERNAME_MISMATCH": "Zadané meno sa nezhoduje s používateľským menom.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
     },

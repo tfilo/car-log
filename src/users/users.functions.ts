@@ -9,8 +9,20 @@ import { getEnv } from '../config/env.server';
 import { wallClockNow } from '../date-time.server';
 import { getMailer } from '../mail/mailer.server';
 import { UsersError, UsersErrorCode, isUsersError } from './users.errors';
-import { userIdSchema } from './users.schema';
-import { approveUser, listUsers, rejectUser, type DecisionOutcome, type UsersDeps, type UserListItem } from './users.server';
+import { createUserSchema, deleteUserSchema, userIdSchema, userRoleSchema } from './users.schema';
+import {
+    approveUser,
+    changeUserRole,
+    createUser,
+    deleteUser,
+    disableUser,
+    enableUser,
+    listUsers,
+    rejectUser,
+    type DecisionOutcome,
+    type UsersDeps,
+    type UserListItem
+} from './users.server';
 
 /** The outcome of an action on Users: its value, or why it was refused. */
 export type UsersResult<T> = ActionResult<T, UsersErrorCode>;
@@ -42,4 +54,34 @@ export const rejectUserFn = createServerFn({ method: 'POST' })
     .validator(userIdSchema)
     .handler(({ data }): Promise<UsersResult<DecisionOutcome>> =>
         toResult(isUsersError, async () => rejectUser(usersDeps(), await requireActor(), data.userId))
+    );
+
+export const createUserFn = createServerFn({ method: 'POST' })
+    .validator(createUserSchema)
+    .handler(({ data }): Promise<UsersResult<DecisionOutcome>> =>
+        toResult(isUsersError, async () => createUser(usersDeps(), await requireActor(), data, wallClockNow()))
+    );
+
+export const disableUserFn = createServerFn({ method: 'POST' })
+    .validator(userIdSchema)
+    .handler(({ data }): Promise<UsersResult<void>> =>
+        toResult(isUsersError, async () => disableUser(await requireActor(), data.userId, wallClockNow()))
+    );
+
+export const enableUserFn = createServerFn({ method: 'POST' })
+    .validator(userIdSchema)
+    .handler(({ data }): Promise<UsersResult<void>> =>
+        toResult(isUsersError, async () => enableUser(await requireActor(), data.userId, wallClockNow()))
+    );
+
+export const changeUserRoleFn = createServerFn({ method: 'POST' })
+    .validator(userRoleSchema)
+    .handler(({ data }): Promise<UsersResult<void>> =>
+        toResult(isUsersError, async () => changeUserRole(await requireActor(), data.userId, data.role, wallClockNow()))
+    );
+
+export const deleteUserFn = createServerFn({ method: 'POST' })
+    .validator(deleteUserSchema)
+    .handler(({ data }): Promise<UsersResult<void>> =>
+        toResult(isUsersError, async () => deleteUser(await requireActor(), data.userId, data.username))
     );
