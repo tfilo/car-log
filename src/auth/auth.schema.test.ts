@@ -29,8 +29,8 @@ describe('usernameSchema', () => {
         expect(errorsOf(usernameSchema, value)).toContain('Používateľské meno môže obsahovať iba malé písmená a-z, číslice a znaky . _ -');
     });
 
-    it.each([undefined, null, 42])('rejects the non-text value %s', (value) => {
-        expect(errorsOf(usernameSchema, value)).not.toEqual([]);
+    it.each([undefined, null, 42])('rejects the non-text value %s as a required field', (value) => {
+        expect(errorsOf(usernameSchema, value)).toEqual(['Toto pole je povinné.']);
     });
 });
 
@@ -56,6 +56,10 @@ describe('passwordSchema', () => {
             expect(errorsOf(passwordSchema, value)).toEqual(['Heslo môže obsahovať iba písmená a-z, A-Z, číslice a znaky !@#$%^&*']);
         }
     );
+
+    it.each([undefined, null, 42])('rejects the non-text value %s as a required field', (value) => {
+        expect(errorsOf(passwordSchema, value)).toEqual(['Toto pole je povinné.']);
+    });
 });
 
 describe('emailSchema', () => {
@@ -71,6 +75,10 @@ describe('emailSchema', () => {
         expect(errorsOf(emailSchema, `${'a'.repeat(64)}@${'b'.repeat(186)}.com`)).toEqual([
             'E-mailová adresa môže mať najviac 254 znakov.'
         ]);
+    });
+
+    it.each([undefined, null, 42])('rejects the non-text value %s as a required field', (value) => {
+        expect(errorsOf(emailSchema, value)).toEqual(['Toto pole je povinné.']);
     });
 });
 

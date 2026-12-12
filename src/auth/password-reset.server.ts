@@ -9,8 +9,17 @@ import { hashPassword } from './password.server';
 import { assertUserActive } from './session.server';
 import { hashToken } from './token.server';
 
-/** How long a password reset link works. */
-const RESET_TOKEN_HOURS = 1;
+/**
+ * The emails that carry a link to set a password, and how many hours their link works. "Zabudnuté heslo" sends
+ * 'password-reset'; an Admin creating a User sends 'user-created', whose link waits longer because nobody expects it.
+ * This is the only place the durations are set: each email states its link's duration from here.
+ */
+const PASSWORD_LINK_HOURS = {
+    'password-reset': 1,
+    'user-created': 72
+} as const;
+
+export type PasswordLinkTemplate = keyof typeof PASSWORD_LINK_HOURS;
 
 const RESET_TOKEN_ERRORS: LinkTokenErrors = {
     invalid: AuthErrorCode.RESET_TOKEN_INVALID,
@@ -27,20 +36,26 @@ export type PasswordResetDeps = {
 type ResetLinkUser = { id: string; username: string; email: string };
 
 /**
- * Emails a User a single-use link to set a new password, valid for 1 hour, and waits until it is sent.
- * "Zabudnuté heslo" uses it, and so will an Admin creating a User, who then sets their first password the same way.
+ * Emails a User a single-use link to set a password with the given template, and waits until it is sent.
+ * Both templates link to the same reset page and differ only in their wording and in how long the link works.
  */
-export async function sendPasswordResetLink(deps: PasswordResetDeps, user: ResetLinkUser, now: string): Promise<void> {
+export async function sendPasswordLink(
+    deps: PasswordResetDeps,
+    user: ResetLinkUser,
+    template: PasswordLinkTemplate,
+    now: string
+): Promise<void> {
+    const validHours = PASSWORD_LINK_HOURS[template];
     const { tokenHash, link } = createLinkToken(deps.appUrl, '/reset-password');
     await db.passwordResetToken.create({
         data: {
             tokenHash,
             userId: user.id,
-            expiresAt: toDbDateTime(addHours(now, RESET_TOKEN_HOURS)),
+            expiresAt: toDbDateTime(addHours(now, validHours)),
             createdAt: toDbDateTime(now)
         }
     });
-    await deps.mailer.send({ to: user.email, template: 'password-reset', variables: { username: user.username, link } });
+    await deps.mailer.send({ to: user.email, template, variables: { username: user.username, link, validHours } });
 }
 
 /**
@@ -59,7 +74,7 @@ export async function requestPasswordReset(deps: PasswordResetDeps, input: Passw
     if (!user) {
         return;
     }
-    sendPasswordResetLink(deps, user, now).catch((error: unknown) => {
+    sendPasswordLink(deps, user, 'password-reset', now).catch((error: unknown) => {
         console.error('Could not send a password reset email', error);
     });
 }
@@ -103,7 +118,7 @@ export async function resetPassword(input: PasswordResetInput, now: string): Pro
         // updateMany, not update: the User may have been deleted or disabled since the link was read.
         const updated = await tx.user.updateMany({
             where: { id: token.userId, state: UserState.ACTIVE },
-            data: { passwordHash, updatedAt: toDbDateTime(now) }
+            data: { passwordHash, passwordSetAt: toDbDateTime(now), updatedAt: toDbDateTime(now) }
         });
         if (updated.count === 0) {
             throw new AuthError(AuthErrorCode.RESET_TOKEN_INVALID);

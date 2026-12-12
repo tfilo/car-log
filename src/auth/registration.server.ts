@@ -8,6 +8,7 @@ import type { SessionUser } from './auth.types';
 import { assertLinkTokenUsable, createLinkToken, type LinkTokenErrors } from './link-token.server';
 import { hashPassword } from './password.server';
 import { sessionUserSelect } from './session.server';
+import { lockAndFindTakenIdentity } from '../users/user-creation.server';
 import { hashToken } from './token.server';
 
 /** How long a verification link works. */
@@ -102,15 +103,9 @@ export async function completeRegistration(deps: RegistrationDeps, input: Regist
             throw new AuthError(AuthErrorCode.TOKEN_USED);
         }
 
-        // Serialises User creation, so two Registrations finishing at once cannot both become the first User.
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('car-log:create-user'))`;
-
-        // username and email are citext, so these matches ignore letter case.
-        if (await tx.user.findUnique({ where: { username: input.username }, select: { id: true } })) {
-            throw new AuthError(AuthErrorCode.USERNAME_TAKEN);
-        }
-        if (await tx.user.findUnique({ where: { email: token.email }, select: { id: true } })) {
-            throw new AuthError(AuthErrorCode.EMAIL_TAKEN);
+        const taken = await lockAndFindTakenIdentity(tx, { username: input.username, email: token.email });
+        if (taken) {
+            throw new AuthError(AuthErrorCode[taken]);
         }
         const isFirstUser = (await tx.user.count()) === 0;
 
@@ -119,6 +114,7 @@ export async function completeRegistration(deps: RegistrationDeps, input: Regist
                 username: input.username,
                 email: token.email,
                 passwordHash,
+                passwordSetAt: toDbDateTime(now),
                 role: isFirstUser ? Role.ADMIN : Role.USER,
                 state: isFirstUser ? UserState.ACTIVE : UserState.PENDING,
                 createdAt: toDbDateTime(now),

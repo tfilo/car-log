@@ -88,11 +88,50 @@ describe('renderEmail for password reset', () => {
     it('renders the Slovak reset email, naming the User and linking to the reset page', () => {
         const link = 'https://car-log.example.com/reset-password?token=abc_DEF-123';
 
-        const rendered = renderEmail({ to: 'jana@example.com', template: 'password-reset', variables: { username: 'jana', link } });
+        const rendered = renderEmail({
+            to: 'jana@example.com',
+            template: 'password-reset',
+            variables: { username: 'jana', link, validHours: 1 }
+        });
 
         expect(rendered.subject).toBe('Nastavenie nového hesla');
         expect(rendered.html).toContain('pre účet jana');
         expect(firstHref(rendered.html)).toBe(link);
         expect(rendered.html).toContain('Odkaz platí 1 hodinu a dá sa použiť iba raz.');
+    });
+});
+
+describe('renderEmail for a User an Admin created', () => {
+    it('renders the Slovak email, telling the person a User was created for them and linking to the page to set a password', () => {
+        const link = 'https://car-log.example.com/reset-password?token=abc_DEF-123';
+
+        const rendered = renderEmail({
+            to: 'peter@example.com',
+            template: 'user-created',
+            variables: { username: 'peter', link, validHours: 72 }
+        });
+
+        expect(rendered.subject).toBe('Bol vám vytvorený účet');
+        expect(rendered.html).toContain('vytvoril účet <strong>peter</strong>');
+        expect(firstHref(rendered.html)).toBe(link);
+        expect(rendered.html).toContain('Odkaz platí 72 hodín a dá sa použiť iba raz.');
+        expect(rendered.html).not.toContain('nežiadali');
+    });
+
+    it.each([
+        [1, 'Odkaz platí 1 hodinu'],
+        [3, 'Odkaz platí 3 hodiny'],
+        [5, 'Odkaz platí 5 hodín'],
+        [24, 'Odkaz platí 24 hodín']
+    ])('states a link valid for %i hours in correct Slovak', (validHours, text) => {
+        const link = 'https://car-log.example.com/reset-password?token=abc_DEF-123';
+
+        const rendered = renderEmail({
+            to: 'peter@example.com',
+            template: 'user-created',
+            variables: { username: 'peter', link, validHours }
+        });
+
+        expect(rendered.html).toContain(text);
     });
 });

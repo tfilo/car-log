@@ -1,17 +1,29 @@
 /* eslint-disable react-refresh/only-export-components */
-import { CheckIcon, XMarkIcon } from '@heroicons/react/16/solid';
+import { ArrowDownIcon, ArrowUpIcon, CheckIcon, NoSymbolIcon, PlayIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { Button, Flex, Modal, Page, Table, Tag, createColumns } from '@tfilo/tope-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usersErrorKey } from '../../users/users-error-key';
-import { approveUserFn, listUsersFn, rejectUserFn } from '../../users/users.functions';
-import type { UserListItem } from '../../users/users.server';
+import { CreateUserModal } from '../../users/create-user-modal';
+import { DeleteUserModal } from '../../users/delete-user-modal';
+import {
+    approveUserFn,
+    changeUserRoleFn,
+    disableUserFn,
+    enableUserFn,
+    listUsersFn,
+    rejectUserFn,
+    type UsersResult
+} from '../../users/users.functions';
+import type { NotifiedOutcome, UserListItem } from '../../users/users.server';
 import { FormError } from '../../components/form-error';
 import { Role, UserState } from '../../generated/prisma/enums';
-import { runAction } from '../../run-action';
+import { runAction, type ActionOutcome } from '../../run-action';
+import type { UsersErrorCode } from '../../users/users.errors';
 
-// Používatelia: the Admin's list of every User, with Approval of Pending ones.
+// Používatelia: the Admin's list of every User, with Approval of Pending ones, and creating, disabling, enabling,
+// changing the Role of and permanently deleting Users.
 export const Route = createFileRoute('/_authenticated/users')({
     // Guards the page only; the server functions check that the User is an Admin themselves.
     beforeLoad: ({ context }) => {
@@ -40,6 +52,12 @@ const decisions = {
 
 type Decision = keyof typeof decisions;
 
+/** For a User's current Role: the Role the button changes it to, and how the button looks. */
+const roleChanges = {
+    [Role.ADMIN]: { role: Role.USER, icon: ArrowDownIcon, labelKey: 'users.makeUser' },
+    [Role.USER]: { role: Role.ADMIN, icon: ArrowUpIcon, labelKey: 'users.makeAdmin' }
+} as const;
+
 /** What the page tells the Admin after an action: a confirmation, a warning that the person was not emailed, or why it failed. */
 type Notice = { kind: 'success' | 'warning' | 'error'; message: string };
 
@@ -50,25 +68,91 @@ function UsersPage() {
     const [notice, setNotice] = useState<Notice | null>(null);
     const [busyUserId, setBusyUserId] = useState<string | null>(null);
     const [rejecting, setRejecting] = useState<UserListItem | null>(null);
+    const [creating, setCreating] = useState(false);
+    const [deleting, setDeleting] = useState<UserListItem | null>(null);
 
-    /** Approves or rejects a Pending User, then tells the Admin how it went. */
-    const decide = async (user: UserListItem, decision: Decision) => {
+    /**
+     * Runs an action on a User, then reloads the list in every case: a refusal usually means another Admin acted first.
+     * After the Admin disables or demotes themselves, the reload also takes them off this page.
+     */
+    const act = async <T,>(user: UserListItem, call: () => Promise<UsersResult<T>>, describe: (value: T) => Notice) => {
         setBusyUserId(user.id);
         setNotice(null);
-        const { serverFn, successKey, notNotifiedKey } = decisions[decision];
-        const outcome = await runAction(() => serverFn({ data: { userId: user.id } }));
-        if (!outcome.ok) {
-            setNotice({ kind: 'error', message: t(usersErrorKey(outcome.error)) });
-        } else if (outcome.value.notified) {
-            setNotice({ kind: 'success', message: t(successKey, { username: outcome.value.username }) });
-        } else {
-            setNotice({ kind: 'warning', message: t(notNotifiedKey, { username: outcome.value.username, email: outcome.value.email }) });
-        }
-        // Reloads the list in every case: the decision is saved even when the email failed, and a refusal usually means
-        // another Admin already decided.
+        const outcome: ActionOutcome<T, UsersErrorCode> = await runAction(call);
+        setNotice(outcome.ok ? describe(outcome.value) : { kind: 'error', message: t(usersErrorKey(outcome.error)) });
         await router.invalidate();
         setBusyUserId(null);
     };
+
+    /** A confirmation, or a warning when the change was saved but the person could not be emailed. */
+    const emailed = (successKey: string, notNotifiedKey: string) => (outcome: NotifiedOutcome) =>
+        outcome.notified
+            ? ({ kind: 'success', message: t(successKey, { username: outcome.username }) } as const)
+            : ({ kind: 'warning', message: t(notNotifiedKey, { username: outcome.username, email: outcome.email }) } as const);
+
+    /** Approves or rejects a Pending User, then tells the Admin how it went. */
+    const decide = (user: UserListItem, decision: Decision) => {
+        const { serverFn, successKey, notNotifiedKey } = decisions[decision];
+        return act(user, () => serverFn({ data: { userId: user.id } }), emailed(successKey, notNotifiedKey));
+    };
+
+    const success = (key: string, user: UserListItem) => () => ({ kind: 'success', message: t(key, { username: user.username }) }) as const;
+
+    const disable = (user: UserListItem) => act(user, () => disableUserFn({ data: { userId: user.id } }), success('users.disabled', user));
+    const enable = (user: UserListItem) => act(user, () => enableUserFn({ data: { userId: user.id } }), success('users.enabled', user));
+    const changeRole = (user: UserListItem) => {
+        const { role } = roleChanges[user.role];
+        return act(user, () => changeUserRoleFn({ data: { userId: user.id, role } }), success(`users.roleChanged.${role}`, user));
+    };
+
+    const busy = busyUserId !== null;
+
+    /** The buttons for a User who is not Pending: disable or enable, change the Role, and delete a Disabled User. */
+    const manageButtons = (user: UserListItem) => (
+        <Flex>
+            {user.state === UserState.ACTIVE ? (
+                <Button
+                    data-testid={`users-disable-${user.username}`}
+                    icon={NoSymbolIcon}
+                    variant='outline'
+                    disabled={busy}
+                    onClick={() => disable(user)}
+                >
+                    {t('users.disable')}
+                </Button>
+            ) : (
+                <Button
+                    data-testid={`users-enable-${user.username}`}
+                    icon={PlayIcon}
+                    variant='outline'
+                    disabled={busy}
+                    onClick={() => enable(user)}
+                >
+                    {t('users.enable')}
+                </Button>
+            )}
+            <Button
+                data-testid={`users-role-${user.username}`}
+                icon={roleChanges[user.role].icon}
+                variant='outline'
+                disabled={busy}
+                onClick={() => changeRole(user)}
+            >
+                {t(roleChanges[user.role].labelKey)}
+            </Button>
+            {user.state === UserState.DISABLED && (
+                <Button
+                    data-testid={`users-delete-${user.username}`}
+                    icon={TrashIcon}
+                    variant='danger'
+                    disabled={busy}
+                    onClick={() => setDeleting(user)}
+                >
+                    {t('users.delete')}
+                </Button>
+            )}
+        </Flex>
+    );
 
     const columns = createColumns<UserListItem>([
         { header: t('users.columns.username'), accessor: 'username' },
@@ -94,7 +178,7 @@ function UsersPage() {
                         <Button
                             data-testid={`users-approve-${user.username}`}
                             icon={CheckIcon}
-                            disabled={busyUserId !== null}
+                            disabled={busy}
                             onClick={() => decide(user, 'approve')}
                         >
                             {t('users.approve')}
@@ -103,13 +187,15 @@ function UsersPage() {
                             data-testid={`users-reject-${user.username}`}
                             icon={XMarkIcon}
                             variant='danger'
-                            disabled={busyUserId !== null}
+                            disabled={busy}
                             onClick={() => setRejecting(user)}
                         >
                             {t('users.reject')}
                         </Button>
                     </Flex>
-                ) : null
+                ) : (
+                    manageButtons(user)
+                )
         }
     ]);
 
@@ -120,6 +206,19 @@ function UsersPage() {
         >
             {result.ok ? (
                 <>
+                    <Flex justify='end'>
+                        <Button
+                            data-testid='users-create'
+                            icon={PlusIcon}
+                            disabled={busy}
+                            onClick={() => {
+                                setNotice(null);
+                                setCreating(true);
+                            }}
+                        >
+                            {t('users.create')}
+                        </Button>
+                    </Flex>
                     {notice?.kind === 'success' && (
                         <p
                             role='status'
@@ -174,6 +273,26 @@ function UsersPage() {
                     }
                 }}
             />
+            <CreateUserModal
+                open={creating}
+                onCancel={() => setCreating(false)}
+                onCreated={async (outcome) => {
+                    setCreating(false);
+                    setNotice(emailed('users.created', 'users.createdNotNotified')(outcome));
+                    await router.invalidate();
+                }}
+            />
+            {deleting && (
+                <DeleteUserModal
+                    user={deleting}
+                    onCancel={() => setDeleting(null)}
+                    onDeleted={async (user) => {
+                        setDeleting(null);
+                        setNotice({ kind: 'success', message: t('users.deleted', { username: user.username }) });
+                        await router.invalidate();
+                    }}
+                />
+            )}
         </Page>
     );
 }

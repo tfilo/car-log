@@ -65,7 +65,11 @@ describe('requestPasswordReset', () => {
         await requestAndReceive(deps, 'jana');
 
         expect(mailer.sent).toHaveLength(1);
-        expect(mailer.sent[0]).toMatchObject({ to: 'jana@example.com', template: 'password-reset', variables: { username: 'jana' } });
+        expect(mailer.sent[0]).toMatchObject({
+            to: 'jana@example.com',
+            template: 'password-reset',
+            variables: { username: 'jana', validHours: 1 }
+        });
         expect(resetLink(mailer.sent[0])).toMatch(/^https:\/\/car-log\.example\.com\/reset-password\?token=[A-Za-z0-9_-]{43}$/);
     });
 
@@ -195,6 +199,16 @@ describe('resetPassword', () => {
         await expect(login({ identifier: 'jana', password: OLD_PASSWORD }, NOW)).rejects.toMatchObject({
             code: AuthErrorCode.INVALID_CREDENTIALS
         });
+    });
+
+    it('records when the User set the new password', async () => {
+        await createUser();
+        const token = await requestedToken();
+
+        await reset(token);
+
+        const { passwordSetAt } = await db.user.findUniqueOrThrow({ where: { username: 'jana' } });
+        expect(passwordSetAt).not.toBeNull();
     });
 
     it('works until 1 hour after it was requested, and not from then on', async () => {
