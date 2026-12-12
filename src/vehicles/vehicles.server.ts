@@ -22,8 +22,11 @@ function sortFuels(fuels: { fuel: Fuel }[]): Fuel[] {
     return fuels.map(({ fuel }) => fuel).sort((a, b) => FUELS.indexOf(a) - FUELS.indexOf(b));
 }
 
-/** Slovak alphabetical order, ignoring letter case: Škoda comes after Seat and before Toyota. */
-const slovak = new Intl.Collator('sk', { sensitivity: 'base' });
+/**
+ * Alphabetical order ignoring letter case and accents, so S and Š count as the same letter: Seat, Škoda, Subaru.
+ * Not the Slovak collation, which sorts Š as its own letter after S. A fixed locale keeps the order the same on any server.
+ */
+const byName = new Intl.Collator('en', { sensitivity: 'base' });
 
 /** The User's Vehicles, by manufacturer and then model name, oldest first among equal names. */
 export async function listVehicles(actor: SessionUser): Promise<VehicleListItem[]> {
@@ -35,7 +38,7 @@ export async function listVehicles(actor: SessionUser): Promise<VehicleListItem[
     });
     return vehicles
         .map((vehicle) => ({ ...vehicle, fuels: sortFuels(vehicle.fuels) }))
-        .sort((a, b) => slovak.compare(a.manufacturer, b.manufacturer) || slovak.compare(a.model, b.model));
+        .sort((a, b) => byName.compare(a.manufacturer, b.manufacturer) || byName.compare(a.model, b.model));
 }
 
 /** The stored form of a Vehicle's details, other than its Fuels. */
