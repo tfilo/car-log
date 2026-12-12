@@ -166,7 +166,7 @@ export async function rejectUser(deps: UsersDeps, actor: SessionUser, userId: st
 
 /**
  * Creates an Active User with the given Role, then emails them that a User was created for them, with a link to set
- * their own password: the same single-use link as "Zabudnuté heslo", but valid for 72 hours. The Admin never sets or
+ * their own password: the same single-use link as "Zabudnuté heslo", but valid for longer. The Admin never sets or
  * sees the password. Until it is set the User does not count as an Active Admin, even when their Role is Admin.
  * The email is sent after the User is committed. If it fails, or the link expires, the User stays and can ask for a new
  * link with "Zabudnuté heslo"; the outcome says whether they were notified.

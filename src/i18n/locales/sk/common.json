@@ -169,6 +169,10 @@
         }
     },
     "email": {
+        "hours_one": "{{count}} hodinu",
+        "hours_few": "{{count}} hodiny",
+        "hours_many": "{{count}} hodiny",
+        "hours_other": "{{count}} hodín",
         "registrationVerification": {
             "subject": "Overenie e-mailovej adresy"
         },

@@ -39,13 +39,18 @@ const subjectKeys: Record<TemplateName, string> = {
 
 const compiled = new Map<string, Handlebars.TemplateDelegate>();
 
+// Templates render a number of hours as `{{hours validHours}}`, so the duration comes from the code that sets it and
+// is declined in the current language: "1 hodinu", "3 hodiny", "72 hodín".
+const handlebars = Handlebars.create();
+handlebars.registerHelper('hours', (count: number) => i18n.t('email.hours', { count }));
+
 function compiledTemplate(language: string, template: TemplateName) {
     const key = `${language}/${template}`;
     let render = compiled.get(key);
     if (!render) {
         const source = templateSources[language]?.[template] ?? templateSources.sk[template];
         // strict: a variable the template uses but the email lacks is an error rather than an empty string.
-        render = Handlebars.compile(source, { strict: true });
+        render = handlebars.compile(source, { strict: true });
         compiled.set(key, render);
     }
     return render;

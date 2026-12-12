@@ -12,7 +12,7 @@ import { hashToken } from './token.server';
 /**
  * The emails that carry a link to set a password, and how many hours their link works. "Zabudnuté heslo" sends
  * 'password-reset'; an Admin creating a User sends 'user-created', whose link waits longer because nobody expects it.
- * Each template states its own duration, so a change here needs the same change there.
+ * This is the only place the durations are set: each email states its link's duration from here.
  */
 const PASSWORD_LINK_HOURS = {
     'password-reset': 1,
@@ -45,16 +45,17 @@ export async function sendPasswordLink(
     template: PasswordLinkTemplate,
     now: string
 ): Promise<void> {
+    const validHours = PASSWORD_LINK_HOURS[template];
     const { tokenHash, link } = createLinkToken(deps.appUrl, '/reset-password');
     await db.passwordResetToken.create({
         data: {
             tokenHash,
             userId: user.id,
-            expiresAt: toDbDateTime(addHours(now, PASSWORD_LINK_HOURS[template])),
+            expiresAt: toDbDateTime(addHours(now, validHours)),
             createdAt: toDbDateTime(now)
         }
     });
-    await deps.mailer.send({ to: user.email, template, variables: { username: user.username, link } });
+    await deps.mailer.send({ to: user.email, template, variables: { username: user.username, link, validHours } });
 }
 
 /**

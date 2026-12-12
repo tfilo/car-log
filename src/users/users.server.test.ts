@@ -307,7 +307,11 @@ describe('createUser', () => {
             state: UserState.ACTIVE
         });
         expect(mailer.sent).toHaveLength(1);
-        expect(mailer.sent[0]).toMatchObject({ to: 'peter@example.com', template: 'user-created', variables: { username: 'peter' } });
+        expect(mailer.sent[0]).toMatchObject({
+            to: 'peter@example.com',
+            template: 'user-created',
+            variables: { username: 'peter', validHours: 72 }
+        });
         expect(mailer.sent[0].variables).toMatchObject({
             link: expect.stringMatching(/^https:\/\/car-log\.example\.com\/reset-password\?token=[A-Za-z0-9_-]{43}$/)
         });

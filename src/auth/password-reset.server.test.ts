@@ -65,7 +65,11 @@ describe('requestPasswordReset', () => {
         await requestAndReceive(deps, 'jana');
 
         expect(mailer.sent).toHaveLength(1);
-        expect(mailer.sent[0]).toMatchObject({ to: 'jana@example.com', template: 'password-reset', variables: { username: 'jana' } });
+        expect(mailer.sent[0]).toMatchObject({
+            to: 'jana@example.com',
+            template: 'password-reset',
+            variables: { username: 'jana', validHours: 1 }
+        });
         expect(resetLink(mailer.sent[0])).toMatch(/^https:\/\/car-log\.example\.com\/reset-password\?token=[A-Za-z0-9_-]{43}$/);
     });
 
