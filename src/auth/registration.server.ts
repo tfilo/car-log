@@ -79,6 +79,14 @@ export async function checkRegistrationToken(deps: RegistrationDeps, token: stri
 }
 
 /**
+ * Serialises User creation, held until the transaction ends: two Registrations finishing at once cannot both become the
+ * first User, and a Registration and an Admin creating a User cannot both take one username or email.
+ */
+export async function lockUserCreation(tx: Prisma.TransactionClient): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('car-log:create-user'))`;
+}
+
+/**
  * Step 2 of Registration: uses the verification token once and creates the User with the chosen username and password.
  * The first User ever becomes an Active Admin without Approval; every later one is Pending, and every Active Admin
  * is emailed about it.
@@ -102,8 +110,7 @@ export async function completeRegistration(deps: RegistrationDeps, input: Regist
             throw new AuthError(AuthErrorCode.TOKEN_USED);
         }
 
-        // Serialises User creation, so two Registrations finishing at once cannot both become the first User.
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('car-log:create-user'))`;
+        await lockUserCreation(tx);
 
         // username and email are citext, so these matches ignore letter case.
         if (await tx.user.findUnique({ where: { username: input.username }, select: { id: true } })) {

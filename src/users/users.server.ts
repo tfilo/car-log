@@ -2,11 +2,13 @@ import { randomBytes } from 'node:crypto';
 import type { SessionUser } from '../auth/auth.types';
 import { hashPassword } from '../auth/password.server';
 import { sendPasswordResetLink } from '../auth/password-reset.server';
+import { lockUserCreation } from '../auth/registration.server';
 import { db } from '../db.server';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import { Role, UserState, type Prisma } from '../generated/prisma/client';
-import type { Email, Mailer } from '../mail/mailer.types';
+import type { Mailer } from '../mail/mailer.types';
 import { UsersError, UsersErrorCode } from './users.errors';
+import type { CreateUserInput } from './users.schema';
 
 export type UsersDeps = {
     mailer: Mailer;
@@ -47,12 +49,16 @@ export async function listUsers(actor: SessionUser): Promise<UserListItem[]> {
     return [...pending, ...others].map(({ id, username, email, role, state }) => ({ id, username, email, role, state }));
 }
 
-/** The outcome of an Approval or rejection that was saved: whether the person was emailed about it, and who they are. */
-export type DecisionOutcome = {
-    /** False when the email could not be sent: the decision stands, and the Admin has to tell the person another way. */
+/** Who an email about a saved change goes to. */
+type NotifiedUser = { username: string; email: string };
+
+/**
+ * The outcome of a saved change the person is emailed about (an Approval, a rejection or a created User): whether the
+ * email was sent, and who they are.
+ */
+export type NotifiedOutcome = NotifiedUser & {
+    /** False when the email could not be sent: the change stands, and the Admin has to tell the person another way. */
     notified: boolean;
-    username: string;
-    email: string;
 };
 
 type LockedUser = { id: string; username: string; email: string; role: Role; state: UserState };
@@ -72,11 +78,6 @@ async function lockUser(tx: Prisma.TransactionClient, userId: string, state?: Us
         throw new UsersError(UsersErrorCode.INVALID_USER_STATE);
     }
     return user;
-}
-
-/** Locks a Pending User's row, so a simultaneous approve and reject cannot both act on it. */
-function lockPendingUser(tx: Prisma.TransactionClient, userId: string): Promise<LockedUser> {
-    return lockUser(tx, userId, UserState.PENDING);
 }
 
 /**
@@ -99,15 +100,10 @@ async function assertNotLastActiveAdmin(tx: Prisma.TransactionClient, user: Lock
 }
 
 /**
- * Emails the person about a decision that is already saved. A failed email does not undo the decision: it is logged and
+ * Emails the person about a change that is already saved. A failed email does not undo the change: it is logged and
  * reported in the outcome, so the Admin can tell the person another way.
  */
-async function notify(deps: UsersDeps, email: Email, user: { username: string; email: string }): Promise<DecisionOutcome> {
-    return notifyBy(() => deps.mailer.send(email), email.template, user);
-}
-
-/** Runs a send that follows a saved change. A failure is logged and reported in the outcome instead of thrown. */
-async function notifyBy(send: () => Promise<void>, template: string, user: { username: string; email: string }): Promise<DecisionOutcome> {
+async function notify(send: () => Promise<void>, template: string, user: NotifiedUser): Promise<NotifiedOutcome> {
     try {
         await send();
         return { notified: true, username: user.username, email: user.email };
@@ -122,16 +118,22 @@ async function notifyBy(send: () => Promise<void>, template: string, user: { use
  * The email is sent after the change is committed, so it never announces a decision that was not saved, and the row is
  * not kept locked while the mail server answers.
  */
-export async function approveUser(deps: UsersDeps, actor: SessionUser, userId: string, now: string): Promise<DecisionOutcome> {
+export async function approveUser(deps: UsersDeps, actor: SessionUser, userId: string, now: string): Promise<NotifiedOutcome> {
     assertAdmin(actor);
     const user = await db.$transaction(async (tx) => {
-        const pending = await lockPendingUser(tx, userId);
+        // The row lock lets only one of a simultaneous approve and reject act on the User.
+        const pending = await lockUser(tx, userId, UserState.PENDING);
         await tx.user.update({ where: { id: pending.id }, data: { state: UserState.ACTIVE, updatedAt: toDbDateTime(now) } });
         return pending;
     });
     return notify(
-        deps,
-        { to: user.email, template: 'user-approved', variables: { username: user.username, loginLink: `${deps.appUrl}/login` } },
+        () =>
+            deps.mailer.send({
+                to: user.email,
+                template: 'user-approved',
+                variables: { username: user.username, loginLink: `${deps.appUrl}/login` }
+            }),
+        'user-approved',
         user
     );
 }
@@ -141,18 +143,19 @@ export async function approveUser(deps: UsersDeps, actor: SessionUser, userId: s
  * The email is sent after the delete is committed, so it never announces a decision that was not saved, and the row is
  * not kept locked while the mail server answers.
  */
-export async function rejectUser(deps: UsersDeps, actor: SessionUser, userId: string): Promise<DecisionOutcome> {
+export async function rejectUser(deps: UsersDeps, actor: SessionUser, userId: string): Promise<NotifiedOutcome> {
     assertAdmin(actor);
     const user = await db.$transaction(async (tx) => {
-        const pending = await lockPendingUser(tx, userId);
+        const pending = await lockUser(tx, userId, UserState.PENDING);
         await tx.user.delete({ where: { id: pending.id } });
         return pending;
     });
-    return notify(deps, { to: user.email, template: 'user-rejected', variables: { username: user.username } }, user);
+    return notify(
+        () => deps.mailer.send({ to: user.email, template: 'user-rejected', variables: { username: user.username } }),
+        'user-rejected',
+        user
+    );
 }
-
-/** What an Admin enters to create a User. */
-export type NewUser = { email: string; username: string; role: Role };
 
 /**
  * Creates an Active User with the given Role, then emails them the same password reset link as "Zabudnuté heslo",
@@ -160,7 +163,7 @@ export type NewUser = { email: string; username: string; role: Role };
  * The email is sent after the User is committed. If it fails, the User stays and the outcome says they were not
  * notified: they can ask for a new link with "Zabudnuté heslo".
  */
-export async function createUser(deps: UsersDeps, actor: SessionUser, input: NewUser, now: string): Promise<DecisionOutcome> {
+export async function createUser(deps: UsersDeps, actor: SessionUser, input: CreateUserInput, now: string): Promise<NotifiedOutcome> {
     assertAdmin(actor);
     // A hash of a random secret nobody knows, so no password logs in until the User sets one, and a login attempt
     // takes as long as for any other User.
@@ -169,7 +172,7 @@ export async function createUser(deps: UsersDeps, actor: SessionUser, input: New
     const user = await db.$transaction(async (tx) => {
         // The same lock as Registration, so a User created at the same time with the same username or email is refused here
         // rather than failing on the unique constraint.
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('car-log:create-user'))`;
+        await lockUserCreation(tx);
         // username and email are citext, so these matches ignore letter case.
         if (await tx.user.findUnique({ where: { username: input.username }, select: { id: true } })) {
             throw new UsersError(UsersErrorCode.USERNAME_TAKEN);
@@ -190,7 +193,7 @@ export async function createUser(deps: UsersDeps, actor: SessionUser, input: New
             select: { id: true, username: true, email: true }
         });
     });
-    return notifyBy(() => sendPasswordResetLink(deps, user, now), 'password-reset', user);
+    return notify(() => sendPasswordResetLink(deps, user, now), 'password-reset', user);
 }
 
 /**

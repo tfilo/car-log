@@ -7,7 +7,7 @@ import { usersErrorKey } from './users-error-key';
 import { UsersErrorCode } from './users.errors';
 import { createUserFn } from './users.functions';
 import { createUserSchema } from './users.schema';
-import type { DecisionOutcome } from './users.server';
+import type { NotifiedOutcome } from './users.server';
 
 const fieldOfError = {
     [UsersErrorCode.USERNAME_TAKEN]: 'username',
@@ -22,7 +22,7 @@ export function CreateUserModal({
     open,
     onCancel,
     onCreated
-}: Readonly<{ open: boolean; onCancel: () => void; onCreated: (outcome: DecisionOutcome) => Promise<void> }>) {
+}: Readonly<{ open: boolean; onCancel: () => void; onCreated: (outcome: NotifiedOutcome) => Promise<void> }>) {
     const { t } = useTranslation();
 
     const form = useAppForm({

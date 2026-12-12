@@ -19,7 +19,7 @@ import {
     enableUser,
     listUsers,
     rejectUser,
-    type DecisionOutcome,
+    type NotifiedOutcome,
     type UsersDeps,
     type UserListItem
 } from './users.server';
@@ -46,19 +46,19 @@ export const listUsersFn = createServerFn({ method: 'GET' }).handler((): Promise
 
 export const approveUserFn = createServerFn({ method: 'POST' })
     .validator(userIdSchema)
-    .handler(({ data }): Promise<UsersResult<DecisionOutcome>> =>
+    .handler(({ data }): Promise<UsersResult<NotifiedOutcome>> =>
         toResult(isUsersError, async () => approveUser(usersDeps(), await requireActor(), data.userId, wallClockNow()))
     );
 
 export const rejectUserFn = createServerFn({ method: 'POST' })
     .validator(userIdSchema)
-    .handler(({ data }): Promise<UsersResult<DecisionOutcome>> =>
+    .handler(({ data }): Promise<UsersResult<NotifiedOutcome>> =>
         toResult(isUsersError, async () => rejectUser(usersDeps(), await requireActor(), data.userId))
     );
 
 export const createUserFn = createServerFn({ method: 'POST' })
     .validator(createUserSchema)
-    .handler(({ data }): Promise<UsersResult<DecisionOutcome>> =>
+    .handler(({ data }): Promise<UsersResult<NotifiedOutcome>> =>
         toResult(isUsersError, async () => createUser(usersDeps(), await requireActor(), data, wallClockNow()))
     );
 

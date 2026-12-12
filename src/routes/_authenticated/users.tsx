@@ -16,7 +16,7 @@ import {
     rejectUserFn,
     type UsersResult
 } from '../../users/users.functions';
-import type { DecisionOutcome, UserListItem } from '../../users/users.server';
+import type { NotifiedOutcome, UserListItem } from '../../users/users.server';
 import { FormError } from '../../components/form-error';
 import { Role, UserState } from '../../generated/prisma/enums';
 import { runAction, type ActionOutcome } from '../../run-action';
@@ -52,6 +52,12 @@ const decisions = {
 
 type Decision = keyof typeof decisions;
 
+/** For a User's current Role: the Role the button changes it to, and how the button looks. */
+const roleChanges = {
+    [Role.ADMIN]: { role: Role.USER, icon: ArrowDownIcon, labelKey: 'users.makeUser' },
+    [Role.USER]: { role: Role.ADMIN, icon: ArrowUpIcon, labelKey: 'users.makeAdmin' }
+} as const;
+
 /** What the page tells the Admin after an action: a confirmation, a warning that the person was not emailed, or why it failed. */
 type Notice = { kind: 'success' | 'warning' | 'error'; message: string };
 
@@ -79,7 +85,7 @@ function UsersPage() {
     };
 
     /** A confirmation, or a warning when the change was saved but the person could not be emailed. */
-    const emailed = (successKey: string, notNotifiedKey: string) => (outcome: DecisionOutcome) =>
+    const emailed = (successKey: string, notNotifiedKey: string) => (outcome: NotifiedOutcome) =>
         outcome.notified
             ? ({ kind: 'success', message: t(successKey, { username: outcome.username }) } as const)
             : ({ kind: 'warning', message: t(notNotifiedKey, { username: outcome.username, email: outcome.email }) } as const);
@@ -95,7 +101,7 @@ function UsersPage() {
     const disable = (user: UserListItem) => act(user, () => disableUserFn({ data: { userId: user.id } }), success('users.disabled', user));
     const enable = (user: UserListItem) => act(user, () => enableUserFn({ data: { userId: user.id } }), success('users.enabled', user));
     const changeRole = (user: UserListItem) => {
-        const role = user.role === Role.ADMIN ? Role.USER : Role.ADMIN;
+        const { role } = roleChanges[user.role];
         return act(user, () => changeUserRoleFn({ data: { userId: user.id, role } }), success(`users.roleChanged.${role}`, user));
     };
 
@@ -127,12 +133,12 @@ function UsersPage() {
             )}
             <Button
                 data-testid={`users-role-${user.username}`}
-                icon={user.role === Role.ADMIN ? ArrowDownIcon : ArrowUpIcon}
+                icon={roleChanges[user.role].icon}
                 variant='outline'
                 disabled={busy}
                 onClick={() => changeRole(user)}
             >
-                {user.role === Role.ADMIN ? t('users.makeUser') : t('users.makeAdmin')}
+                {t(roleChanges[user.role].labelKey)}
             </Button>
             {user.state === UserState.DISABLED && (
                 <Button

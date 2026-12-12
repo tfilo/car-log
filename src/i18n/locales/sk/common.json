@@ -153,7 +153,7 @@
         "errors": {
             "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
             "USER_NOT_FOUND": "Používateľ už neexistuje.",
-            "INVALID_USER_STATE": "Stav účtu sa medzitým zmenil, táto akcia preň už nie je možná.",
+            "INVALID_USER_STATE": "Stav používateľa sa medzitým zmenil, táto akcia preň už nie je možná.",
             "USERNAME_TAKEN": "Toto používateľské meno už niekto používa.",
             "EMAIL_TAKEN": "Táto e-mailová adresa už patrí inému používateľovi.",
             "LAST_ADMIN": "Aplikácia musí mať aspoň jedného aktívneho správcu. Najprv nastavte za správcu niekoho iného.",

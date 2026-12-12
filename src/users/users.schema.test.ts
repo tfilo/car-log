@@ -38,18 +38,40 @@ describe('createUserSchema', () => {
     });
 
     it.each([
-        ['an email without a domain', { email: 'peter@' }],
-        ['an email with two @', { email: 'peter@@example.com' }],
-        ['an empty email', { email: '' }],
-        ['a username that is too short', { username: 'pe' }],
-        ['a username that is too long', { username: 'p'.repeat(33) }],
-        ['a username with an uppercase letter', { username: 'Peter' }],
-        ['a username with a space', { username: 'pet er' }],
-        ['an unknown Role', { role: 'OWNER' }],
-        ['a Role in lowercase', { role: 'admin' }],
-        ['an empty Role', { role: '' }]
-    ])('rejects %s', (_, change) => {
-        expect(createUserSchema.safeParse({ ...valid, ...change }).success).toBe(false);
+        ['an email without a domain', { email: 'peter@' }, 'email', 'Zadajte platnú e-mailovú adresu.'],
+        ['an email with two @', { email: 'peter@@example.com' }, 'email', 'Zadajte platnú e-mailovú adresu.'],
+        ['an empty email', { email: '' }, 'email', 'Zadajte platnú e-mailovú adresu.'],
+        [
+            'an email longer than 254 characters',
+            { email: `${'p'.repeat(64)}@${'e'.repeat(186)}.com` },
+            'email',
+            'E-mailová adresa môže mať najviac 254 znakov.'
+        ],
+        ['a username that is too short', { username: 'pe' }, 'username', 'Používateľské meno musí mať 3 až 32 znakov.'],
+        ['a username that is too long', { username: 'p'.repeat(33) }, 'username', 'Používateľské meno musí mať 3 až 32 znakov.'],
+        [
+            'a username with an uppercase letter',
+            { username: 'Peter' },
+            'username',
+            'Používateľské meno môže obsahovať iba malé písmená a-z, číslice a znaky . _ -'
+        ],
+        [
+            'a username with a space',
+            { username: 'pet er' },
+            'username',
+            'Používateľské meno môže obsahovať iba malé písmená a-z, číslice a znaky . _ -'
+        ]
+    ])('rejects %s with a clear message on that field', (_, change, field, message) => {
+        expect(createUserSchema.safeParse({ ...valid, ...change }).error?.issues).toMatchObject([{ path: [field], message }]);
+    });
+
+    // The Role comes from a fixed list on the page, so only a forged request sends another value.
+    it.each([
+        ['an unknown Role', 'OWNER'],
+        ['a Role in lowercase', 'admin'],
+        ['an empty Role', '']
+    ])('rejects %s on the role field', (_, role) => {
+        expect(createUserSchema.safeParse({ ...valid, role }).error?.issues).toMatchObject([{ path: ['role'] }]);
     });
 
     it.each(['email', 'username', 'role'])('rejects a missing %s', (key) => {
@@ -74,12 +96,17 @@ describe('userRoleSchema', () => {
 });
 
 describe('deleteUserSchema', () => {
+    it('rejects an empty username, saying the field is required', () => {
+        expect(deleteUserSchema.safeParse({ userId: USER_ID, username: '' }).error?.issues).toMatchObject([
+            { path: ['username'], message: 'Toto pole je povinné.' }
+        ]);
+    });
+
     it('accepts a userId and the typed username as it is, without trimming it', () => {
         expect(deleteUserSchema.parse({ userId: USER_ID, username: ' peter ' })).toEqual({ userId: USER_ID, username: ' peter ' });
     });
 
     it.each([
-        ['an empty username', { userId: USER_ID, username: '' }],
         ['a username longer than any User has', { userId: USER_ID, username: 'p'.repeat(33) }],
         ['a missing username', { userId: USER_ID }],
         ['a number for the username', { userId: USER_ID, username: 42 }],

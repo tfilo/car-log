@@ -23,4 +23,5 @@ export const deleteUserSchema = userIdSchema.extend({
         .max(32)
 });
 
+/** What an Admin enters to create a User. */
 export type CreateUserInput = z.infer<typeof createUserSchema>;
