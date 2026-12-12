@@ -83,3 +83,16 @@ describe('renderEmail for Approval', () => {
         expect(rendered.html).toContain('<strong>peter</strong>');
     });
 });
+
+describe('renderEmail for password reset', () => {
+    it('renders the Slovak reset email, naming the User and linking to the reset page', () => {
+        const link = 'https://car-log.example.com/reset-password?token=abc_DEF-123';
+
+        const rendered = renderEmail({ to: 'jana@example.com', template: 'password-reset', variables: { username: 'jana', link } });
+
+        expect(rendered.subject).toBe('Nastavenie nového hesla');
+        expect(rendered.html).toContain('pre účet jana');
+        expect(firstHref(rendered.html)).toBe(link);
+        expect(rendered.html).toContain('Odkaz platí 1 hodinu a dá sa použiť iba raz.');
+    });
+});

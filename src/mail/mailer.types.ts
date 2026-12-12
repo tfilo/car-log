@@ -8,6 +8,8 @@ export type EmailTemplates = {
     'user-approved': { username: string; loginLink: string };
     /** To the person: an Admin rejected them, and the User is deleted. */
     'user-rejected': { username: string };
+    /** To a User: a link to set a new password, valid for 1 hour. */
+    'password-reset': { username: string; link: string };
 };
 
 /** One email for one recipient, rendered from a template. */

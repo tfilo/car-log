@@ -96,19 +96,28 @@ function LoginPage() {
                         </Column>
                     </Grid>
                     <Flex justify='between'>
-                        {registrationEnabled ? (
+                        <div className='flex flex-col items-start'>
                             <Button
                                 as={Link}
-                                to='/register'
+                                to='/forgot-password'
                                 variant='transparent'
                                 textDecoration='underline'
-                                data-testid='login-register'
+                                data-testid='login-forgot-password'
                             >
-                                {t('auth.login.register')}
+                                {t('auth.login.forgotPassword')}
                             </Button>
-                        ) : (
-                            <span />
-                        )}
+                            {registrationEnabled && (
+                                <Button
+                                    as={Link}
+                                    to='/register'
+                                    variant='transparent'
+                                    textDecoration='underline'
+                                    data-testid='login-register'
+                                >
+                                    {t('auth.login.register')}
+                                </Button>
+                            )}
+                        </div>
                         <form.AppForm>
                             <form.SubscribeButton data-testid='login-submit'>{t('auth.login.submit')}</form.SubscribeButton>
                         </form.AppForm>

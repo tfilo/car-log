@@ -32,28 +32,38 @@ export const passwordSchema = z
 /** Step 1 of Registration: the email to verify. */
 export const registrationStartSchema = z.object({ email: emailSchema });
 
-/** The token from the verification link. */
-export const registrationTokenSchema = z.object({ token: z.string().min(1).max(200) });
+/** The token from an emailed link: a verification link or a password reset link. */
+export const linkTokenSchema = z.object({ token: z.string().min(1).max(200) });
 
-/** Step 2 of Registration, after the email is verified. */
-export const registrationCompleteSchema = registrationTokenSchema
-    .extend({
-        username: usernameSchema,
-        password: passwordSchema,
-        passwordConfirmation: z.string()
-    })
-    .refine((value) => value.password === value.passwordConfirmation, {
+/** A new password that follows the password rules, typed twice. */
+const newPasswordShape = { password: passwordSchema, passwordConfirmation: z.string() };
+
+/** Adds the check that the password was typed the same way twice. */
+const withMatchingPasswords = <T extends z.ZodType<{ password: string; passwordConfirmation: string }>>(schema: T) =>
+    schema.refine((value) => value.password === value.passwordConfirmation, {
         error: translated('validation.password.mismatch'),
         path: ['passwordConfirmation']
     });
 
+/** Step 2 of Registration, after the email is verified. */
+export const registrationCompleteSchema = withMatchingPasswords(linkTokenSchema.extend({ username: usernameSchema, ...newPasswordShape }));
+
+/** A username or an email, as typed on the login and "Zabudnuté heslo" forms. */
+const identifierSchema = z
+    .string()
+    .trim()
+    .min(1, { error: translated('validation.required') })
+    .max(254);
+
+/** "Zabudnuté heslo": the username or email of the User who wants a reset link. */
+export const passwordResetRequestSchema = z.object({ identifier: identifierSchema });
+
+/** Setting a new password from a reset link. */
+export const passwordResetSchema = withMatchingPasswords(linkTokenSchema.extend(newPasswordShape));
+
 /** Login with a username or an email. The password is not checked against the rules, only against the stored hash. */
 export const loginSchema = z.object({
-    identifier: z
-        .string()
-        .trim()
-        .min(1, { error: translated('validation.required') })
-        .max(254),
+    identifier: identifierSchema,
     password: z
         .string()
         .min(1, { error: translated('validation.required') })
@@ -63,3 +73,5 @@ export const loginSchema = z.object({
 export type RegistrationStartInput = z.infer<typeof registrationStartSchema>;
 export type RegistrationCompleteInput = z.infer<typeof registrationCompleteSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type PasswordResetRequestInput = z.infer<typeof passwordResetRequestSchema>;
+export type PasswordResetInput = z.infer<typeof passwordResetSchema>;
