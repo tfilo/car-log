@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { SessionUser } from '../auth/auth.types';
 import { hashPassword } from '../auth/password.server';
-import { sendPasswordResetLink } from '../auth/password-reset.server';
+import { sendPasswordLink } from '../auth/password-reset.server';
 import { lockUserCreation } from '../auth/registration.server';
 import { db } from '../db.server';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
@@ -61,7 +61,7 @@ export type NotifiedOutcome = NotifiedUser & {
     notified: boolean;
 };
 
-type LockedUser = { id: string; username: string; email: string; role: Role; state: UserState };
+type LockedUser = { id: string; username: string; email: string; role: Role; state: UserState; hasPassword: boolean };
 
 /**
  * Locks a User's row for the rest of the transaction, so two Admins cannot act on the same User at once.
@@ -69,7 +69,8 @@ type LockedUser = { id: string; username: string; email: string; role: Role; sta
  */
 async function lockUser(tx: Prisma.TransactionClient, userId: string, state?: UserState): Promise<LockedUser> {
     const [user] = await tx.$queryRaw<LockedUser[]>`
-        SELECT id, username::text AS username, email::text AS email, role::text AS role, state::text AS state
+        SELECT id, username::text AS username, email::text AS email, role::text AS role, state::text AS state,
+            "passwordSetAt" IS NOT NULL AS "hasPassword"
         FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
     if (!user) {
         throw new UsersError(UsersErrorCode.USER_NOT_FOUND);
@@ -88,12 +89,18 @@ async function lockAdmins(tx: Prisma.TransactionClient): Promise<void> {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('car-log:admins'))`;
 }
 
-/** Refuses a change that takes the User out of the Active Admins when they are the last one. */
+/**
+ * Refuses a change that takes the User out of the Active Admins when they are the last one.
+ * Only an Admin who has set a password counts: one an Admin just created cannot log in until they act on their email,
+ * which may never happen, so they cannot be the one left to manage the app.
+ */
 async function assertNotLastActiveAdmin(tx: Prisma.TransactionClient, user: LockedUser): Promise<void> {
-    if (user.role !== Role.ADMIN || user.state !== UserState.ACTIVE) {
+    if (user.role !== Role.ADMIN || user.state !== UserState.ACTIVE || !user.hasPassword) {
         return;
     }
-    const others = await tx.user.count({ where: { role: Role.ADMIN, state: UserState.ACTIVE, id: { not: user.id } } });
+    const others = await tx.user.count({
+        where: { role: Role.ADMIN, state: UserState.ACTIVE, passwordSetAt: { not: null }, id: { not: user.id } }
+    });
     if (others === 0) {
         throw new UsersError(UsersErrorCode.LAST_ADMIN);
     }
@@ -158,10 +165,11 @@ export async function rejectUser(deps: UsersDeps, actor: SessionUser, userId: st
 }
 
 /**
- * Creates an Active User with the given Role, then emails them the same password reset link as "Zabudnuté heslo",
- * so they set their own password. The Admin never sets or sees it.
- * The email is sent after the User is committed. If it fails, the User stays and the outcome says they were not
- * notified: they can ask for a new link with "Zabudnuté heslo".
+ * Creates an Active User with the given Role, then emails them that a User was created for them, with a link to set
+ * their own password: the same single-use link as "Zabudnuté heslo", but valid for 72 hours. The Admin never sets or
+ * sees the password. Until it is set the User does not count as an Active Admin, even when their Role is Admin.
+ * The email is sent after the User is committed. If it fails, or the link expires, the User stays and can ask for a new
+ * link with "Zabudnuté heslo"; the outcome says whether they were notified.
  */
 export async function createUser(deps: UsersDeps, actor: SessionUser, input: CreateUserInput, now: string): Promise<NotifiedOutcome> {
     assertAdmin(actor);
@@ -193,7 +201,7 @@ export async function createUser(deps: UsersDeps, actor: SessionUser, input: Cre
             select: { id: true, username: true, email: true }
         });
     });
-    return notify(() => sendPasswordResetLink(deps, user, now), 'password-reset', user);
+    return notify(() => sendPasswordLink(deps, user, 'user-created', now), 'user-created', user);
 }
 
 /**

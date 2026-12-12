@@ -160,6 +160,15 @@ describe('completeRegistration', () => {
         expect(mailer.sent).toEqual([]);
     });
 
+    it('records when the User chose their password', async () => {
+        const { deps } = setup();
+
+        await complete(deps, await registrationToken(deps, 'jana@example.com'), 'jana');
+
+        const { passwordSetAt } = await db.user.findUniqueOrThrow({ where: { username: 'jana' } });
+        expect(passwordSetAt).not.toBeNull();
+    });
+
     it('stores the password only as an argon2id hash', async () => {
         const { deps } = setup();
 

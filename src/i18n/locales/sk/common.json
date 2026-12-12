@@ -179,6 +179,9 @@
         },
         "passwordReset": {
             "subject": "Nastavenie nového hesla"
+        },
+        "userCreated": {
+            "subject": "Bol vám vytvorený účet"
         }
     }
 }

@@ -197,6 +197,16 @@ describe('resetPassword', () => {
         });
     });
 
+    it('records when the User set the new password', async () => {
+        await createUser();
+        const token = await requestedToken();
+
+        await reset(token);
+
+        const { passwordSetAt } = await db.user.findUniqueOrThrow({ where: { username: 'jana' } });
+        expect(passwordSetAt).not.toBeNull();
+    });
+
     it('works until 1 hour after it was requested, and not from then on', async () => {
         await createUser();
         // Two links from the same moment; the expired one is tried first, because a successful reset uses up the other.

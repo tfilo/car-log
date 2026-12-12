@@ -126,6 +126,7 @@ export async function completeRegistration(deps: RegistrationDeps, input: Regist
                 username: input.username,
                 email: token.email,
                 passwordHash,
+                passwordSetAt: toDbDateTime(now),
                 role: isFirstUser ? Role.ADMIN : Role.USER,
                 state: isFirstUser ? UserState.ACTIVE : UserState.PENDING,
                 createdAt: toDbDateTime(now),

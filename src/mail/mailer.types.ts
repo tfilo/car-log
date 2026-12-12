@@ -10,6 +10,8 @@ export type EmailTemplates = {
     'user-rejected': { username: string };
     /** To a User: a link to set a new password, valid for 1 hour. */
     'password-reset': { username: string; link: string };
+    /** To the person: an Admin created a User for them, with a link to set their first password, valid for 72 hours. */
+    'user-created': { username: string; link: string };
 };
 
 /** One email for one recipient, rendered from a template. */

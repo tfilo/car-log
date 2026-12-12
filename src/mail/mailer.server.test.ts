@@ -96,3 +96,17 @@ describe('renderEmail for password reset', () => {
         expect(rendered.html).toContain('Odkaz platí 1 hodinu a dá sa použiť iba raz.');
     });
 });
+
+describe('renderEmail for a User an Admin created', () => {
+    it('renders the Slovak email, telling the person a User was created for them and linking to the page to set a password', () => {
+        const link = 'https://car-log.example.com/reset-password?token=abc_DEF-123';
+
+        const rendered = renderEmail({ to: 'peter@example.com', template: 'user-created', variables: { username: 'peter', link } });
+
+        expect(rendered.subject).toBe('Bol vám vytvorený účet');
+        expect(rendered.html).toContain('vytvoril účet <strong>peter</strong>');
+        expect(firstHref(rendered.html)).toBe(link);
+        expect(rendered.html).toContain('Odkaz platí 72 hodín a dá sa použiť iba raz.');
+        expect(rendered.html).not.toContain('nežiadali');
+    });
+});

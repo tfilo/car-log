@@ -34,6 +34,9 @@ model User {
   username            String               @unique @db.Citext
   email               String               @unique @db.Citext
   passwordHash        String
+  // When the User last chose their own password. Null for a User an Admin created who has not set one yet: nobody
+  // can log in as them, so they do not count as an Active Admin who keeps the app managed.
+  passwordSetAt       DateTime?            @db.Timestamp(0)
   role                Role                 @default(USER)
   state               UserState            @default(PENDING)
   createdAt           DateTime             @db.Timestamp(0)

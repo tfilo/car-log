@@ -27,12 +27,16 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-async function createUser(username: string, { role = Role.USER as Role, state = UserState.ACTIVE as UserState, createdAt = NOW } = {}) {
+async function createUser(
+    username: string,
+    { role = Role.USER as Role, state = UserState.ACTIVE as UserState, createdAt = NOW, hasPassword = true } = {}
+) {
     return db.user.create({
         data: {
             username,
             email: `${username}@example.com`,
             passwordHash: 'not-a-real-hash',
+            passwordSetAt: hasPassword ? toDbDateTime(createdAt) : null,
             role,
             state,
             createdAt: toDbDateTime(createdAt),
@@ -279,10 +283,10 @@ describe('simultaneous decisions', () => {
     });
 });
 
-/** The token in an emailed password reset link, failing the test if the email is any other kind. */
-function resetTokenOf(email: Email | undefined): string {
-    if (email?.template !== 'password-reset') {
-        throw new Error(`Expected a password reset email, got ${JSON.stringify(email)}`);
+/** The token in the link of an email sent to a new User, failing the test if the email is any other kind. */
+function userCreatedTokenOf(email: Email | undefined): string {
+    if (email?.template !== 'user-created') {
+        throw new Error(`Expected a user-created email, got ${JSON.stringify(email)}`);
     }
     return new URL(email.variables.link).searchParams.get('token')!;
 }
@@ -290,7 +294,7 @@ function resetTokenOf(email: Email | undefined): string {
 const NEW_PASSWORD = 'Abcdefghij12';
 
 describe('createUser', () => {
-    it('creates an Active User with the given Role and emails them the password reset link that "forgot password" sends', async () => {
+    it('creates an Active User with the given Role and emails them that a User was created, with a link to set a password', async () => {
         const admin = await createAdmin();
         const { mailer, deps } = setup();
 
@@ -303,24 +307,27 @@ describe('createUser', () => {
             state: UserState.ACTIVE
         });
         expect(mailer.sent).toHaveLength(1);
-        expect(mailer.sent[0]).toMatchObject({ to: 'peter@example.com', template: 'password-reset', variables: { username: 'peter' } });
+        expect(mailer.sent[0]).toMatchObject({ to: 'peter@example.com', template: 'user-created', variables: { username: 'peter' } });
         expect(mailer.sent[0].variables).toMatchObject({
             link: expect.stringMatching(/^https:\/\/car-log\.example\.com\/reset-password\?token=[A-Za-z0-9_-]{43}$/)
         });
     });
 
-    it('sends a link that works for 1 hour and lets the new User set their password and log in', async () => {
+    it('sends a link that works for 72 hours and lets the new User set their password and log in', async () => {
         const admin = await createAdmin();
         const { mailer, deps } = setup();
         await createUserAsAdmin(deps, admin, { email: 'peter@example.com', username: 'peter', role: Role.USER }, LATER);
-        const token = resetTokenOf(mailer.sent[0]);
+        const token = userCreatedTokenOf(mailer.sent[0]);
 
-        await expect(checkPasswordResetToken(token, '2026-12-09T09:30:00')).rejects.toMatchObject({
+        await expect(checkPasswordResetToken(token, '2026-12-12T08:30:00')).rejects.toMatchObject({
             code: AuthErrorCode.RESET_TOKEN_EXPIRED
         });
-        await resetPassword({ token, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD }, '2026-12-09T09:29:59');
+        await resetPassword({ token, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD }, '2026-12-12T08:29:59');
 
-        await expect(login({ identifier: 'peter', password: NEW_PASSWORD }, '2026-12-09T09:30:00')).resolves.toMatchObject({
+        expect(await db.user.findUnique({ where: { username: 'peter' }, select: { passwordSetAt: true } })).toEqual({
+            passwordSetAt: toDbDateTime('2026-12-12T08:29:59')
+        });
+        await expect(login({ identifier: 'peter', password: NEW_PASSWORD }, '2026-12-12T08:30:00')).resolves.toMatchObject({
             token: expect.any(String)
         });
     });
@@ -447,6 +454,25 @@ describe('disableUser', () => {
 
         expect(await stateOf('jana')).toEqual({ state: UserState.ACTIVE, updatedAt: toDbDateTime(NOW) });
         expect(await resolveSession(session, LATER)).not.toBeNull();
+    });
+
+    // The new Admin cannot log in until they act on their email, which they may never do.
+    it('refuses to disable the last Admin who has set a password, even when an Admin created by an Admin has not set one yet', async () => {
+        const admin = await createAdmin();
+        await createUser('jozef', { role: Role.ADMIN, hasPassword: false });
+
+        await expect(disableUser(admin, admin.id, LATER)).rejects.toMatchObject({ code: UsersErrorCode.LAST_ADMIN });
+
+        expect(await stateOf('jana')).toMatchObject({ state: UserState.ACTIVE });
+    });
+
+    it('disables an Admin who has not set a password yet, even when they would otherwise be the last Admin but one', async () => {
+        const admin = await createAdmin();
+        const jozef = await createUser('jozef', { role: Role.ADMIN, hasPassword: false });
+
+        await disableUser(admin, jozef.id, LATER);
+
+        expect(await stateOf('jozef')).toMatchObject({ state: UserState.DISABLED });
     });
 
     // Admins disabling each other at once must not leave the app without an Active Admin.
@@ -577,6 +603,28 @@ describe('changeUserRole', () => {
         await expect(changeUserRole(admin, admin.id, Role.USER, LATER)).rejects.toMatchObject({ code: UsersErrorCode.LAST_ADMIN });
 
         expect(await roleOf('jana')).toEqual({ role: Role.ADMIN, updatedAt: toDbDateTime(NOW) });
+    });
+
+    it('refuses to make the last Admin who has set a password a User, even when an Admin created by an Admin has not set one yet', async () => {
+        const admin = await createAdmin();
+        const { deps } = setup();
+        await createUserAsAdmin(deps, admin, { email: 'jozef@example.com', username: 'jozef', role: Role.ADMIN }, LATER);
+
+        await expect(changeUserRole(admin, admin.id, Role.USER, LATER)).rejects.toMatchObject({ code: UsersErrorCode.LAST_ADMIN });
+
+        expect(await roleOf('jana')).toMatchObject({ role: Role.ADMIN });
+    });
+
+    it('lets the last Admin who had set a password step down once a new Admin has set theirs', async () => {
+        const admin = await createAdmin();
+        const { mailer, deps } = setup();
+        await createUserAsAdmin(deps, admin, { email: 'jozef@example.com', username: 'jozef', role: Role.ADMIN }, LATER);
+        const token = userCreatedTokenOf(mailer.sent[0]);
+        await resetPassword({ token, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD }, LATER);
+
+        await changeUserRole(admin, admin.id, Role.USER, LATER);
+
+        expect(await roleOf('jana')).toMatchObject({ role: Role.USER });
     });
 
     it('keeps exactly one Active Admin when every Admin demotes another at the same time', async () => {

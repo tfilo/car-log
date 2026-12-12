@@ -47,9 +47,10 @@ test('an Admin creates a User, who sets their password by email; the Admin disab
     await page.getByTestId('users-create-modal_cancel').click();
     await expect(page.getByTestId('users-create-modal')).toBeHidden();
 
-    // Peter gets the same email as "Zabudnuté heslo", sets his password and logs in, in his own browser.
+    // Peter is told a User was created for him, sets his password on the same page as "Zabudnuté heslo" and logs in,
+    // in his own browser.
     const email = await waitForEmail('peter@example.com');
-    expect(email.subject).toBe('Nastavenie nového hesla');
+    expect(email.subject).toBe('Bol vám vytvorený účet');
     const peterContext = await browser.newContext();
     const peterPage = await peterContext.newPage();
     await peterPage.goto(findLink(email, `${baseURL}/reset-password?token=`));
