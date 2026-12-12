@@ -1,7 +1,8 @@
 import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
 import { fromDbDate, toDbDate, toDbDateTime } from '../date-time.server';
-import { Fuel, type Prisma } from '../generated/prisma/client';
+import type { Fuel, Prisma } from '../generated/prisma/client';
+import { FUELS } from './fuel';
 import { VehiclesError, VehiclesErrorCode } from './vehicles.errors';
 import type { VehicleInput } from './vehicles.schema';
 
@@ -17,10 +18,8 @@ export type VehicleListItem = {
 };
 
 /** Fuels in the order of the fixed list, whatever order the database returns them in. */
-const FUEL_ORDER = Object.values(Fuel);
-
 function sortFuels(fuels: { fuel: Fuel }[]): Fuel[] {
-    return fuels.map(({ fuel }) => fuel).sort((a, b) => FUEL_ORDER.indexOf(a) - FUEL_ORDER.indexOf(b));
+    return fuels.map(({ fuel }) => fuel).sort((a, b) => FUELS.indexOf(a) - FUELS.indexOf(b));
 }
 
 /** Slovak alphabetical order, ignoring letter case: Škoda comes after Seat and before Toyota. */
@@ -96,9 +95,9 @@ export async function getVehicle(actor: SessionUser, vehicleId: string): Promise
 /**
  * Locks one of the User's Vehicles for the rest of the transaction, so a change to its Fuels and a new Refueling that
  * uses one of them cannot both succeed. Someone else's Vehicle is refused as if it did not exist.
- * The Refueling services must take this lock before they add a Refueling.
+ * The Refueling services (#12) must take this lock before they add a Refueling.
  */
-export async function lockVehicle(tx: Prisma.TransactionClient, actor: SessionUser, vehicleId: string): Promise<void> {
+async function lockVehicle(tx: Prisma.TransactionClient, actor: SessionUser, vehicleId: string): Promise<void> {
     const [vehicle] = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM "Vehicle" WHERE id = ${vehicleId}::uuid AND "userId" = ${actor.id}::uuid FOR UPDATE`;
     if (!vehicle) {

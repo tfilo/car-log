@@ -4,6 +4,8 @@
 // These conversion functions are the only place a `Date` appears: UTC is used purely as a neutral carrier,
 // so the process, browser and database time zones never shift the value.
 
+import { isCalendarDate } from './calendar-date';
+
 const WALL_CLOCK_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/;
 
 /** Converts a wall-clock date and time to the value Prisma writes to a `timestamp(0)` column. */
@@ -21,15 +23,12 @@ export function fromDbDateTime(value: Date): string {
     return value.toISOString().slice(0, 19);
 }
 
-const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
 /** Converts a calendar date `YYYY-MM-DD` to the value Prisma writes to a `date` column. */
 export function toDbDate(value: string): Date {
-    const date = new Date(`${value}T00:00:00Z`);
-    if (!CALENDAR_DATE.test(value) || Number.isNaN(date.getTime()) || fromDbDate(date) !== value) {
+    if (!isCalendarDate(value)) {
         throw new Error(`Expected a valid date as YYYY-MM-DD, got "${value}"`);
     }
-    return date;
+    return new Date(`${value}T00:00:00Z`);
 }
 
 /** Converts a value Prisma read from a `date` column back to a calendar date `YYYY-MM-DD`. */

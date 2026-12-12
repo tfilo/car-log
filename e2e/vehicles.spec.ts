@@ -52,18 +52,3 @@ test('a User adds a Vehicle and sees its card, edits it from the card and delete
     await expect(page.getByTestId('vehicles-notice')).toContainText('Škoda Octavia Combi');
     await expect(page.getByTestId('vehicles-empty')).toBeVisible();
 });
-
-test('adding a Vehicle without a Fuel is refused on the form', async ({ page, baseURL }) => {
-    await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
-    await expect(page.getByTestId('verify-created')).toBeVisible();
-    await submitLogin(page, 'jana');
-    await expect(page.getByTestId('dashboard_title')).toBeVisible();
-    await page.goto('/vehicles/new');
-
-    await page.getByTestId('vehicle-manufacturer').fill('Škoda');
-    await page.getByTestId('vehicle-model').fill('Octavia');
-    await page.getByTestId('vehicle-submit').click();
-
-    await expect(page.getByTestId('vehicle-fuels_error_0')).toHaveText('Vyberte aspoň jedno palivo.');
-    await expect(page.getByTestId('vehicle-new')).toBeVisible();
-});

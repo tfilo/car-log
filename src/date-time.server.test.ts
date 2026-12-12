@@ -72,7 +72,7 @@ describe('toDbDate', () => {
         expect(fromDbDate(toDbDate('1900-01-01'))).toBe('1900-01-01');
     });
 
-    it.each(['2026-02-30', '2027-02-29', '2026-13-01', '2026-00-10', '2026-01-32', '2026-01-00'])(
+    it.each(['2026-02-30', '2027-02-29', '2026-13-01', '2026-00-10', '2026-01-32', '2026-01-00', '1899-12-31', '2101-01-01'])(
         'rejects the impossible value %s',
         (value) => {
             expect(() => toDbDate(value)).toThrow(`Expected a valid date as YYYY-MM-DD, got "${value}"`);
