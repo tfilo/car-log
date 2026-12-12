@@ -32,6 +32,9 @@ The state of a **User** who can use the app. Only an **Active** **User** can log
 The state of a **User** an **Admin** has turned off. They have none of what **Active** allows, but their data is kept.
 _Avoid_: Blocked, banned, deleted
 
+**Profile**:
+Where a **User** changes their own password, email and username. Both a new password and a new email need the current password. A new password logs the **User** out everywhere else. A new email takes effect only once the **User** uses the link sent to it.
+
 ## Vehicles
 
 **Vehicle**:

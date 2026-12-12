@@ -192,6 +192,54 @@
         },
         "userCreated": {
             "subject": "Bol vám vytvorený účet"
+        },
+        "emailChangeVerification": {
+            "subject": "Overenie novej e-mailovej adresy"
+        }
+    },
+    "profile": {
+        "title": "Profil",
+        "password": {
+            "title": "Zmena hesla",
+            "currentPassword": "Súčasné heslo",
+            "password": "Nové heslo",
+            "passwordHint": "12 až 128 znakov, aspoň jedno malé písmeno, jedno veľké písmeno a jedna číslica. Povolené sú písmená a-z, A-Z, číslice a znaky !@#$%^&*",
+            "passwordConfirmation": "Nové heslo znova",
+            "submit": "Zmeniť heslo",
+            "done": "Heslo bolo zmenené. Prihlásenia na všetkých ostatných zariadeniach boli ukončené."
+        },
+        "email": {
+            "title": "Zmena e-mailu",
+            "current": "Súčasná e-mailová adresa: {{email}}",
+            "email": "Nová e-mailová adresa",
+            "currentPassword": "Súčasné heslo",
+            "submit": "Poslať overovací odkaz",
+            "sent": "Na adresu {{email}} sme poslali odkaz na overenie. E-mail sa zmení, až keď odkaz použijete. Odkaz platí 24 hodín a dá sa použiť iba raz."
+        },
+        "username": {
+            "title": "Zmena používateľského mena",
+            "username": "Používateľské meno",
+            "usernameHint": "3 až 32 znakov: malé písmená a-z, číslice a znaky . _ -",
+            "submit": "Zmeniť meno",
+            "done": "Používateľské meno bolo zmenené na {{username}}."
+        },
+        "verifyEmail": {
+            "title": "Zmena e-mailu",
+            "intro": "Potvrďte zmenu e-mailovej adresy na {{email}}.",
+            "submit": "Potvrdiť zmenu",
+            "done": "E-mailová adresa bola zmenená na {{email}}.",
+            "toApp": "Pokračovať do aplikácie"
+        },
+        "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
+            "WRONG_PASSWORD": "Súčasné heslo nie je správne.",
+            "USERNAME_TAKEN": "Toto používateľské meno už niekto používa.",
+            "EMAIL_TAKEN": "Táto e-mailová adresa už patrí inému používateľovi.",
+            "EMAIL_UNCHANGED": "Toto je vaša súčasná e-mailová adresa.",
+            "EMAIL_TOKEN_INVALID": "Odkaz na overenie e-mailu je neplatný.",
+            "EMAIL_TOKEN_EXPIRED": "Platnosť odkazu na overenie e-mailu vypršala. Požiadajte o zmenu e-mailu znova.",
+            "EMAIL_TOKEN_USED": "Odkaz na overenie e-mailu už bol použitý.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
     }
 }
