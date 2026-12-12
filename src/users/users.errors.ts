@@ -8,7 +8,7 @@ export const UsersErrorCode = {
     INVALID_USER_STATE: 'INVALID_USER_STATE',
     USERNAME_TAKEN: 'USERNAME_TAKEN',
     EMAIL_TAKEN: 'EMAIL_TAKEN',
-    /** The change would leave no Active Admin. */
+    /** The change would leave no Active Admin who has set their own password. */
     LAST_ADMIN: 'LAST_ADMIN',
     /** The username typed to confirm a permanent delete is not the User's. */
     USERNAME_MISMATCH: 'USERNAME_MISMATCH'

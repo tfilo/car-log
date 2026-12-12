@@ -1,13 +1,13 @@
 // Validation shared by the Používatelia page (browser) and the users server functions.
+// Messages are looked up when a value is validated, so they always follow the current language.
 import { z } from 'zod';
-import { emailSchema, usernameSchema } from '../auth/auth.schema';
+import { emailSchema, translated, usernameSchema } from '../auth/auth.schema';
 import { Role } from '../generated/prisma/enums';
-import { i18n } from '../i18n';
 
 /** Names the User an Admin acts on. */
-export const userIdSchema = z.object({ userId: z.uuid() });
+export const userIdSchema = z.object({ userId: z.uuid({ error: translated('validation.userId.invalid') }) });
 
-const roleSchema = z.enum(Role);
+const roleSchema = z.enum(Role, { error: translated('validation.role.invalid') });
 
 /** A User an Admin creates. They set their own password from the emailed link. */
 export const createUserSchema = z.object({ email: emailSchema, username: usernameSchema, role: roleSchema });
@@ -18,9 +18,9 @@ export const userRoleSchema = userIdSchema.extend({ role: roleSchema });
 /** A permanent delete, confirmed by typing the User's username. It is compared exactly, so it is not trimmed. */
 export const deleteUserSchema = userIdSchema.extend({
     username: z
-        .string()
-        .min(1, { error: () => i18n.t('validation.required') })
-        .max(32)
+        .string({ error: translated('validation.required') })
+        .min(1, { error: translated('validation.required') })
+        .max(32, { error: translated('validation.username.tooLong') })
 });
 
 /** What an Admin enters to create a User. */

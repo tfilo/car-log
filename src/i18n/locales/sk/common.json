@@ -15,7 +15,14 @@
         },
         "username": {
             "length": "Používateľské meno musí mať 3 až 32 znakov.",
-            "characters": "Používateľské meno môže obsahovať iba malé písmená a-z, číslice a znaky . _ -"
+            "characters": "Používateľské meno môže obsahovať iba malé písmená a-z, číslice a znaky . _ -",
+            "tooLong": "Používateľské meno môže mať najviac 32 znakov."
+        },
+        "userId": {
+            "invalid": "Neplatný identifikátor používateľa."
+        },
+        "role": {
+            "invalid": "Vyberte rolu Používateľ alebo Správca."
         },
         "password": {
             "tooShort": "Heslo musí mať aspoň 12 znakov.",

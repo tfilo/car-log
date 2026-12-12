@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createUserSchema, deleteUserSchema, userIdSchema, userRoleSchema } from './users.schema';
 
+const INVALID_USER_ID = 'Neplatný identifikátor používateľa.';
+const INVALID_ROLE = 'Vyberte rolu Používateľ alebo Správca.';
+const REQUIRED = 'Toto pole je povinné.';
+
 describe('userIdSchema', () => {
     it('accepts a UUID', () => {
         expect(userIdSchema.safeParse({ userId: '0193a5e2-7c1d-7000-8000-000000000000' }).success).toBe(true);
@@ -14,13 +18,10 @@ describe('userIdSchema', () => {
         ['a UUID without dashes', '0193a5e27c1d70008000000000000000'],
         ['a username', 'peter'],
         ['a number', 42],
-        ['null', null]
-    ])('rejects %s', (_, userId) => {
-        expect(userIdSchema.safeParse({ userId }).success).toBe(false);
-    });
-
-    it('rejects a missing userId', () => {
-        expect(userIdSchema.safeParse({}).success).toBe(false);
+        ['null', null],
+        ['a missing userId', undefined]
+    ])('rejects %s with a clear message', (_, userId) => {
+        expect(userIdSchema.safeParse({ userId }).error?.issues).toMatchObject([{ path: ['userId'], message: INVALID_USER_ID }]);
     });
 });
 
@@ -69,15 +70,20 @@ describe('createUserSchema', () => {
     it.each([
         ['an unknown Role', 'OWNER'],
         ['a Role in lowercase', 'admin'],
-        ['an empty Role', '']
-    ])('rejects %s on the role field', (_, role) => {
-        expect(createUserSchema.safeParse({ ...valid, role }).error?.issues).toMatchObject([{ path: ['role'] }]);
+        ['an empty Role', ''],
+        ['a number for the Role', 1]
+    ])('rejects %s with a clear message on the role field', (_, role) => {
+        expect(createUserSchema.safeParse({ ...valid, role }).error?.issues).toMatchObject([{ path: ['role'], message: INVALID_ROLE }]);
     });
 
-    it.each(['email', 'username', 'role'])('rejects a missing %s', (key) => {
+    it.each([
+        ['email', REQUIRED],
+        ['username', REQUIRED],
+        ['role', INVALID_ROLE]
+    ])('rejects a missing %s with a clear message on that field', (key, message) => {
         const input: Record<string, string> = { ...valid };
         delete input[key];
-        expect(createUserSchema.safeParse(input).success).toBe(false);
+        expect(createUserSchema.safeParse(input).error?.issues).toMatchObject([{ path: [key], message }]);
     });
 });
 
@@ -87,18 +93,20 @@ describe('userRoleSchema', () => {
     });
 
     it.each([
-        ['an unknown Role', { userId: USER_ID, role: 'OWNER' }],
-        ['a missing Role', { userId: USER_ID }],
-        ['a malformed userId', { userId: 'peter', role: 'USER' }]
-    ])('rejects %s', (_, input) => {
-        expect(userRoleSchema.safeParse(input).success).toBe(false);
+        ['an unknown Role', { userId: USER_ID, role: 'OWNER' }, 'role', INVALID_ROLE],
+        ['a Role in lowercase', { userId: USER_ID, role: 'user' }, 'role', INVALID_ROLE],
+        ['a missing Role', { userId: USER_ID }, 'role', INVALID_ROLE],
+        ['a malformed userId', { userId: 'peter', role: 'USER' }, 'userId', INVALID_USER_ID],
+        ['a missing userId', { role: 'USER' }, 'userId', INVALID_USER_ID]
+    ])('rejects %s with a clear message on that field', (_, input, field, message) => {
+        expect(userRoleSchema.safeParse(input).error?.issues).toMatchObject([{ path: [field], message }]);
     });
 });
 
 describe('deleteUserSchema', () => {
     it('rejects an empty username, saying the field is required', () => {
         expect(deleteUserSchema.safeParse({ userId: USER_ID, username: '' }).error?.issues).toMatchObject([
-            { path: ['username'], message: 'Toto pole je povinné.' }
+            { path: ['username'], message: REQUIRED }
         ]);
     });
 
@@ -106,12 +114,21 @@ describe('deleteUserSchema', () => {
         expect(deleteUserSchema.parse({ userId: USER_ID, username: ' peter ' })).toEqual({ userId: USER_ID, username: ' peter ' });
     });
 
+    it('accepts a username of 32 characters, the longest any User has', () => {
+        expect(deleteUserSchema.safeParse({ userId: USER_ID, username: 'p'.repeat(32) }).success).toBe(true);
+    });
+
     it.each([
-        ['a username longer than any User has', { userId: USER_ID, username: 'p'.repeat(33) }],
-        ['a missing username', { userId: USER_ID }],
-        ['a number for the username', { userId: USER_ID, username: 42 }],
-        ['a malformed userId', { userId: 'peter', username: 'peter' }]
-    ])('rejects %s', (_, input) => {
-        expect(deleteUserSchema.safeParse(input).success).toBe(false);
+        [
+            'a username longer than any User has',
+            { userId: USER_ID, username: 'p'.repeat(33) },
+            'username',
+            'Používateľské meno môže mať najviac 32 znakov.'
+        ],
+        ['a missing username', { userId: USER_ID }, 'username', REQUIRED],
+        ['a number for the username', { userId: USER_ID, username: 42 }, 'username', REQUIRED],
+        ['a malformed userId', { userId: 'peter', username: 'peter' }, 'userId', INVALID_USER_ID]
+    ])('rejects %s with a clear message on that field', (_, input, field, message) => {
+        expect(deleteUserSchema.safeParse(input).error?.issues).toMatchObject([{ path: [field], message }]);
     });
 });
