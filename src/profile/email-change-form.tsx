@@ -94,24 +94,22 @@ export function EmailChangeForm({ username, email }: Readonly<{ username: string
                             )}
                         </form.AppField>
                     </Column>
-                    <Column>
-                        <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                            {(error) => (
-                                <FormError
-                                    message={error}
-                                    data-testid='profile-email-error'
-                                />
-                            )}
-                        </form.Subscribe>
-                        {sentTo && (
-                            <p
-                                role='status'
-                                data-testid='profile-email-sent'
-                            >
-                                {t('profile.email.sent', { email: sentTo })}
-                            </p>
+                    <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
+                        {(error) => (
+                            <FormError
+                                message={error}
+                                data-testid='profile-email-error'
+                            />
                         )}
-                    </Column>
+                    </form.Subscribe>
+                    {sentTo && (
+                        <p
+                            role='status'
+                            data-testid='profile-email-sent'
+                        >
+                            {t('profile.email.sent', { email: sentTo })}
+                        </p>
+                    )}
                 </Grid>
                 <Flex>
                     <form.AppForm>

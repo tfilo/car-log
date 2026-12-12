@@ -1,6 +1,6 @@
 import { useRouteContext, useRouter, useRouterState } from '@tanstack/react-router';
 import { Header, type MenuItem } from '@tfilo/tope-ui';
-import { HomeIcon, UsersIcon } from '@heroicons/react/16/solid';
+import { HomeIcon, TruckIcon, UsersIcon } from '@heroicons/react/16/solid';
 import { useTranslation } from 'react-i18next';
 import { logoutFn } from '../auth/auth.functions';
 import { Role } from '../generated/prisma/enums';
@@ -22,6 +22,13 @@ export function AppHeader() {
             icon: HomeIcon,
             active: pathname === '/',
             onClick: () => router.navigate({ to: '/' })
+        },
+        // Tankovanie, Výdavky and Štatistiky come between Nástenka and Vozidlá once they exist.
+        {
+            label: t('navigation.vehicles'),
+            icon: TruckIcon,
+            active: pathname.startsWith('/vehicles'),
+            onClick: () => router.navigate({ to: '/vehicles' })
         },
         // Admin only; the page and its server functions refuse everyone else too.
         ...(user.role === Role.ADMIN

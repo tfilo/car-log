@@ -1,7 +1,10 @@
-// ADR-0001: a date and time is a wall-clock string `YYYY-MM-DDTHH:mm:ss`, stored in a `timestamp(0) without time zone` column.
+// ADR-0001: a date and time is a wall-clock string `YYYY-MM-DDTHH:mm:ss`, stored in a `timestamp(0) without time zone` column,
+// and a date alone (such as a first registration) is a string `YYYY-MM-DD`, stored in a `date` column.
 // Prisma only accepts and returns a JS `Date` for such a column, and it carries the value as if it were UTC.
-// These two functions are the only place a `Date` appears: UTC is used purely as a neutral carrier,
+// These conversion functions are the only place a `Date` appears: UTC is used purely as a neutral carrier,
 // so the process, browser and database time zones never shift the value.
+
+import { isCalendarDate } from './calendar-date';
 
 const WALL_CLOCK_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/;
 
@@ -18,6 +21,19 @@ export function toDbDateTime(value: string): Date {
 /** Converts a value Prisma read from a `timestamp(0)` column back to a wall-clock date and time. */
 export function fromDbDateTime(value: Date): string {
     return value.toISOString().slice(0, 19);
+}
+
+/** Converts a calendar date `YYYY-MM-DD` to the value Prisma writes to a `date` column. */
+export function toDbDate(value: string): Date {
+    if (!isCalendarDate(value)) {
+        throw new Error(`Expected a valid date as YYYY-MM-DD, got "${value}"`);
+    }
+    return new Date(`${value}T00:00:00Z`);
+}
+
+/** Converts a value Prisma read from a `date` column back to a calendar date `YYYY-MM-DD`. */
+export function fromDbDate(value: Date): string {
+    return value.toISOString().slice(0, 10);
 }
 
 const HOUR_MS = 60 * 60 * 1000;

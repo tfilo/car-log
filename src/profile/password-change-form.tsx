@@ -101,24 +101,22 @@ export function PasswordChangeForm({ username }: Readonly<{ username: string }>)
                             )}
                         </form.AppField>
                     </Column>
-                    <Column>
-                        <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                            {(error) => (
-                                <FormError
-                                    message={error}
-                                    data-testid='profile-password-error'
-                                />
-                            )}
-                        </form.Subscribe>
-                        {done && (
-                            <p
-                                role='status'
-                                data-testid='profile-password-done'
-                            >
-                                {t('profile.password.done')}
-                            </p>
+                    <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
+                        {(error) => (
+                            <FormError
+                                message={error}
+                                data-testid='profile-password-error'
+                            />
                         )}
-                    </Column>
+                    </form.Subscribe>
+                    {done && (
+                        <p
+                            role='status'
+                            data-testid='profile-password-done'
+                        >
+                            {t('profile.password.done')}
+                        </p>
+                    )}
                 </Grid>
                 <Flex>
                     <form.AppForm>

@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest';
+import { vehicleIdSchema, vehicleSchema, vehicleUpdateSchema } from './vehicles.schema';
+
+const REQUIRED = 'Toto pole je povinné.';
+const FUEL_REQUIRED = 'Vyberte aspoň jedno palivo.';
+const INVALID_FUEL = 'Vyberte palivo zo zoznamu.';
+const DUPLICATE_FUEL = 'Každé palivo môže byť vybrané iba raz.';
+const INVALID_DATE = 'Zadajte platný dátum v tvare DD.MM.RRRR.';
+const INVALID_VEHICLE_ID = 'Neplatný identifikátor vozidla.';
+const VEHICLE_ID = '0193a5e2-7c1d-7000-8000-000000000000';
+
+const valid = {
+    manufacturer: 'Škoda',
+    model: 'Octavia',
+    fuels: ['DIESEL'],
+    firstRegistration: '',
+    licensePlate: '',
+    vin: '',
+    colour: ''
+};
+
+function issuesOf(value: unknown) {
+    return vehicleSchema.safeParse(value).error?.issues.map(({ path, message }) => ({ path, message }));
+}
+
+describe('vehicleSchema', () => {
+    it('accepts a manufacturer, a model name and one Fuel, and stores the empty optional fields as none', () => {
+        expect(vehicleSchema.parse(valid)).toEqual({
+            manufacturer: 'Škoda',
+            model: 'Octavia',
+            fuels: ['DIESEL'],
+            firstRegistration: null,
+            licensePlate: null,
+            vin: null,
+            colour: null
+        });
+    });
+
+    it('accepts every optional field, trims the texts and keeps several Fuels', () => {
+        expect(
+            vehicleSchema.parse({
+                manufacturer: ' Toyota ',
+                model: ' Prius Plug-in ',
+                fuels: ['PETROL', 'ELECTRICITY'],
+                firstRegistration: '2028-02-29',
+                licensePlate: ' BA123XY ',
+                vin: ' JTDKN3DP2D3012345 ',
+                colour: ' strieborná '
+            })
+        ).toEqual({
+            manufacturer: 'Toyota',
+            model: 'Prius Plug-in',
+            fuels: ['PETROL', 'ELECTRICITY'],
+            firstRegistration: '2028-02-29',
+            licensePlate: 'BA123XY',
+            vin: 'JTDKN3DP2D3012345',
+            colour: 'strieborná'
+        });
+    });
+
+    it.each([
+        ['an empty manufacturer', { manufacturer: '' }, 'manufacturer'],
+        ['a manufacturer of only spaces', { manufacturer: '   ' }, 'manufacturer'],
+        ['a missing manufacturer', { manufacturer: undefined }, 'manufacturer'],
+        ['an empty model name', { model: '' }, 'model'],
+        ['a model name of only spaces', { model: '  ' }, 'model'],
+        ['a missing model name', { model: undefined }, 'model']
+    ])('rejects %s as required', (_, change, field) => {
+        expect(issuesOf({ ...valid, ...change })).toEqual([{ path: [field], message: REQUIRED }]);
+    });
+
+    it.each([
+        ['no Fuel', [], FUEL_REQUIRED],
+        ['a missing Fuel list', undefined, FUEL_REQUIRED],
+        ['a Fuel not on the list', ['GASOLINE'], INVALID_FUEL],
+        ['a Fuel in lower case', ['diesel'], INVALID_FUEL],
+        ['an empty Fuel', [''], INVALID_FUEL]
+    ])('rejects %s', (_, fuels, message) => {
+        expect(issuesOf({ ...valid, fuels })?.[0]?.message).toBe(message);
+    });
+
+    it('rejects the same Fuel twice', () => {
+        expect(issuesOf({ ...valid, fuels: ['DIESEL', 'LPG', 'DIESEL'] })).toEqual([{ path: ['fuels'], message: DUPLICATE_FUEL }]);
+    });
+
+    it.each([
+        ['February 30', '2026-02-30'],
+        ['February 29 of a common year', '2027-02-29'],
+        ['month 13', '2026-13-01'],
+        ['month 0', '2026-00-10'],
+        ['day 32', '2026-01-32'],
+        ['day 0', '2026-01-00'],
+        ['a year before 1900', '1899-12-31'],
+        ['a year after 2100', '2101-01-01'],
+        ['a date with a time', '2026-01-01T00:00:00'],
+        ['a date without leading zeros', '2026-1-1'],
+        ['a date in the displayed format', '01.01.2026'],
+        ['text the date input could not read', 'UNKNOWN'],
+        ['no date at all', null]
+    ])('rejects %s as a date of first registration', (_, firstRegistration) => {
+        expect(issuesOf({ ...valid, firstRegistration })).toEqual([{ path: ['firstRegistration'], message: INVALID_DATE }]);
+    });
+
+    it.each([
+        ['manufacturer', 65, 'Výrobca môže mať najviac 64 znakov.'],
+        ['model', 65, 'Model môže mať najviac 64 znakov.'],
+        ['licensePlate', 21, 'EČV môže mať najviac 20 znakov.'],
+        ['vin', 33, 'VIN môže mať najviac 32 znakov.'],
+        ['colour', 33, 'Farba môže mať najviac 32 znakov.']
+    ])('rejects a %s of %i characters', (field, length, message) => {
+        expect(issuesOf({ ...valid, [field]: 'a'.repeat(length) })).toEqual([{ path: [field], message }]);
+        expect(issuesOf({ ...valid, [field]: 'a'.repeat(length - 1) })).toBeUndefined();
+    });
+});
+
+describe('vehicleUpdateSchema', () => {
+    it('names the Vehicle and its new details', () => {
+        expect(vehicleUpdateSchema.parse({ ...valid, vehicleId: VEHICLE_ID })).toMatchObject({ vehicleId: VEHICLE_ID, model: 'Octavia' });
+    });
+});
+
+describe('vehicleIdSchema', () => {
+    it.each([
+        ['an empty string', ''],
+        ['a UUID with a missing digit', '0193a5e2-7c1d-7000-8000-00000000000'],
+        ['a UUID with a non-hex character', '0193a5e2-7c1d-7000-8000-00000000000g'],
+        ['a number', 42],
+        ['a missing vehicleId', undefined]
+    ])('rejects %s with a clear message', (_, vehicleId) => {
+        expect(vehicleIdSchema.safeParse({ vehicleId }).error?.issues).toMatchObject([
+            { path: ['vehicleId'], message: INVALID_VEHICLE_ID }
+        ]);
+    });
+});

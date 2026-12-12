@@ -42,7 +42,7 @@ A car, motorbike or other vehicle owned by exactly one **User**. It has one prof
 _Avoid_: Car, auto
 
 **Fuel**:
-One kind of energy a **Vehicle** can use, from a fixed list, each with a fixed unit: Petrol (L), Diesel (L), LPG (L), CNG (kg), Electricity (kWh), Hydrogen (kg).
+One kind of energy a **Vehicle** can use, from a fixed list, each with a fixed unit: Petrol (L), Diesel (L), LPG (L), CNG (kg), Electricity (kWh), Hydrogen (kg). A **Fuel** cannot be removed from a **Vehicle** while its **Refuelings** use it.
 _Avoid_: Fuel type, energy type
 
 **Import**:

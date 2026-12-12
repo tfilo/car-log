@@ -64,24 +64,22 @@ export function UsernameChangeForm({ username }: Readonly<{ username: string }>)
                             )}
                         </form.AppField>
                     </Column>
-                    <Column>
-                        <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                            {(error) => (
-                                <FormError
-                                    message={error}
-                                    data-testid='profile-username-error'
-                                />
-                            )}
-                        </form.Subscribe>
-                        {changedTo && (
-                            <p
-                                role='status'
-                                data-testid='profile-username-done'
-                            >
-                                {t('profile.username.done', { username: changedTo })}
-                            </p>
+                    <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
+                        {(error) => (
+                            <FormError
+                                message={error}
+                                data-testid='profile-username-error'
+                            />
                         )}
-                    </Column>
+                    </form.Subscribe>
+                    {changedTo && (
+                        <p
+                            role='status'
+                            data-testid='profile-username-done'
+                        >
+                            {t('profile.username.done', { username: changedTo })}
+                        </p>
+                    )}
                 </Grid>
                 <Flex>
                     <form.AppForm>
