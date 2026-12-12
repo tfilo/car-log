@@ -13,6 +13,16 @@ export const SESSION_DAYS = 30;
 /** The User columns a SessionUser is read from. */
 export const sessionUserSelect = { id: true, username: true, email: true, role: true } as const;
 
+/** Throws unless the User is Active: a Pending or Disabled User can neither log in nor set a new password. */
+export function assertUserActive(state: UserState): void {
+    if (state === UserState.PENDING) {
+        throw new AuthError(AuthErrorCode.USER_PENDING);
+    }
+    if (state === UserState.DISABLED) {
+        throw new AuthError(AuthErrorCode.USER_DISABLED);
+    }
+}
+
 /**
  * Checks a username or email and a password, and starts a session for an Active User.
  * Returns the token for the session cookie; only its hash is stored.
@@ -25,12 +35,7 @@ export async function login(input: LoginInput, now: string): Promise<{ token: st
         throw new AuthError(AuthErrorCode.INVALID_CREDENTIALS);
     }
     // The User's state is revealed only to someone who knows the password.
-    if (user.state === UserState.PENDING) {
-        throw new AuthError(AuthErrorCode.USER_PENDING);
-    }
-    if (user.state === UserState.DISABLED) {
-        throw new AuthError(AuthErrorCode.USER_DISABLED);
-    }
+    assertUserActive(user.state);
 
     const token = generateToken();
     const expiresAt = addDays(now, SESSION_DAYS);

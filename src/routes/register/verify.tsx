@@ -11,6 +11,7 @@ import { usePasswordVisibility } from '../../auth/use-password-visibility';
 import { authErrorKey } from '../../auth/auth-error-key';
 import { runAction } from '../../run-action';
 import { FormError } from '../../components/form-error';
+import { MessagePage } from '../../components/message-page';
 import { UserState } from '../../generated/prisma/enums';
 
 // Step 2 of Registration, opened from the emailed link: the visitor picks a username and password.
@@ -44,7 +45,7 @@ function LoginButton({ label }: Readonly<{ label: string }>) {
 
 function VerifyPage() {
     const { t } = useTranslation();
-    const check = Route.useLoaderData();
+    const tokenCheck = Route.useLoaderData();
     const { token } = Route.useSearch();
     const password = usePasswordVisibility();
     const passwordConfirmation = usePasswordVisibility();
@@ -75,40 +76,32 @@ function VerifyPage() {
         }
     });
 
-    if (!check.ok) {
+    if (!tokenCheck.ok) {
         return (
-            <Page
+            <MessagePage
                 data-testid='verify'
                 title={t('auth.verify.title')}
+                action={<LoginButton label={t('auth.register.backToLogin')} />}
             >
-                <Section>
-                    <FormError
-                        message={t(authErrorKey(check.error))}
-                        data-testid='verify-error'
-                    />
-                    <Flex justify='start'>
-                        <LoginButton label={t('auth.register.backToLogin')} />
-                    </Flex>
-                </Section>
-            </Page>
+                <FormError
+                    message={t(authErrorKey(tokenCheck.error))}
+                    data-testid='verify-error'
+                />
+            </MessagePage>
         );
     }
 
     if (createdState) {
         return (
-            <Page
+            <MessagePage
                 data-testid='verify'
                 title={t('auth.verify.title')}
+                action={<LoginButton label={t('auth.verify.toLogin')} />}
             >
-                <Section>
-                    <p data-testid='verify-created'>
-                        {createdState === UserState.ACTIVE ? t('auth.verify.created') : t('auth.verify.createdPending')}
-                    </p>
-                    <Flex justify='start'>
-                        <LoginButton label={t('auth.verify.toLogin')} />
-                    </Flex>
-                </Section>
-            </Page>
+                <p data-testid='verify-created'>
+                    {createdState === UserState.ACTIVE ? t('auth.verify.created') : t('auth.verify.createdPending')}
+                </p>
+            </MessagePage>
         );
     }
 
@@ -125,7 +118,7 @@ function VerifyPage() {
                 title={t('auth.verify.title')}
             >
                 <Section>
-                    <p>{t('auth.verify.intro', { email: check.value.email })}</p>
+                    <p>{t('auth.verify.intro', { email: tokenCheck.value.email })}</p>
                     <Grid maxRows={1}>
                         <Column>
                             <form.AppField name='username'>

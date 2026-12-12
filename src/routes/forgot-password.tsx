@@ -8,6 +8,7 @@ import { passwordResetRequestSchema } from '../auth/auth.schema';
 import { authErrorKey } from '../auth/auth-error-key';
 import { runAction } from '../run-action';
 import { FormError } from '../components/form-error';
+import { MessagePage } from '../components/message-page';
 
 // "Zabudnuté heslo": the User enters a username or email and gets a link to set a new password.
 // Works whether or not Registration is enabled.
@@ -58,16 +59,14 @@ function ForgotPasswordPage() {
 
     if (sent) {
         return (
-            <Page
+            <MessagePage
                 data-testid='forgot-password'
                 title={t('auth.forgotPassword.title')}
+                action={backToLogin}
             >
-                <Section>
-                    {/* The same message whether or not the User exists, so the page does not reveal who is a User. */}
-                    <p data-testid='forgot-password-sent'>{t('auth.forgotPassword.sent')}</p>
-                    <Flex justify='start'>{backToLogin}</Flex>
-                </Section>
-            </Page>
+                {/* The same message whether or not the User exists, so the page does not reveal who is a User. */}
+                <p data-testid='forgot-password-sent'>{t('auth.forgotPassword.sent')}</p>
+            </MessagePage>
         );
     }
 

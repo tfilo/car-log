@@ -93,6 +93,20 @@ describe('requestPasswordReset', () => {
         expect(await db.passwordResetToken.count()).toBe(0);
     });
 
+    it.each([
+        ['a Pending User', UserState.PENDING],
+        ['a Disabled User', UserState.DISABLED]
+    ])('answers %s exactly as for an unknown one, sending nothing and storing nothing', async (_, state) => {
+        await createUser({ state });
+        const { mailer, deps } = setup();
+
+        await expect(requestPasswordReset(deps, { identifier: 'jana' }, NOW)).resolves.toBeUndefined();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+
+        expect(mailer.sent).toEqual([]);
+        expect(await db.passwordResetToken.count()).toBe(0);
+    });
+
     // Sending takes far longer than anything else here, so waiting for it would let the response time tell
     // whether a User exists. A failure is logged instead, since the answer must not reveal it either.
     it('answers without waiting for the email to be sent, and without failing when it cannot be sent', async () => {
@@ -143,6 +157,26 @@ describe('checkPasswordResetToken', () => {
         await expect(checkPasswordResetToken(expired, NOW)).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_EXPIRED });
         await resetPassword({ token: used, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD }, NOW);
         await expect(checkPasswordResetToken(used, NOW)).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_USED });
+    });
+});
+
+describe('a link sent before the User stopped being Active', () => {
+    it.each([
+        ['Disabled', UserState.DISABLED, AuthErrorCode.USER_DISABLED],
+        ['Pending', UserState.PENDING, AuthErrorCode.USER_PENDING]
+    ])('is refused once the User is %s, and the password stays unchanged', async (_, state, code) => {
+        const user = await createUser();
+        const token = await requestedToken();
+        await db.user.update({ where: { id: user.id }, data: { state } });
+
+        await expect(checkPasswordResetToken(token, NOW)).rejects.toMatchObject({ code });
+        await expect(resetPassword({ token, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD }, NOW)).rejects.toMatchObject({
+            code
+        });
+
+        expect(await db.passwordResetToken.count({ where: { usedAt: null } })).toBe(1);
+        await db.user.update({ where: { id: user.id }, data: { state: UserState.ACTIVE } });
+        await expect(login({ identifier: 'jana', password: OLD_PASSWORD }, NOW)).resolves.toBeDefined();
     });
 });
 

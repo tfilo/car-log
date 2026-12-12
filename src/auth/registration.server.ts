@@ -1,16 +1,23 @@
 import { db } from '../db.server';
-import { addHours, isReached, toDbDateTime } from '../date-time.server';
+import { addHours, toDbDateTime } from '../date-time.server';
 import { EmailVerificationPurpose, Role, UserState, type Prisma } from '../generated/prisma/client';
 import type { Mailer } from '../mail/mailer.types';
 import type { RegistrationCompleteInput, RegistrationStartInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
 import type { SessionUser } from './auth.types';
+import { assertLinkTokenUsable, createLinkToken, type LinkTokenErrors } from './link-token.server';
 import { hashPassword } from './password.server';
 import { sessionUserSelect } from './session.server';
-import { generateToken, hashToken } from './token.server';
+import { hashToken } from './token.server';
 
 /** How long a verification link works. */
 const VERIFICATION_TOKEN_HOURS = 24;
+
+const REGISTRATION_TOKEN_ERRORS: LinkTokenErrors = {
+    invalid: AuthErrorCode.TOKEN_INVALID,
+    used: AuthErrorCode.TOKEN_USED,
+    expired: AuthErrorCode.TOKEN_EXPIRED
+};
 
 export type RegistrationDeps = {
     mailer: Mailer;
@@ -44,10 +51,10 @@ export async function startRegistration(deps: RegistrationDeps, input: Registrat
         return;
     }
 
-    const token = generateToken();
+    const { tokenHash, link } = createLinkToken(deps.appUrl, '/register/verify');
     await db.emailVerificationToken.create({
         data: {
-            tokenHash: hashToken(token),
+            tokenHash,
             email: input.email,
             purpose: EmailVerificationPurpose.REGISTRATION,
             expiresAt: toDbDateTime(addHours(now, VERIFICATION_TOKEN_HOURS)),
@@ -55,23 +62,13 @@ export async function startRegistration(deps: RegistrationDeps, input: Registrat
         }
     });
 
-    const link = `${deps.appUrl}/register/verify?token=${encodeURIComponent(token)}`;
     await deps.mailer.send({ to: input.email, template: 'registration-verification', variables: { link } });
 }
 
 /** Throws unless the token is a Registration token that is unused and not yet expired. */
 async function findUsableRegistrationToken(client: Prisma.TransactionClient, token: string, now: string) {
     const stored = await client.emailVerificationToken.findUnique({ where: { tokenHash: hashToken(token) } });
-    if (stored?.purpose !== EmailVerificationPurpose.REGISTRATION) {
-        throw new AuthError(AuthErrorCode.TOKEN_INVALID);
-    }
-    if (stored.usedAt) {
-        throw new AuthError(AuthErrorCode.TOKEN_USED);
-    }
-    if (isReached(stored.expiresAt, now)) {
-        throw new AuthError(AuthErrorCode.TOKEN_EXPIRED);
-    }
-    return stored;
+    return assertLinkTokenUsable(stored?.purpose === EmailVerificationPurpose.REGISTRATION ? stored : null, now, REGISTRATION_TOKEN_ERRORS);
 }
 
 /** Checks a verification link before the visitor fills in the form, without using it up. Returns the verified email. */

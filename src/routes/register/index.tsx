@@ -8,6 +8,7 @@ import { registrationStartSchema } from '../../auth/auth.schema';
 import { authErrorKey } from '../../auth/auth-error-key';
 import { runAction } from '../../run-action';
 import { FormError } from '../../components/form-error';
+import { MessagePage } from '../../components/message-page';
 
 // Step 1 of Registration: the visitor enters an email and gets a verification link.
 export const Route = createFileRoute('/register/')({
@@ -61,15 +62,13 @@ function RegisterPage() {
 
     if (sentTo) {
         return (
-            <Page
+            <MessagePage
                 data-testid='register'
                 title={t('auth.register.title')}
+                action={backToLogin}
             >
-                <Section>
-                    <p data-testid='register-email-sent'>{t('auth.register.emailSent', { email: sentTo })}</p>
-                    <Flex justify='start'>{backToLogin}</Flex>
-                </Section>
-            </Page>
+                <p data-testid='register-email-sent'>{t('auth.register.emailSent', { email: sentTo })}</p>
+            </MessagePage>
         );
     }
 

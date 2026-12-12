@@ -11,6 +11,7 @@ import { usePasswordVisibility } from '../auth/use-password-visibility';
 import { authErrorKey } from '../auth/auth-error-key';
 import { runAction } from '../run-action';
 import { FormError } from '../components/form-error';
+import { MessagePage } from '../components/message-page';
 
 // Opened from the emailed reset link: the User chooses a new password.
 export const Route = createFileRoute('/reset-password')({
@@ -31,7 +32,7 @@ export const Route = createFileRoute('/reset-password')({
 
 function ResetPasswordPage() {
     const { t } = useTranslation();
-    const check = Route.useLoaderData();
+    const tokenCheck = Route.useLoaderData();
     const { token } = Route.useSearch();
     const password = usePasswordVisibility();
     const passwordConfirmation = usePasswordVisibility();
@@ -52,50 +53,46 @@ function ResetPasswordPage() {
         }
     });
 
-    if (!check.ok) {
+    if (!tokenCheck.ok) {
         return (
-            <Page
+            <MessagePage
                 data-testid='reset-password'
                 title={t('auth.resetPassword.title')}
+                action={
+                    <Button
+                        as={Link}
+                        to='/forgot-password'
+                        data-testid='reset-password-request-new'
+                    >
+                        {t('auth.resetPassword.requestNew')}
+                    </Button>
+                }
             >
-                <Section>
-                    <FormError
-                        message={t(authErrorKey(check.error))}
-                        data-testid='reset-password-error'
-                    />
-                    <Flex justify='start'>
-                        <Button
-                            as={Link}
-                            to='/forgot-password'
-                            data-testid='reset-password-request-new'
-                        >
-                            {t('auth.resetPassword.requestNew')}
-                        </Button>
-                    </Flex>
-                </Section>
-            </Page>
+                <FormError
+                    message={t(authErrorKey(tokenCheck.error))}
+                    data-testid='reset-password-error'
+                />
+            </MessagePage>
         );
     }
 
     if (done) {
         return (
-            <Page
+            <MessagePage
                 data-testid='reset-password'
                 title={t('auth.resetPassword.title')}
+                action={
+                    <Button
+                        as={Link}
+                        to='/login'
+                        data-testid='reset-password-login'
+                    >
+                        {t('auth.resetPassword.toLogin')}
+                    </Button>
+                }
             >
-                <Section>
-                    <p data-testid='reset-password-done'>{t('auth.resetPassword.done')}</p>
-                    <Flex justify='start'>
-                        <Button
-                            as={Link}
-                            to='/login'
-                            data-testid='reset-password-login'
-                        >
-                            {t('auth.resetPassword.toLogin')}
-                        </Button>
-                    </Flex>
-                </Section>
-            </Page>
+                <p data-testid='reset-password-done'>{t('auth.resetPassword.done')}</p>
+            </MessagePage>
         );
     }
 
@@ -112,14 +109,14 @@ function ResetPasswordPage() {
                 type='hidden'
                 name='username'
                 autoComplete='username'
-                value={check.value.username}
+                value={tokenCheck.value.username}
             />
             <Page
                 data-testid='reset-password'
                 title={t('auth.resetPassword.title')}
             >
                 <Section>
-                    <p>{t('auth.resetPassword.intro', { username: check.value.username })}</p>
+                    <p>{t('auth.resetPassword.intro', { username: tokenCheck.value.username })}</p>
                     <p>{t('auth.resetPassword.passwordHint')}</p>
                     <Grid maxRows={1}>
                         <Column>
