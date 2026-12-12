@@ -2,12 +2,12 @@ import { randomBytes } from 'node:crypto';
 import type { SessionUser } from '../auth/auth.types';
 import { hashPassword } from '../auth/password.server';
 import { sendPasswordLink } from '../auth/password-reset.server';
-import { lockUserCreation } from '../auth/registration.server';
 import { db } from '../db.server';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import { Role, UserState, type Prisma } from '../generated/prisma/client';
 import type { Mailer } from '../mail/mailer.types';
 import { UsersError, UsersErrorCode } from './users.errors';
+import { lockAndFindTakenIdentity } from './user-creation.server';
 import type { CreateUserInput } from './users.schema';
 
 export type UsersDeps = {
@@ -180,13 +180,9 @@ export async function createUser(deps: UsersDeps, actor: SessionUser, input: Cre
     const user = await db.$transaction(async (tx) => {
         // The same lock as Registration, so a User created at the same time with the same username or email is refused here
         // rather than failing on the unique constraint.
-        await lockUserCreation(tx);
-        // username and email are citext, so these matches ignore letter case.
-        if (await tx.user.findUnique({ where: { username: input.username }, select: { id: true } })) {
-            throw new UsersError(UsersErrorCode.USERNAME_TAKEN);
-        }
-        if (await tx.user.findUnique({ where: { email: input.email }, select: { id: true } })) {
-            throw new UsersError(UsersErrorCode.EMAIL_TAKEN);
+        const taken = await lockAndFindTakenIdentity(tx, input);
+        if (taken) {
+            throw new UsersError(UsersErrorCode[taken]);
         }
         return tx.user.create({
             data: {
