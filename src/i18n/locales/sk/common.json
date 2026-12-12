@@ -33,7 +33,8 @@
             "identifier": "Používateľské meno alebo e-mail",
             "password": "Heslo",
             "submit": "Prihlásiť sa",
-            "register": "Nemáte účet? Zaregistrujte sa"
+            "register": "Nemáte účet? Zaregistrujte sa",
+            "forgotPassword": "Zabudnuté heslo"
         },
         "register": {
             "title": "Registrácia",
@@ -67,7 +68,29 @@
             "INVALID_CREDENTIALS": "Nesprávne používateľské meno, e-mail alebo heslo.",
             "USER_PENDING": "Váš účet ešte čaká na schválenie správcom.",
             "USER_DISABLED": "Váš účet je deaktivovaný. Obráťte sa na správcu.",
+            "RESET_TOKEN_INVALID": "Odkaz na nastavenie hesla je neplatný.",
+            "RESET_TOKEN_EXPIRED": "Platnosť odkazu na nastavenie hesla vypršala. Požiadajte o nový.",
+            "RESET_TOKEN_USED": "Odkaz na nastavenie hesla už bol použitý.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        },
+        "forgotPassword": {
+            "title": "Zabudnuté heslo",
+            "intro": "Zadajte svoje používateľské meno alebo e-mail. Pošleme vám odkaz na nastavenie nového hesla.",
+            "identifier": "Používateľské meno alebo e-mail",
+            "submit": "Poslať odkaz",
+            "sent": "Ak k zadaným údajom existuje účet, poslali sme na jeho e-mailovú adresu odkaz na nastavenie nového hesla. Odkaz platí 1 hodinu a dá sa použiť iba raz.",
+            "backToLogin": "Späť na prihlásenie"
+        },
+        "resetPassword": {
+            "title": "Nastavenie nového hesla",
+            "intro": "Zvoľte nové heslo pre účet {{username}}.",
+            "password": "Nové heslo",
+            "passwordHint": "12 až 128 znakov, aspoň jedno malé písmeno, jedno veľké písmeno a jedna číslica. Povolené sú písmená a-z, A-Z, číslice a znaky !@#$%^&*",
+            "passwordConfirmation": "Nové heslo znova",
+            "submit": "Nastaviť heslo",
+            "done": "Nové heslo je nastavené. Všetky prihlásenia k účtu boli ukončené, prihláste sa znova.",
+            "toLogin": "Prihlásiť sa",
+            "requestNew": "Požiadať o nový odkaz"
         }
     },
     "users": {
@@ -122,6 +145,9 @@
         },
         "userRejected": {
             "subject": "Váš účet nebol schválený"
+        },
+        "passwordReset": {
+            "subject": "Nastavenie nového hesla"
         }
     }
 }

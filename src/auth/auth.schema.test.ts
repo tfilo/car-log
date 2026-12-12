@@ -3,9 +3,11 @@ import type { z } from 'zod';
 import {
     emailSchema,
     loginSchema,
+    passwordResetRequestSchema,
+    passwordResetSchema,
     passwordSchema,
     registrationCompleteSchema,
-    registrationTokenSchema,
+    linkTokenSchema,
     usernameSchema
 } from './auth.schema';
 
@@ -109,12 +111,58 @@ describe('loginSchema', () => {
     });
 });
 
-describe('registrationTokenSchema', () => {
+describe('linkTokenSchema', () => {
     it('accepts a token from a link', () => {
-        expect(errorsOf(registrationTokenSchema, { token: 'abc_DEF-123' })).toEqual([]);
+        expect(errorsOf(linkTokenSchema, { token: 'abc_DEF-123' })).toEqual([]);
     });
 
     it.each([{ token: '' }, { token: 'a'.repeat(201) }, { token: 42 }, {}])('rejects %j', (value) => {
-        expect(errorsOf(registrationTokenSchema, value)).not.toEqual([]);
+        expect(errorsOf(linkTokenSchema, value)).not.toEqual([]);
+    });
+});
+
+describe('passwordResetRequestSchema', () => {
+    it.each(['jana', 'jana@example.com'])('accepts the username or email %s', (identifier) => {
+        expect(errorsOf(passwordResetRequestSchema, { identifier })).toEqual([]);
+    });
+
+    it('trims surrounding spaces', () => {
+        expect(passwordResetRequestSchema.parse({ identifier: '  jana  ' })).toEqual({ identifier: 'jana' });
+    });
+
+    it.each(['', '   '])('requires a value, rejecting "%s"', (identifier) => {
+        expect(errorsOf(passwordResetRequestSchema, { identifier })).toContain('Toto pole je povinné.');
+    });
+
+    it.each([{ identifier: 'a'.repeat(255) }, {}, { identifier: 42 }])('rejects the malformed input %j', (value) => {
+        expect(errorsOf(passwordResetRequestSchema, value)).not.toEqual([]);
+    });
+});
+
+describe('passwordResetSchema', () => {
+    const valid = { token: 'abc', password: 'Abcdefghij12', passwordConfirmation: 'Abcdefghij12' };
+
+    it('accepts a token and matching passwords that follow the password rules', () => {
+        expect(errorsOf(passwordResetSchema, valid)).toEqual([]);
+    });
+
+    it('applies the password rules to the new password', () => {
+        expect(errorsOf(passwordResetSchema, { ...valid, password: 'abcdefghij12', passwordConfirmation: 'abcdefghij12' })).toEqual([
+            'Heslo musí obsahovať aspoň jedno veľké písmeno.'
+        ]);
+    });
+
+    it('rejects a confirmation that differs from the password, on the confirmation field', () => {
+        const result = passwordResetSchema.safeParse({ ...valid, passwordConfirmation: 'Abcdefghij13' });
+
+        expect(result.error?.issues).toMatchObject([{ path: ['passwordConfirmation'], message: 'Heslá sa nezhodujú.' }]);
+    });
+
+    it.each([
+        { ...valid, token: '' },
+        { ...valid, token: 'a'.repeat(201) },
+        { password: valid.password, passwordConfirmation: valid.password }
+    ])('rejects a missing or malformed token in %j', (value) => {
+        expect(errorsOf(passwordResetSchema, value)).not.toEqual([]);
     });
 });

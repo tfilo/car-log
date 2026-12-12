@@ -20,16 +20,16 @@ How a new person becomes a **User** on their own: they verify their email, then 
 _Avoid_: Sign-up
 
 **Approval**:
-An **Admin** accepting a newly registered **User**. Until approved, the **User** is **Pending** and cannot log in. The first **User** ever registered needs no **Approval**.
+An **Admin** accepting a newly registered **User**. Until approved, the **User** is **Pending**. The first **User** ever registered needs no **Approval**.
 
 **Pending**:
-The state of a **User** who has verified their email but has not yet been approved.
+The state of a **User** who has verified their email but has not yet been approved. They have none of what **Active** allows.
 
 **Active**:
-The state of a **User** who can log in and use the app.
+The state of a **User** who can use the app. Only an **Active** **User** can log in or set a new password by email.
 
 **Disabled**:
-The state of a **User** an **Admin** has turned off. They cannot log in, but their data is kept.
+The state of a **User** an **Admin** has turned off. They have none of what **Active** allows, but their data is kept.
 _Avoid_: Blocked, banned, deleted
 
 ## Vehicles

@@ -1,0 +1,251 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createInMemoryMailer } from '../../test/in-memory-mailer';
+import { db } from '../db.server';
+import { toDbDateTime } from '../date-time.server';
+import { Role, UserState } from '../generated/prisma/client';
+import type { Email } from '../mail/mailer.types';
+import { AuthErrorCode } from './auth.errors';
+import { hashPassword } from './password.server';
+import { checkPasswordResetToken, requestPasswordReset, resetPassword } from './password-reset.server';
+import { login, resolveSession } from './session.server';
+
+const NOW = '2026-12-08T10:00:00';
+const APP_URL = 'https://car-log.example.com';
+const OLD_PASSWORD = 'Abcdefghij12';
+const NEW_PASSWORD = 'Zyxwvutsrq98';
+
+async function createUser({ username = 'jana', email = 'jana@example.com', state = UserState.ACTIVE as UserState } = {}) {
+    return db.user.create({
+        data: {
+            username,
+            email,
+            passwordHash: await hashPassword(OLD_PASSWORD),
+            role: Role.USER,
+            state,
+            createdAt: toDbDateTime(NOW),
+            updatedAt: toDbDateTime(NOW)
+        }
+    });
+}
+
+function setup() {
+    const mailer = createInMemoryMailer();
+    return { mailer, deps: { mailer, appUrl: APP_URL } };
+}
+
+/** The reset link in an email, failing the test if the email is any other kind. */
+function resetLink(email: Email | undefined): string {
+    if (email?.template !== 'password-reset') {
+        throw new Error(`Expected a password reset email, got ${JSON.stringify(email)}`);
+    }
+    return email.variables.link;
+}
+
+/**
+ * Requests a reset link and waits until the email that is sent in the background reaches the mailer.
+ * Returns that email.
+ */
+async function requestAndReceive(deps: ReturnType<typeof setup>['deps'], identifier: string, now = NOW) {
+    const before = deps.mailer.sent.length;
+    await requestPasswordReset(deps, { identifier }, now);
+    await vi.waitFor(() => expect(deps.mailer.sent.length).toBeGreaterThan(before));
+    return deps.mailer.sent.at(-1);
+}
+
+/** The token in an emailed reset link. */
+function tokenOf(email: Email | undefined): string {
+    return new URL(resetLink(email)).searchParams.get('token')!;
+}
+
+describe('requestPasswordReset', () => {
+    it('emails the User a reset link when given their username', async () => {
+        await createUser();
+        const { mailer, deps } = setup();
+
+        await requestAndReceive(deps, 'jana');
+
+        expect(mailer.sent).toHaveLength(1);
+        expect(mailer.sent[0]).toMatchObject({ to: 'jana@example.com', template: 'password-reset', variables: { username: 'jana' } });
+        expect(resetLink(mailer.sent[0])).toMatch(/^https:\/\/car-log\.example\.com\/reset-password\?token=[A-Za-z0-9_-]{43}$/);
+    });
+
+    it('accepts the email instead of the username, ignoring letter case, and emails the stored address', async () => {
+        await createUser();
+        const { mailer, deps } = setup();
+
+        await requestAndReceive(deps, 'Jana@Example.COM');
+
+        expect(mailer.sent).toMatchObject([{ to: 'jana@example.com', template: 'password-reset' }]);
+    });
+
+    it.each([
+        ['an unknown username', 'peter'],
+        ['an unknown email', 'peter@example.com']
+    ])('answers %s exactly as for a User, sending nothing and storing nothing', async (_, identifier) => {
+        await createUser();
+        const { mailer, deps } = setup();
+
+        await expect(requestPasswordReset(deps, { identifier }, NOW)).resolves.toBeUndefined();
+        // Gives a wrongly started background send time to show up.
+        await new Promise((resolve) => setTimeout(resolve, 100));
+
+        expect(mailer.sent).toEqual([]);
+        expect(await db.passwordResetToken.count()).toBe(0);
+    });
+
+    it.each([
+        ['a Pending User', UserState.PENDING],
+        ['a Disabled User', UserState.DISABLED]
+    ])('answers %s exactly as for an unknown one, sending nothing and storing nothing', async (_, state) => {
+        await createUser({ state });
+        const { mailer, deps } = setup();
+
+        await expect(requestPasswordReset(deps, { identifier: 'jana' }, NOW)).resolves.toBeUndefined();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+
+        expect(mailer.sent).toEqual([]);
+        expect(await db.passwordResetToken.count()).toBe(0);
+    });
+
+    // Sending takes far longer than anything else here, so waiting for it would let the response time tell
+    // whether a User exists. A failure is logged instead, since the answer must not reveal it either.
+    it('answers without waiting for the email to be sent, and without failing when it cannot be sent', async () => {
+        await createUser();
+        const stalled = { send: vi.fn(() => new Promise<void>(() => {})) };
+        const failing = { send: vi.fn(() => Promise.reject(new Error('SMTP is down'))) };
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        await expect(requestPasswordReset({ mailer: stalled, appUrl: APP_URL }, { identifier: 'jana' }, NOW)).resolves.toBeUndefined();
+        await expect(requestPasswordReset({ mailer: failing, appUrl: APP_URL }, { identifier: 'jana' }, NOW)).resolves.toBeUndefined();
+
+        await vi.waitFor(() => expect(stalled.send).toHaveBeenCalledOnce());
+        await vi.waitFor(() => expect(consoleError).toHaveBeenCalled());
+        consoleError.mockRestore();
+    });
+
+    it('stores only a hash of the token', async () => {
+        await createUser();
+        const { deps } = setup();
+
+        const token = tokenOf(await requestAndReceive(deps, 'jana'));
+        const [stored] = await db.passwordResetToken.findMany();
+        expect(stored.tokenHash).toMatch(/^[0-9a-f]{64}$/);
+        expect(stored.tokenHash).not.toContain(token);
+    });
+});
+
+/** Requests a reset link for jana at `now` and returns the link's token. */
+async function requestedToken(now = NOW) {
+    return tokenOf(await requestAndReceive(setup().deps, 'jana', now));
+}
+
+describe('checkPasswordResetToken', () => {
+    it('names the User of a usable link, without using it up', async () => {
+        await createUser();
+        const token = await requestedToken();
+
+        await expect(checkPasswordResetToken(token, NOW)).resolves.toEqual({ username: 'jana' });
+        await expect(checkPasswordResetToken(token, NOW)).resolves.toEqual({ username: 'jana' });
+    });
+
+    it('refuses an unknown, expired or used link, saying which', async () => {
+        await createUser();
+        const expired = await requestedToken('2026-12-08T08:00:00');
+        const used = await requestedToken();
+
+        await expect(checkPasswordResetToken('not-a-token', NOW)).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_INVALID });
+        await expect(checkPasswordResetToken(expired, NOW)).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_EXPIRED });
+        await resetPassword({ token: used, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD }, NOW);
+        await expect(checkPasswordResetToken(used, NOW)).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_USED });
+    });
+});
+
+describe('a link sent before the User stopped being Active', () => {
+    it.each([
+        ['Disabled', UserState.DISABLED, AuthErrorCode.USER_DISABLED],
+        ['Pending', UserState.PENDING, AuthErrorCode.USER_PENDING]
+    ])('is refused once the User is %s, and the password stays unchanged', async (_, state, code) => {
+        const user = await createUser();
+        const token = await requestedToken();
+        await db.user.update({ where: { id: user.id }, data: { state } });
+
+        await expect(checkPasswordResetToken(token, NOW)).rejects.toMatchObject({ code });
+        await expect(resetPassword({ token, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD }, NOW)).rejects.toMatchObject({
+            code
+        });
+
+        expect(await db.passwordResetToken.count({ where: { usedAt: null } })).toBe(1);
+        await db.user.update({ where: { id: user.id }, data: { state: UserState.ACTIVE } });
+        await expect(login({ identifier: 'jana', password: OLD_PASSWORD }, NOW)).resolves.toBeDefined();
+    });
+});
+
+describe('resetPassword', () => {
+    function reset(token: string, now = NOW, password = NEW_PASSWORD) {
+        return resetPassword({ token, password, passwordConfirmation: password }, now);
+    }
+
+    it('sets the new password, so the User logs in with it and no longer with the old one', async () => {
+        await createUser();
+        const token = await requestedToken();
+
+        await reset(token);
+
+        await expect(login({ identifier: 'jana', password: NEW_PASSWORD }, NOW)).resolves.toBeDefined();
+        await expect(login({ identifier: 'jana', password: OLD_PASSWORD }, NOW)).rejects.toMatchObject({
+            code: AuthErrorCode.INVALID_CREDENTIALS
+        });
+    });
+
+    it('works until 1 hour after it was requested, and not from then on', async () => {
+        await createUser();
+        // Two links from the same moment; the expired one is tried first, because a successful reset uses up the other.
+        const first = await requestedToken('2026-12-08T10:00:00');
+        const second = await requestedToken('2026-12-08T10:00:00');
+
+        await expect(reset(first, '2026-12-08T11:00:00')).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_EXPIRED });
+        await expect(reset(second, '2026-12-08T10:59:59')).resolves.toBeUndefined();
+    });
+
+    it('works only once, keeping the password it set', async () => {
+        await createUser();
+        const token = await requestedToken();
+        await reset(token);
+
+        await expect(reset(token, NOW, 'Another12345')).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_USED });
+
+        await expect(login({ identifier: 'jana', password: NEW_PASSWORD }, NOW)).resolves.toBeDefined();
+    });
+
+    it('uses up every other link the User was sent, so an older email cannot change the password again', async () => {
+        await createUser();
+        const older = await requestedToken();
+        const newer = await requestedToken();
+
+        await reset(newer);
+
+        await expect(reset(older, NOW, 'Another12345')).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_USED });
+    });
+
+    it("ends every session of the User, and nobody else's", async () => {
+        await createUser();
+        await createUser({ username: 'peter', email: 'peter@example.com' });
+        const first = (await login({ identifier: 'jana', password: OLD_PASSWORD }, NOW)).token;
+        const second = (await login({ identifier: 'jana', password: OLD_PASSWORD }, NOW)).token;
+        const peters = (await login({ identifier: 'peter', password: OLD_PASSWORD }, NOW)).token;
+        const token = await requestedToken();
+
+        await reset(token);
+
+        expect(await resolveSession(first, NOW)).toBeNull();
+        expect(await resolveSession(second, NOW)).toBeNull();
+        expect(await resolveSession(peters, NOW)).not.toBeNull();
+    });
+
+    it('refuses a token it never issued', async () => {
+        await createUser();
+        await requestedToken();
+
+        await expect(reset('not-a-token')).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_INVALID });
+    });
+});

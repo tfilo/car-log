@@ -29,16 +29,17 @@ enum EmailVerificationPurpose {
 }
 
 model User {
-  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id                  String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
   // citext: unique regardless of letter case.
-  username     String    @unique @db.Citext
-  email        String    @unique @db.Citext
-  passwordHash String
-  role         Role      @default(USER)
-  state        UserState @default(PENDING)
-  createdAt    DateTime  @db.Timestamp(0)
-  updatedAt    DateTime  @db.Timestamp(0)
-  sessions     Session[]
+  username            String               @unique @db.Citext
+  email               String               @unique @db.Citext
+  passwordHash        String
+  role                Role                 @default(USER)
+  state               UserState            @default(PENDING)
+  createdAt           DateTime             @db.Timestamp(0)
+  updatedAt           DateTime             @db.Timestamp(0)
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
 }
 
 // A link sent by email to prove the address belongs to the person. Only a SHA-256 hash of its token is stored.
@@ -51,6 +52,21 @@ model EmailVerificationToken {
   // Set when the token is used, so it works only once.
   usedAt    DateTime?                @db.Timestamp(0)
   createdAt DateTime                 @db.Timestamp(0)
+}
+
+// A link sent by email to let a User set a new password: after "Zabudnuté heslo", or for a User an Admin created.
+// Valid for 1 hour and works once. Only a SHA-256 hash of its token is stored.
+model PasswordResetToken {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tokenHash String    @unique
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime  @db.Timestamp(0)
+  // Set when the token is used, so it works only once.
+  usedAt    DateTime? @db.Timestamp(0)
+  createdAt DateTime  @db.Timestamp(0)
+
+  @@index([userId])
 }
 
 // A logged-in browser. Only a SHA-256 hash of the cookie's token is stored.
