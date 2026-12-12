@@ -1,4 +1,4 @@
-import { Button, Column, Flex, Grid, useAppForm } from '@tfilo/tope-ui';
+import { Button, Column, Flex, Grid, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { FormError } from '../components/form-error';
 import type { ActionOutcome } from '../run-action';
@@ -59,110 +59,112 @@ export function VehicleForm({
             }}
             noValidate
         >
-            <Grid maxRows={2}>
-                <Column>
-                    <form.AppField name='manufacturer'>
-                        {(field) => (
-                            <field.Input
-                                data-testid='vehicle-manufacturer'
-                                label={t('vehicles.form.manufacturer')}
-                                autoComplete='off'
-                                required
-                            />
-                        )}
-                    </form.AppField>
-                </Column>
-                <Column>
-                    <form.AppField name='model'>
-                        {(field) => (
-                            <field.Input
-                                data-testid='vehicle-model'
-                                label={t('vehicles.form.model')}
-                                autoComplete='off'
-                                required
-                            />
-                        )}
-                    </form.AppField>
-                </Column>
-                <Column colspan={2}>
-                    <form.AppField name='fuels'>
-                        {(field) => (
-                            <field.Select
-                                data-testid='vehicle-fuels'
-                                label={t('vehicles.form.fuels')}
-                                title={t('vehicles.form.fuels')}
-                                multiple
-                                allowEmptyOption
-                                required
-                                options={fuelOptions}
-                            />
-                        )}
-                    </form.AppField>
-                </Column>
-                <Column>
-                    <form.AppField name='firstRegistration'>
-                        {(field) => (
-                            <field.DateTimeInput
-                                data-testid='vehicle-first-registration'
-                                label={t('vehicles.form.firstRegistration')}
-                            />
-                        )}
-                    </form.AppField>
-                </Column>
-                <Column>
-                    <form.AppField name='licensePlate'>
-                        {(field) => (
-                            <field.Input
-                                data-testid='vehicle-license-plate'
-                                label={t('vehicles.form.licensePlate')}
-                                autoComplete='off'
-                            />
-                        )}
-                    </form.AppField>
-                </Column>
-                <Column>
-                    <form.AppField name='vin'>
-                        {(field) => (
-                            <field.Input
-                                data-testid='vehicle-vin'
-                                label={t('vehicles.form.vin')}
-                                autoComplete='off'
-                            />
-                        )}
-                    </form.AppField>
-                </Column>
-                <Column>
-                    <form.AppField name='colour'>
-                        {(field) => (
-                            <field.Input
-                                data-testid='vehicle-colour'
-                                label={t('vehicles.form.colour')}
-                                autoComplete='off'
-                            />
-                        )}
-                    </form.AppField>
-                </Column>
-            </Grid>
-            <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                {(error) => (
-                    <FormError
-                        message={error}
-                        data-testid='vehicle-error'
-                    />
-                )}
-            </form.Subscribe>
-            <Flex>
-                <form.AppForm>
-                    <form.SubscribeButton data-testid='vehicle-submit'>{submitLabel}</form.SubscribeButton>
-                </form.AppForm>
-                <Button
-                    data-testid='vehicle-cancel'
-                    variant='outline'
-                    onClick={onCancel}
-                >
-                    {t('vehicles.cancel')}
-                </Button>
-            </Flex>
+            <Section hasBorder={false}>
+                <Grid maxRows={2}>
+                    <Column>
+                        <form.AppField name='manufacturer'>
+                            {(field) => (
+                                <field.Input
+                                    data-testid='vehicle-manufacturer'
+                                    label={t('vehicles.form.manufacturer')}
+                                    autoComplete='off'
+                                    required
+                                />
+                            )}
+                        </form.AppField>
+                    </Column>
+                    <Column>
+                        <form.AppField name='model'>
+                            {(field) => (
+                                <field.Input
+                                    data-testid='vehicle-model'
+                                    label={t('vehicles.form.model')}
+                                    autoComplete='off'
+                                    required
+                                />
+                            )}
+                        </form.AppField>
+                    </Column>
+                    <Column colspan={2}>
+                        <form.AppField name='fuels'>
+                            {(field) => (
+                                <field.Select
+                                    data-testid='vehicle-fuels'
+                                    label={t('vehicles.form.fuels')}
+                                    title={t('vehicles.form.fuels')}
+                                    multiple
+                                    allowEmptyOption
+                                    required
+                                    options={fuelOptions}
+                                />
+                            )}
+                        </form.AppField>
+                    </Column>
+                    <Column>
+                        <form.AppField name='firstRegistration'>
+                            {(field) => (
+                                <field.DateTimeInput
+                                    data-testid='vehicle-first-registration'
+                                    label={t('vehicles.form.firstRegistration')}
+                                />
+                            )}
+                        </form.AppField>
+                    </Column>
+                    <Column>
+                        <form.AppField name='licensePlate'>
+                            {(field) => (
+                                <field.Input
+                                    data-testid='vehicle-license-plate'
+                                    label={t('vehicles.form.licensePlate')}
+                                    autoComplete='off'
+                                />
+                            )}
+                        </form.AppField>
+                    </Column>
+                    <Column>
+                        <form.AppField name='vin'>
+                            {(field) => (
+                                <field.Input
+                                    data-testid='vehicle-vin'
+                                    label={t('vehicles.form.vin')}
+                                    autoComplete='off'
+                                />
+                            )}
+                        </form.AppField>
+                    </Column>
+                    <Column>
+                        <form.AppField name='colour'>
+                            {(field) => (
+                                <field.Input
+                                    data-testid='vehicle-colour'
+                                    label={t('vehicles.form.colour')}
+                                    autoComplete='off'
+                                />
+                            )}
+                        </form.AppField>
+                    </Column>
+                </Grid>
+                <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
+                    {(error) => (
+                        <FormError
+                            message={error}
+                            data-testid='vehicle-error'
+                        />
+                    )}
+                </form.Subscribe>
+                <Flex>
+                    <form.AppForm>
+                        <form.SubscribeButton data-testid='vehicle-submit'>{submitLabel}</form.SubscribeButton>
+                    </form.AppForm>
+                    <Button
+                        data-testid='vehicle-cancel'
+                        variant='outline'
+                        onClick={onCancel}
+                    >
+                        {t('vehicles.cancel')}
+                    </Button>
+                </Flex>
+            </Section>
         </form>
     );
 }
