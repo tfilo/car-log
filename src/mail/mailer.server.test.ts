@@ -135,3 +135,21 @@ describe('renderEmail for a User an Admin created', () => {
         expect(rendered.html).toContain(text);
     });
 });
+
+describe('renderEmail for an email change', () => {
+    it('renders the Slovak verification email for the new address, naming the User and how long the link works', () => {
+        const link = 'https://car-log.example.com/verify-email?token=abc_DEF-123';
+
+        const rendered = renderEmail({
+            to: 'jana.nova@example.com',
+            template: 'email-change-verification',
+            variables: { username: 'jana', link, validHours: 24 }
+        });
+
+        expect(rendered.subject).toBe('Overenie novej e-mailovej adresy');
+        expect(rendered.html).toContain('používateľ jana');
+        expect(firstHref(rendered.html)).toBe(link);
+        expect(rendered.html).toContain('Odkaz platí 24 hodín a dá sa použiť iba raz.');
+        expect(rendered.html).toMatch(/^<!DOCTYPE html>/);
+    });
+});

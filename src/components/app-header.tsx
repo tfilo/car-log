@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { logoutFn } from '../auth/auth.functions';
 import { Role } from '../generated/prisma/enums';
 
-/** The app's header with the main menu and Logout. Shown only to a logged-in User. */
+/** The app's header with the main menu, Profile and Logout. Shown only to a logged-in User. */
 export function AppHeader() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -46,6 +46,7 @@ export function AppHeader() {
         <Header
             data-testid='header'
             menu={menu}
+            onProfile={() => router.navigate({ to: '/profile' })}
             onLogout={handleLogout}
         />
     );

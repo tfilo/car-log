@@ -10,6 +10,7 @@ import skRegistrationUserExists from './templates/sk/registration-user-exists.hb
 import skRegistrationVerification from './templates/sk/registration-verification.hbs?raw';
 import skPasswordReset from './templates/sk/password-reset.hbs?raw';
 import skUserCreated from './templates/sk/user-created.hbs?raw';
+import skEmailChangeVerification from './templates/sk/email-change-verification.hbs?raw';
 
 type TemplateName = keyof EmailTemplates;
 
@@ -22,7 +23,8 @@ const templateSources: Record<string, Record<TemplateName, string>> = {
         'user-approved': skUserApproved,
         'user-rejected': skUserRejected,
         'password-reset': skPasswordReset,
-        'user-created': skUserCreated
+        'user-created': skUserCreated,
+        'email-change-verification': skEmailChangeVerification
     }
 };
 
@@ -34,7 +36,8 @@ const subjectKeys: Record<TemplateName, string> = {
     'user-approved': 'email.userApproved.subject',
     'user-rejected': 'email.userRejected.subject',
     'password-reset': 'email.passwordReset.subject',
-    'user-created': 'email.userCreated.subject'
+    'user-created': 'email.userCreated.subject',
+    'email-change-verification': 'email.emailChangeVerification.subject'
 };
 
 const compiled = new Map<string, Handlebars.TemplateDelegate>();

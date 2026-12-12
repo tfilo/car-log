@@ -4,7 +4,7 @@ import { UserState, type Prisma } from '../generated/prisma/client';
 import type { Mailer } from '../mail/mailer.types';
 import type { PasswordResetInput, PasswordResetRequestInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
-import { assertLinkTokenUsable, createLinkToken, type LinkTokenErrors } from './link-token.server';
+import { assertLinkTokenUsable, createLinkToken, type LinkTokenRefusal } from './link-token.server';
 import { hashPassword } from './password.server';
 import { assertUserActive } from './session.server';
 import { hashToken } from './token.server';
@@ -21,7 +21,7 @@ const PASSWORD_LINK_HOURS = {
 
 export type PasswordLinkTemplate = keyof typeof PASSWORD_LINK_HOURS;
 
-const RESET_TOKEN_ERRORS: LinkTokenErrors = {
+const RESET_TOKEN_ERRORS: Record<LinkTokenRefusal, AuthErrorCode> = {
     invalid: AuthErrorCode.RESET_TOKEN_INVALID,
     used: AuthErrorCode.RESET_TOKEN_USED,
     expired: AuthErrorCode.RESET_TOKEN_EXPIRED
@@ -88,7 +88,7 @@ async function findUsableResetToken(client: Prisma.TransactionClient, token: str
         where: { tokenHash: hashToken(token) },
         include: { user: { select: { username: true, state: true } } }
     });
-    const usable = assertLinkTokenUsable(stored, now, RESET_TOKEN_ERRORS);
+    const usable = assertLinkTokenUsable(stored, now, (reason) => new AuthError(RESET_TOKEN_ERRORS[reason]));
     // Whoever holds the link can read the User's email, so telling them the User's state reveals nothing new.
     assertUserActive(usable.user.state);
     return usable;

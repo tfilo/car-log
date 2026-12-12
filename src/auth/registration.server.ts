@@ -5,16 +5,13 @@ import type { Mailer } from '../mail/mailer.types';
 import type { RegistrationCompleteInput, RegistrationStartInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
 import type { SessionUser } from './auth.types';
-import { assertLinkTokenUsable, createLinkToken, type LinkTokenErrors } from './link-token.server';
+import { VERIFICATION_LINK_HOURS, assertLinkTokenUsable, createLinkToken, type LinkTokenRefusal } from './link-token.server';
 import { hashPassword } from './password.server';
 import { sessionUserSelect } from './session.server';
 import { lockAndFindTakenIdentity } from '../users/user-creation.server';
 import { hashToken } from './token.server';
 
-/** How long a verification link works. */
-const VERIFICATION_TOKEN_HOURS = 24;
-
-const REGISTRATION_TOKEN_ERRORS: LinkTokenErrors = {
+const REGISTRATION_TOKEN_ERRORS: Record<LinkTokenRefusal, AuthErrorCode> = {
     invalid: AuthErrorCode.TOKEN_INVALID,
     used: AuthErrorCode.TOKEN_USED,
     expired: AuthErrorCode.TOKEN_EXPIRED
@@ -58,7 +55,7 @@ export async function startRegistration(deps: RegistrationDeps, input: Registrat
             tokenHash,
             email: input.email,
             purpose: EmailVerificationPurpose.REGISTRATION,
-            expiresAt: toDbDateTime(addHours(now, VERIFICATION_TOKEN_HOURS)),
+            expiresAt: toDbDateTime(addHours(now, VERIFICATION_LINK_HOURS)),
             createdAt: toDbDateTime(now)
         }
     });
@@ -69,7 +66,11 @@ export async function startRegistration(deps: RegistrationDeps, input: Registrat
 /** Throws unless the token is a Registration token that is unused and not yet expired. */
 async function findUsableRegistrationToken(client: Prisma.TransactionClient, token: string, now: string) {
     const stored = await client.emailVerificationToken.findUnique({ where: { tokenHash: hashToken(token) } });
-    return assertLinkTokenUsable(stored?.purpose === EmailVerificationPurpose.REGISTRATION ? stored : null, now, REGISTRATION_TOKEN_ERRORS);
+    return assertLinkTokenUsable(
+        stored?.purpose === EmailVerificationPurpose.REGISTRATION ? stored : null,
+        now,
+        (reason) => new AuthError(REGISTRATION_TOKEN_ERRORS[reason])
+    );
 }
 
 /** Checks a verification link before the visitor fills in the form, without using it up. Returns the verified email. */
