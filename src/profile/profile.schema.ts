@@ -3,13 +3,19 @@
 import { z } from 'zod';
 import { emailSchema, passwordSchema, translated, usernameSchema } from '../auth/auth.schema';
 
-/** A new password that follows the password rules, typed twice, and the current one that proves who is changing it. */
+/**
+ * The User's current password, which proves that whoever changes the password or the email is the User, not someone
+ * using a session left open. Checked only against the stored hash, not against the password rules.
+ */
+const currentPasswordSchema = z
+    .string({ error: translated('validation.required') })
+    .min(1, { error: translated('validation.required') })
+    .max(128, { error: translated('validation.password.tooLong') });
+
+/** A new password that follows the password rules, typed twice, and the current one. */
 export const passwordChangeSchema = z
     .object({
-        currentPassword: z
-            .string({ error: translated('validation.required') })
-            .min(1, { error: translated('validation.required') })
-            .max(128, { error: translated('validation.password.tooLong') }),
+        currentPassword: currentPasswordSchema,
         password: passwordSchema,
         passwordConfirmation: z.string({ error: translated('validation.required') })
     })
@@ -18,8 +24,8 @@ export const passwordChangeSchema = z
         path: ['passwordConfirmation']
     });
 
-/** The new email, which takes effect once its verification link is used. */
-export const emailChangeSchema = z.object({ email: emailSchema });
+/** The new email, which takes effect once its verification link is used, and the current password. */
+export const emailChangeSchema = z.object({ email: emailSchema, currentPassword: currentPasswordSchema });
 
 /** The new username. */
 export const usernameChangeSchema = z.object({ username: usernameSchema });

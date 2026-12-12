@@ -212,6 +212,7 @@
             "title": "Zmena e-mailu",
             "current": "Súčasná e-mailová adresa: {{email}}",
             "email": "Nová e-mailová adresa",
+            "currentPassword": "Súčasné heslo",
             "submit": "Poslať overovací odkaz",
             "sent": "Na adresu {{email}} sme poslali odkaz na overenie. E-mail sa zmení, až keď odkaz použijete. Odkaz platí 24 hodín a dá sa použiť iba raz."
         },

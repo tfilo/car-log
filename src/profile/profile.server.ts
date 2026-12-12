@@ -23,18 +23,27 @@ const EMAIL_TOKEN_ERRORS: Record<LinkTokenRefusal, ProfileErrorCode> = {
 };
 
 /**
+ * Throws unless the password is the Active User's current one. Returns the hash it matched, so a change can make sure
+ * the password was not changed meanwhile.
+ */
+async function assertCurrentPassword(actor: SessionUser, currentPassword: string): Promise<string> {
+    const user = await db.user.findUnique({ where: { id: actor.id }, select: { passwordHash: true, state: true } });
+    if (user?.state !== UserState.ACTIVE) {
+        throw new ProfileError(ProfileErrorCode.UNAUTHENTICATED);
+    }
+    if (!(await verifyPassword(currentPassword, user.passwordHash))) {
+        throw new ProfileError(ProfileErrorCode.WRONG_PASSWORD);
+    }
+    return user.passwordHash;
+}
+
+/**
  * Changes the User's password after checking their current one, and ends every other session of theirs, so whoever
  * is logged in elsewhere, maybe with a stolen password, is logged out. The session that made the change stays.
  * Every password reset link the User was sent is used up too.
  */
 export async function changePassword(actor: SessionUser, sessionToken: string, input: PasswordChangeInput, now: string): Promise<void> {
-    const user = await db.user.findUnique({ where: { id: actor.id }, select: { passwordHash: true, state: true } });
-    if (user?.state !== UserState.ACTIVE) {
-        throw new ProfileError(ProfileErrorCode.UNAUTHENTICATED);
-    }
-    if (!(await verifyPassword(input.currentPassword, user.passwordHash))) {
-        throw new ProfileError(ProfileErrorCode.WRONG_PASSWORD);
-    }
+    const currentHash = await assertCurrentPassword(actor, input.currentPassword);
     // Hashing runs before the transaction opens, so the transaction stays short.
     const passwordHash = await hashPassword(input.password);
 
@@ -42,7 +51,7 @@ export async function changePassword(actor: SessionUser, sessionToken: string, i
         // The condition on the old hash lets only the first of two simultaneous changes through: the second one's
         // current password is no longer the User's. updateMany also copes with a User deleted or disabled meanwhile.
         const updated = await tx.user.updateMany({
-            where: { id: actor.id, state: UserState.ACTIVE, passwordHash: user.passwordHash },
+            where: { id: actor.id, state: UserState.ACTIVE, passwordHash: currentHash },
             data: { passwordHash, passwordSetAt: toDbDateTime(now), updatedAt: toDbDateTime(now) }
         });
         if (updated.count === 0) {
@@ -72,12 +81,16 @@ export async function changeUsername(actor: SessionUser, input: UsernameChangeIn
 }
 
 /**
- * Starts changing the User's email: emails a single-use verification link, valid for 24 hours, to the new address.
+ * Starts changing the User's email after checking their current password, so someone using a session left open cannot
+ * move the email elsewhere and then reset the password with it.
+ * Emails a single-use verification link, valid for 24 hours, to the new address.
  * The email changes only when the link is used, so a typo cannot lock the User out. Only the latest link works.
  * Another User's email, in any letter case, is refused: the User is logged in, so telling them reveals nothing a
  * visitor could not learn.
  */
 export async function requestEmailChange(deps: ProfileDeps, actor: SessionUser, input: EmailChangeInput, now: string): Promise<void> {
+    // Checked before the transaction opens, so the deliberately slow hashing does not hold the locks.
+    await assertCurrentPassword(actor, input.currentPassword);
     const { tokenHash, link } = createLinkToken(deps.appUrl, '/verify-email');
     const username = await db.$transaction(async (tx) => {
         // The identity lock first, as everywhere else, then the User's row: locked, it cannot be deleted before the

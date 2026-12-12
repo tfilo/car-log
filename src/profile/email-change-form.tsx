@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Column, Flex, Grid, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
+import { usePasswordVisibility } from '../auth/use-password-visibility';
 import { FormError } from '../components/form-error';
 import { runAction } from '../run-action';
 import { profileErrorKey } from './profile-error-key';
@@ -8,16 +9,23 @@ import { ProfileErrorCode } from './profile.errors';
 import { requestEmailChangeFn } from './profile.functions';
 import { emailChangeSchema } from './profile.schema';
 
-/** The refusals that are about the typed email, shown under the field rather than for the whole form. */
-const emailFieldErrors = new Set<string>([ProfileErrorCode.EMAIL_TAKEN, ProfileErrorCode.EMAIL_UNCHANGED]);
+/** The refusals that are about one typed value, shown under its field rather than for the whole form. */
+const fieldOfError: Partial<Record<string, 'email' | 'currentPassword'>> = {
+    [ProfileErrorCode.EMAIL_TAKEN]: 'email',
+    [ProfileErrorCode.EMAIL_UNCHANGED]: 'email',
+    [ProfileErrorCode.WRONG_PASSWORD]: 'currentPassword'
+};
 
-/** Sends a verification link to a new email. The email changes only when the link is used. */
-export function EmailChangeForm({ email }: Readonly<{ email: string }>) {
+const emptyValues = { email: '', currentPassword: '' };
+
+/** Sends a verification link to a new email, after checking the current password. The email changes only when the link is used. */
+export function EmailChangeForm({ username, email }: Readonly<{ username: string; email: string }>) {
     const { t } = useTranslation();
+    const currentPassword = usePasswordVisibility();
     const [sentTo, setSentTo] = useState<string | null>(null);
 
     const form = useAppForm({
-        defaultValues: { email: '' },
+        defaultValues: emptyValues,
         validators: {
             onChange: emailChangeSchema
         },
@@ -26,14 +34,15 @@ export function EmailChangeForm({ email }: Readonly<{ email: string }>) {
             const result = await runAction(() => requestEmailChangeFn({ data: value }));
             if (!result.ok) {
                 const message = t(profileErrorKey(result.error));
-                if (emailFieldErrors.has(result.error)) {
-                    formApi.setFieldMeta('email', (prev) => ({ ...prev, errorMap: { ...prev.errorMap, onSubmit: message } }));
+                const field = fieldOfError[result.error];
+                if (field) {
+                    formApi.setFieldMeta(field, (prev) => ({ ...prev, errorMap: { ...prev.errorMap, onSubmit: message } }));
                 } else {
                     formApi.setErrorMap({ onSubmit: { form: message, fields: {} } });
                 }
                 return;
             }
-            formApi.reset({ email: '' });
+            formApi.reset(emptyValues);
             setSentTo(value.email.trim());
         }
     });
@@ -46,6 +55,13 @@ export function EmailChangeForm({ email }: Readonly<{ email: string }>) {
             }}
             noValidate
         >
+            {/* Lets the browser's password manager fill in the current password of the right User. */}
+            <input
+                type='hidden'
+                name='username'
+                autoComplete='username'
+                value={username}
+            />
             <Section
                 title={t('profile.email.title')}
                 hasBorder
@@ -61,6 +77,19 @@ export function EmailChangeForm({ email }: Readonly<{ email: string }>) {
                                     type='email'
                                     autoComplete='email'
                                     required
+                                />
+                            )}
+                        </form.AppField>
+                    </Column>
+                    <Column>
+                        <form.AppField name='currentPassword'>
+                            {(field) => (
+                                <field.Input
+                                    data-testid='profile-email-current-password'
+                                    label={t('profile.email.currentPassword')}
+                                    autoComplete='current-password'
+                                    required
+                                    {...currentPassword}
                                 />
                             )}
                         </form.AppField>

@@ -24,6 +24,7 @@ test('a User changes their username, email and password on the Profile page', as
     await expect(page.getByTestId('profile-username-done')).toContainText('jana.nova');
 
     await page.getByTestId('profile-email').fill(NEW_EMAIL);
+    await page.getByTestId('profile-email-current-password').fill(PASSWORD);
     await page.getByTestId('profile-email-submit').click();
     await expect(page.getByTestId('profile-email-sent')).toContainText(NEW_EMAIL);
     const verification = await waitForEmail(NEW_EMAIL);

@@ -63,8 +63,11 @@ describe('passwordChangeSchema', () => {
 });
 
 describe('emailChangeSchema', () => {
-    it('accepts an email and trims it', () => {
-        expect(emailChangeSchema.parse({ email: '  jana.nova@example.com ' })).toEqual({ email: 'jana.nova@example.com' });
+    it('accepts an email, trimmed, and any current password', () => {
+        expect(emailChangeSchema.parse({ email: '  jana.nova@example.com ', currentPassword: 'anything' })).toEqual({
+            email: 'jana.nova@example.com',
+            currentPassword: 'anything'
+        });
     });
 
     it.each([
@@ -78,7 +81,19 @@ describe('emailChangeSchema', () => {
         ],
         ['a missing email', undefined, REQUIRED]
     ])('rejects %s with a clear message', (_, email, message) => {
-        expect(emailChangeSchema.safeParse({ email }).error?.issues).toMatchObject([{ path: ['email'], message }]);
+        expect(emailChangeSchema.safeParse({ email, currentPassword: 'anything' }).error?.issues).toMatchObject([
+            { path: ['email'], message }
+        ]);
+    });
+
+    it.each([
+        ['an empty current password', '', REQUIRED],
+        ['a missing current password', undefined, REQUIRED],
+        ['a current password longer than 128 characters', 'a'.repeat(129), 'Heslo môže mať najviac 128 znakov.']
+    ])('rejects %s with a clear message', (_, currentPassword, message) => {
+        expect(emailChangeSchema.safeParse({ email: 'jana.nova@example.com', currentPassword }).error?.issues).toMatchObject([
+            { path: ['currentPassword'], message }
+        ]);
     });
 });
 

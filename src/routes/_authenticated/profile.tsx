@@ -21,7 +21,10 @@ function ProfilePage() {
             title={t('profile.title')}
         >
             <PasswordChangeForm username={user.username} />
-            <EmailChangeForm email={user.email} />
+            <EmailChangeForm
+                username={user.username}
+                email={user.email}
+            />
             <UsernameChangeForm username={user.username} />
         </Page>
     );
