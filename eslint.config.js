@@ -49,6 +49,26 @@ export default defineConfig([
         }
     },
     {
+        // An emailed link's token is made and checked in one place; only sessions also make tokens.
+        files: ['**/*.{ts,tsx}'],
+        ignores: ['src/auth/link-token.server.ts', 'src/auth/session.server.ts'],
+        rules: {
+            'no-restricted-imports': [
+                'error',
+                {
+                    patterns: [
+                        {
+                            group: ['**/token.server'],
+                            importNames: ['generateToken'],
+                            message:
+                                'For a token in an emailed link, use createLinkToken and assertLinkTokenUsable from src/auth/link-token.server.ts.'
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
         // Tests, test helpers and config files outside src/ run in Node.js.
         files: ['**/*.{js,mjs,cjs,ts,mts,cts}'],
         ignores: ['src/**'],
