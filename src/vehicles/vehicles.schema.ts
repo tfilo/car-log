@@ -80,6 +80,23 @@ export const pictureFileSchema = z
     .refine((file) => file.size <= MAX_PICTURE_BYTES, { error: translated('validation.vehicle.picture.tooLarge') })
     .refine(isPictureFormat, { error: translated('validation.vehicle.picture.unsupported') });
 
+/**
+ * The FormData of a picture upload: the Vehicle's id and the file. The page always sends both, so anything else is a
+ * broken request and throws. The file's size and format are left to the vehicle services, which read its content and
+ * refuse a wrong one with a code the page translates.
+ */
+export function parseVehiclePictureUpload(data: unknown): { vehicleId: string; picture: File } {
+    if (!(data instanceof FormData)) {
+        throw new TypeError('Expected FormData');
+    }
+    const { vehicleId } = vehicleIdSchema.parse({ vehicleId: data.get('vehicleId') });
+    const picture = data.getAll('picture');
+    if (picture.length !== 1 || !(picture[0] instanceof File)) {
+        throw new TypeError('Expected exactly one picture file');
+    }
+    return { vehicleId, picture: picture[0] };
+}
+
 /** One size of a Vehicle's picture, as the picture route names it: for the edit page, or for the Vozidlá cards. */
 export const vehiclePictureParamsSchema = z.object({ pictureId: z.uuid(), size: z.enum(['large', 'small']) });
 

@@ -74,6 +74,11 @@ async function phoneJpeg(): Promise<Buffer> {
     return jpeg;
 }
 
+/** A file as the browser uploads it. */
+function asUpload(file: Buffer): Blob {
+    return new Blob([new Uint8Array(file)]);
+}
+
 /** The names of every picture file stored under UPLOAD_DIR. */
 async function storedFiles(): Promise<string[]> {
     try {
@@ -88,7 +93,7 @@ describe('setVehiclePicture', () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
 
-        await setVehiclePicture(jana, vehicleId, await phoneJpeg(), NOW);
+        await setVehiclePicture(jana, vehicleId, asUpload(await phoneJpeg()), NOW);
 
         const { pictureId } = await getVehicle(jana, vehicleId);
         expect(pictureId).not.toBeNull();
@@ -107,7 +112,9 @@ describe('setVehiclePicture', () => {
     it('refuses a Vehicle that does not exist, and stores nothing', async () => {
         const jana = await createUser('jana');
 
-        await expect(setVehiclePicture(jana, '019b1b5e-0000-7000-8000-000000000000', await phoneJpeg(), NOW)).rejects.toMatchObject({
+        await expect(
+            setVehiclePicture(jana, '019b1b5e-0000-7000-8000-000000000000', asUpload(await phoneJpeg()), NOW)
+        ).rejects.toMatchObject({
             code: VehiclesErrorCode.VEHICLE_NOT_FOUND
         });
         expect(await storedFiles()).toEqual([]);
@@ -152,7 +159,7 @@ describe('accepted and refused uploads', () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
 
-        await setVehiclePicture(jana, vehicleId, await plainPicture(format), NOW);
+        await setVehiclePicture(jana, vehicleId, asUpload(await plainPicture(format)), NOW);
 
         const small = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId), 'small')).metadata();
         expect(small).toMatchObject({ format: 'webp', width: 300, height: 200 });
@@ -164,7 +171,7 @@ describe('accepted and refused uploads', () => {
         const heic = await phoneHeic();
         expect(heic.includes('TestCam')).toBe(true);
 
-        await setVehiclePicture(jana, vehicleId, heic, NOW);
+        await setVehiclePicture(jana, vehicleId, asUpload(heic), NOW);
 
         const large = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId), 'large')).metadata();
         expect(large).toMatchObject({ format: 'webp', width: 1200, height: 2400 });
@@ -185,7 +192,7 @@ describe('accepted and refused uploads', () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
 
-        await expect(setVehiclePicture(jana, vehicleId, await upload(), NOW)).rejects.toMatchObject({
+        await expect(setVehiclePicture(jana, vehicleId, asUpload(await upload()), NOW)).rejects.toMatchObject({
             code: VehiclesErrorCode.PICTURE_UNSUPPORTED
         });
         expect((await getVehicle(jana, vehicleId)).pictureId).toBeNull();
@@ -195,12 +202,12 @@ describe('accepted and refused uploads', () => {
     it('refuses a file larger than 10 MB before reading it as a picture, and keeps the old picture', async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
-        await setVehiclePicture(jana, vehicleId, await phoneJpeg(), NOW);
+        await setVehiclePicture(jana, vehicleId, asUpload(await phoneJpeg()), NOW);
         const pictureId = await pictureOf(jana, vehicleId);
         const jpeg = await phoneJpeg();
         const oversized = Buffer.concat([jpeg, Buffer.alloc(TEN_MB + 1 - jpeg.length)]);
 
-        await expect(setVehiclePicture(jana, vehicleId, oversized, NOW)).rejects.toMatchObject({
+        await expect(setVehiclePicture(jana, vehicleId, asUpload(oversized), NOW)).rejects.toMatchObject({
             code: VehiclesErrorCode.PICTURE_TOO_LARGE
         });
         expect(await pictureOf(jana, vehicleId)).toBe(pictureId);
@@ -212,10 +219,10 @@ describe('replacing and removing a picture', () => {
     it('replaces the picture under a new id and deletes the old files', async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
-        await setVehiclePicture(jana, vehicleId, await phoneJpeg(), NOW);
+        await setVehiclePicture(jana, vehicleId, asUpload(await phoneJpeg()), NOW);
         const old = await pictureOf(jana, vehicleId);
 
-        await setVehiclePicture(jana, vehicleId, await phoneJpeg(), NOW);
+        await setVehiclePicture(jana, vehicleId, asUpload(await phoneJpeg()), NOW);
 
         const replacement = await pictureOf(jana, vehicleId);
         expect(replacement).not.toBe(old);
@@ -226,7 +233,7 @@ describe('replacing and removing a picture', () => {
     it('removes the picture and deletes its files', async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
-        await setVehiclePicture(jana, vehicleId, await phoneJpeg(), NOW);
+        await setVehiclePicture(jana, vehicleId, asUpload(await phoneJpeg()), NOW);
         const pictureId = await pictureOf(jana, vehicleId);
 
         await removeVehiclePicture(jana, vehicleId, NOW);
@@ -248,7 +255,7 @@ describe('replacing and removing a picture', () => {
     it('shows the picture on the Vozidlá list', async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
-        await setVehiclePicture(jana, vehicleId, await phoneJpeg(), NOW);
+        await setVehiclePicture(jana, vehicleId, asUpload(await phoneJpeg()), NOW);
 
         expect(await listVehicles(jana)).toEqual([expect.objectContaining({ id: vehicleId, pictureId: await pictureOf(jana, vehicleId) })]);
     });
@@ -259,11 +266,11 @@ describe('ownership', () => {
         const jana = await createUser('jana');
         const peter = await createUser('peter');
         const vehicleId = await createOctavia(jana);
-        await setVehiclePicture(jana, vehicleId, await phoneJpeg(), NOW);
+        await setVehiclePicture(jana, vehicleId, asUpload(await phoneJpeg()), NOW);
         const pictureId = await pictureOf(jana, vehicleId);
 
         await expect(readVehiclePicture(peter, pictureId, 'large')).rejects.toMatchObject({ code: VehiclesErrorCode.PICTURE_NOT_FOUND });
-        await expect(setVehiclePicture(peter, vehicleId, await phoneJpeg(), NOW)).rejects.toMatchObject({
+        await expect(setVehiclePicture(peter, vehicleId, asUpload(await phoneJpeg()), NOW)).rejects.toMatchObject({
             code: VehiclesErrorCode.VEHICLE_NOT_FOUND
         });
         await expect(removeVehiclePicture(peter, vehicleId, NOW)).rejects.toMatchObject({ code: VehiclesErrorCode.VEHICLE_NOT_FOUND });
@@ -273,11 +280,22 @@ describe('ownership', () => {
         expect(await readVehiclePicture(jana, pictureId, 'small')).toBeInstanceOf(Buffer);
     });
 
+    it("refuses an upload for someone else's Vehicle before looking at the file", async () => {
+        const jana = await createUser('jana');
+        const peter = await createUser('peter');
+        const vehicleId = await createOctavia(jana);
+
+        await expect(setVehiclePicture(peter, vehicleId, new Blob(['not a picture']), NOW)).rejects.toMatchObject({
+            code: VehiclesErrorCode.VEHICLE_NOT_FOUND
+        });
+        expect(await storedFiles()).toEqual([]);
+    });
+
     it('refuses an Admin the picture of a Vehicle that is not theirs', async () => {
         const jana = await createUser('jana');
         const admin = await createUser('admin', Role.ADMIN);
         const vehicleId = await createOctavia(jana);
-        await setVehiclePicture(jana, vehicleId, await phoneJpeg(), NOW);
+        await setVehiclePicture(jana, vehicleId, asUpload(await phoneJpeg()), NOW);
 
         await expect(readVehiclePicture(admin, await pictureOf(jana, vehicleId), 'small')).rejects.toMatchObject({
             code: VehiclesErrorCode.PICTURE_NOT_FOUND
@@ -290,8 +308,8 @@ describe('deleting the owner of a picture', () => {
         const jana = await createUser('jana');
         const octavia = await createOctavia(jana);
         const fabia = await createOctavia(jana);
-        await setVehiclePicture(jana, octavia, await phoneJpeg(), NOW);
-        await setVehiclePicture(jana, fabia, await phoneJpeg(), NOW);
+        await setVehiclePicture(jana, octavia, asUpload(await phoneJpeg()), NOW);
+        await setVehiclePicture(jana, fabia, asUpload(await phoneJpeg()), NOW);
         const kept = await pictureOf(jana, fabia);
 
         await deleteVehicle(jana, octavia);
@@ -303,11 +321,11 @@ describe('deleting the owner of a picture', () => {
         const admin = await createUser('admin', Role.ADMIN);
         const peter = await createUser('peter', Role.USER, UserState.DISABLED);
         const jana = await createUser('jana');
-        await setVehiclePicture(peter, await createOctavia(peter), await phoneJpeg(), NOW);
-        await setVehiclePicture(peter, await createOctavia(peter), await phoneJpeg(), NOW);
+        await setVehiclePicture(peter, await createOctavia(peter), asUpload(await phoneJpeg()), NOW);
+        await setVehiclePicture(peter, await createOctavia(peter), asUpload(await phoneJpeg()), NOW);
         await createOctavia(peter);
         const janasVehicle = await createOctavia(jana);
-        await setVehiclePicture(jana, janasVehicle, await phoneJpeg(), NOW);
+        await setVehiclePicture(jana, janasVehicle, asUpload(await phoneJpeg()), NOW);
 
         await deleteUser(admin, peter.id, 'peter');
 

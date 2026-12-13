@@ -79,16 +79,23 @@ async function toWebp({ input, options }: Decoded, width: number): Promise<Buffe
  * Processes an uploaded picture and stores both sizes under a new picture id, which it returns. Refuses a file larger
  * than 10 MB, and anything that is not a readable JPEG, PNG, WebP or HEIC picture.
  */
-export async function storePicture(upload: Buffer): Promise<string> {
-    if (upload.length > MAX_PICTURE_BYTES) {
+export async function storePicture(upload: Blob): Promise<string> {
+    // Checked before the file is copied into memory.
+    if (upload.size > MAX_PICTURE_BYTES) {
         throw new VehiclesError(VehiclesErrorCode.PICTURE_TOO_LARGE);
     }
-    const decoded = await decode(upload);
+    const decoded = await decode(Buffer.from(await upload.arrayBuffer()));
     const [large, small] = await Promise.all([toWebp(decoded, WIDTH.large), toWebp(decoded, WIDTH.small)]);
     const pictureId = randomUUID();
     await mkdir(pictureDir(), { recursive: true });
-    await writeFile(picturePath(pictureId, 'large'), large);
-    await writeFile(picturePath(pictureId, 'small'), small);
+    try {
+        await writeFile(picturePath(pictureId, 'large'), large);
+        await writeFile(picturePath(pictureId, 'small'), small);
+    } catch (error) {
+        // No Vehicle refers to the picture yet: a file written before the failure would be left behind for good.
+        await deletePictures([pictureId]);
+        throw error;
+    }
     return pictureId;
 }
 

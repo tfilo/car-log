@@ -6,7 +6,7 @@ import { db } from '../db.server';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import { Role, UserState, type Prisma } from '../generated/prisma/client';
 import type { Mailer } from '../mail/mailer.types';
-import { deletePictures } from '../vehicles/vehicle-picture.server';
+import { deleteUserVehicles } from '../vehicles/vehicles.server';
 import { UsersError, UsersErrorCode } from './users.errors';
 import { lockAndFindTakenIdentity } from './user-identity.server';
 import type { CreateUserInput } from './users.schema';
@@ -242,17 +242,14 @@ export async function changeUserRole(actor: SessionUser, userId: string, role: R
  */
 export async function deleteUser(actor: SessionUser, userId: string, confirmationUsername: string): Promise<void> {
     assertAdmin(actor);
-    const pictureIds = await db.$transaction(async (tx) => {
+    const deletePictureFiles = await db.$transaction(async (tx) => {
         const user = await lockUser(tx, userId, UserState.DISABLED);
         if (confirmationUsername !== user.username) {
             throw new UsersError(UsersErrorCode.USERNAME_MISMATCH);
         }
-        // Deleting the Vehicles here, rather than through the cascade, returns their pictures, including one that a
-        // picture change still in progress sets just before.
-        const vehicles = await tx.$queryRaw<{ pictureId: string | null }[]>`
-            DELETE FROM "Vehicle" WHERE "userId" = ${user.id}::uuid RETURNING "pictureId"`;
+        const deleteFiles = await deleteUserVehicles(tx, user.id);
         await tx.user.delete({ where: { id: user.id } });
-        return vehicles.map(({ pictureId }) => pictureId);
+        return deleteFiles;
     });
-    await deletePictures(pictureIds);
+    await deletePictureFiles();
 }

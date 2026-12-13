@@ -7,7 +7,7 @@ import type { SessionUser } from '../auth/auth.types';
 import { readSessionUser } from '../auth/session-cookie.server';
 import { wallClockNow } from '../date-time.server';
 import { VehiclesError, VehiclesErrorCode, isVehiclesError } from './vehicles.errors';
-import { vehicleIdSchema, vehicleSchema, vehicleUpdateSchema } from './vehicles.schema';
+import { parseVehiclePictureUpload, vehicleIdSchema, vehicleSchema, vehicleUpdateSchema } from './vehicles.schema';
 import {
     createVehicle,
     deleteVehicle,
@@ -60,28 +60,12 @@ export const deleteVehicleFn = createServerFn({ method: 'POST' })
         toResult(isVehiclesError, async () => deleteVehicle(await requireOwner(), data.vehicleId))
     );
 
-/**
- * The FormData of a picture upload: the Vehicle's id and the file. Its size and format are left to the vehicle services,
- * which refuse a wrong one with a code the page translates.
- */
-function vehiclePictureUpload(data: unknown): { vehicleId: string; picture: File } {
-    if (!(data instanceof FormData)) {
-        throw new Error('Expected FormData');
-    }
-    const { vehicleId } = vehicleIdSchema.parse({ vehicleId: data.get('vehicleId') });
-    const picture = data.get('picture');
-    if (!(picture instanceof File)) {
-        throw new Error('Expected a picture file');
-    }
-    return { vehicleId, picture };
-}
-
 export const uploadVehiclePictureFn = createServerFn({ method: 'POST' })
-    .validator(vehiclePictureUpload)
+    .validator(parseVehiclePictureUpload)
     .handler(({ data }): Promise<VehiclesResult<void>> =>
         toResult(isVehiclesError, async () => {
             const owner = await requireOwner();
-            await setVehiclePicture(owner, data.vehicleId, Buffer.from(await data.picture.arrayBuffer()), wallClockNow());
+            await setVehiclePicture(owner, data.vehicleId, data.picture, wallClockNow());
         })
     );
 

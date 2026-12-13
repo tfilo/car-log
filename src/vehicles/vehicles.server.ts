@@ -1,7 +1,7 @@
 import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
 import { fromDbDate, toDbDate, toDbDateTime } from '../date-time.server';
-import type { Fuel, Prisma } from '../generated/prisma/client';
+import { Prisma, type Fuel } from '../generated/prisma/client';
 import { FUELS } from './fuel';
 import { deletePictures, readPicture, storePicture } from './vehicle-picture.server';
 import { VehiclesError, VehiclesErrorCode } from './vehicles.errors';
@@ -129,17 +129,32 @@ export async function updateVehicle(actor: SessionUser, vehicleId: string, input
     });
 }
 
+/** Deletes the Vehicles `condition` selects and returns the ids of their pictures, for deleting the files afterwards. */
+async function deleteVehiclesReturningPictures(client: Prisma.TransactionClient, condition: Prisma.Sql): Promise<(string | null)[]> {
+    const deleted = await client.$queryRaw<{ pictureId: string | null }[]>`DELETE FROM "Vehicle" WHERE ${condition} RETURNING "pictureId"`;
+    return deleted.map(({ pictureId }) => pictureId);
+}
+
 /**
  * Deletes one of the User's Vehicles and, through the database's cascading deletes, everything that belongs to it.
  * Its picture files are deleted once the Vehicle is gone.
  */
 export async function deleteVehicle(actor: SessionUser, vehicleId: string): Promise<void> {
-    const deleted = await db.$queryRaw<{ pictureId: string | null }[]>`
-        DELETE FROM "Vehicle" WHERE id = ${vehicleId}::uuid AND "userId" = ${actor.id}::uuid RETURNING "pictureId"`;
-    if (deleted.length === 0) {
+    const pictureIds = await deleteVehiclesReturningPictures(db, Prisma.sql`id = ${vehicleId}::uuid AND "userId" = ${actor.id}::uuid`);
+    if (pictureIds.length === 0) {
         throw new VehiclesError(VehiclesErrorCode.VEHICLE_NOT_FOUND);
     }
-    await deletePictures(deleted.map(({ pictureId }) => pictureId));
+    await deletePictures(pictureIds);
+}
+
+/**
+ * Deletes all of a User's Vehicles inside the caller's transaction, as part of deleting the User. Returns the step that
+ * deletes their picture files, for the caller to run once the transaction is committed. Deleting the Vehicles here,
+ * rather than through the cascade from the User, also catches a picture that a change still in progress sets just before.
+ */
+export async function deleteUserVehicles(tx: Prisma.TransactionClient, userId: string): Promise<() => Promise<void>> {
+    const pictureIds = await deleteVehiclesReturningPictures(tx, Prisma.sql`"userId" = ${userId}::uuid`);
+    return () => deletePictures(pictureIds);
 }
 
 /**
@@ -162,7 +177,11 @@ async function swapPicture(actor: SessionUser, vehicleId: string, pictureId: str
  * Sets the profile picture of one of the User's Vehicles: the upload is turned upright, stripped of all metadata and
  * stored as WebP 1200 px and 300 px wide. The files of the picture it replaces are deleted.
  */
-export async function setVehiclePicture(actor: SessionUser, vehicleId: string, upload: Buffer, now: string): Promise<void> {
+export async function setVehiclePicture(actor: SessionUser, vehicleId: string, upload: Blob, now: string): Promise<void> {
+    // Checked before the costly processing too, so nobody can make the server process pictures for someone else's Vehicle.
+    if (!(await db.vehicle.findFirst({ where: { id: vehicleId, userId: actor.id }, select: { id: true } }))) {
+        throw new VehiclesError(VehiclesErrorCode.VEHICLE_NOT_FOUND);
+    }
     const pictureId = await storePicture(upload);
     let previous: string | null;
     try {

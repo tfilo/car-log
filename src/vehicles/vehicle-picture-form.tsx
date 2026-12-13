@@ -29,11 +29,15 @@ export function VehiclePictureForm({
     const [removeError, setRemoveError] = useState<string | null>(null);
     const [confirmingRemove, setConfirmingRemove] = useState(false);
 
+    const clearMessages = () => {
+        setNotice(null);
+        setRemoveError(null);
+    };
+
     const form = useAppForm({
         defaultValues: { picture: null as File | null },
         onSubmit: async ({ value, formApi }) => {
-            setNotice(null);
-            setRemoveError(null);
+            clearMessages();
             const body = new FormData();
             body.append('vehicleId', vehicleId);
             body.append('picture', value.picture!);
@@ -54,8 +58,7 @@ export function VehiclePictureForm({
     });
 
     const remove = async () => {
-        setNotice(null);
-        setRemoveError(null);
+        clearMessages();
         const result = await runAction(() => removeVehiclePictureFn({ data: { vehicleId } }));
         if (!result.ok) {
             setRemoveError(t(vehiclesErrorKey(result.error)));
