@@ -55,24 +55,27 @@ export const vehicleSchema = z.object({
 /** New details for one of the User's Vehicles. */
 export const vehicleUpdateSchema = vehicleIdSchema.extend(vehicleSchema.shape);
 
-/** The largest picture a User can upload: 10 MB. */
+/** The largest picture file a User can upload, in bytes. */
 export const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
 
-/** The picture formats a User can upload, as browsers state them. The server checks the content again. */
-const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+/**
+ * The picture formats a User can upload, as browsers state them. The server checks the content again. HEIF is left
+ * out: it may hold AVIF as well as HEIC, and only HEIC is decoded.
+ */
+const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic'];
 
-/** The file picker's hint: the same formats, plus the HEIC extensions for browsers that know no type for them. */
-export const PICTURE_ACCEPT = [...PICTURE_TYPES, '.heic', '.heif'].join(',');
+/** The file picker's hint: the same formats, plus the HEIC extension for browsers that know no type for it. */
+export const PICTURE_ACCEPT = [...PICTURE_TYPES, '.heic'].join(',');
 
 /** A file a browser gives no type is judged by its name. Browsers that cannot show HEIC often do that. */
-const PICTURE_EXTENSION = /\.(jpe?g|png|webp|heic|heif)$/i;
+const PICTURE_EXTENSION = /\.(jpe?g|png|webp|heic)$/i;
 
 function isPictureFormat(file: File): boolean {
     return file.size > 0 && (file.type === '' ? PICTURE_EXTENSION.test(file.name) : PICTURE_TYPES.includes(file.type));
 }
 
 /**
- * A picture the User picked for a Vehicle: JPEG, PNG, WebP or HEIC, up to 10 MB. Only the file's stated type, name and
+ * A picture the User picked for a Vehicle: JPEG, PNG, WebP or HEIC, up to MAX_PICTURE_BYTES. Only the file's stated type, name and
  * size are checked here; the vehicle services read its content and refuse anything else in the same words.
  */
 export const pictureFileSchema = z

@@ -8,9 +8,9 @@ export const VehiclesErrorCode = {
     FUEL_IN_USE: 'FUEL_IN_USE',
     /** No picture with that id belongs to one of the User's Vehicles: it was replaced or removed, or it is someone else's. */
     PICTURE_NOT_FOUND: 'PICTURE_NOT_FOUND',
-    /** The uploaded picture is larger than 10 MB. */
+    /** The uploaded picture is larger than MAX_PICTURE_BYTES. */
     PICTURE_TOO_LARGE: 'PICTURE_TOO_LARGE',
-    /** The uploaded picture has more than 64 megapixels. */
+    /** The uploaded picture has more pixels than MAX_PIXELS. */
     PICTURE_TOO_MANY_PIXELS: 'PICTURE_TOO_MANY_PIXELS',
     /** The upload is not a readable JPEG, PNG, WebP or HEIC picture. */
     PICTURE_UNSUPPORTED: 'PICTURE_UNSUPPORTED'

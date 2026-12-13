@@ -75,7 +75,8 @@ test('a User gives a Vehicle a HEIC picture, sees it on its card, replaces it an
     await page.getByTestId('vehicle-picture-submit').click();
     await expect(page.getByTestId('vehicle-picture-notice')).toHaveText('Fotografia bola uložená.');
     const picture = page.getByTestId('vehicle-picture');
-    await expect(picture).toHaveJSProperty('naturalWidth', 1200);
+    // The fixture is 200 px wide once upright, and pictures are never enlarged.
+    await expect(picture).toHaveJSProperty('naturalWidth', 200);
     const firstUrl = await picture.getAttribute('src');
 
     // Someone who is not logged in is refused the picture.

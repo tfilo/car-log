@@ -175,7 +175,7 @@ async function swapPicture(actor: SessionUser, vehicleId: string, pictureId: str
 
 /**
  * Sets the profile picture of one of the User's Vehicles: the upload is turned upright, stripped of all metadata and
- * stored as WebP 1200 px and 300 px wide. The files of the picture it replaces are deleted.
+ * stored as WebP at most 1200 px and 300 px wide, never enlarged. The files of the picture it replaces are deleted.
  */
 export async function setVehiclePicture(actor: SessionUser, vehicleId: string, upload: Blob, now: string): Promise<void> {
     // Checked before the costly processing too, so nobody can make the server process pictures for someone else's Vehicle.

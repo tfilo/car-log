@@ -1,5 +1,5 @@
 // The files of Vehicle profile pictures under UPLOAD_DIR, outside the public folder. Each picture is two WebP files
-// named after its picture id: `<id>-1200.webp` and `<id>-300.webp`. Only the vehicle services call this module; they
+// named after its picture id and the most each may be wide: `<id>-1200.webp` and `<id>-300.webp`. Only the vehicle services call this module; they
 // check who owns the Vehicle.
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -21,9 +21,9 @@ function picturePath(pictureId: string, size: PictureSize): string {
 }
 
 /**
- * The most pixels a picture may have: 64 megapixels, enough for 50-megapixel Samsung and 48-megapixel iPhone photos. It is checked from the file's header, before any decoding, so a
- * small file that claims a huge picture (a decompression bomb) costs nothing. Decoding a HEIC photo takes about
- * 12 bytes a pixel (ADR 0003), so this keeps one at about 750 MB.
+ * The most pixels a picture may have: enough for 50-megapixel Samsung and 48-megapixel iPhone photos. It is checked
+ * from the file's header, before any decoding, so a small file that claims a huge picture (a decompression bomb) costs
+ * nothing. Decoding a HEIC photo takes about 12 bytes a pixel; ADR 0003 records what one at this limit costs.
  */
 const MAX_PIXELS = 64_000_000;
 
@@ -67,12 +67,13 @@ async function decode(upload: Buffer): Promise<Decoded> {
 }
 
 /**
- * The picture turned upright to match its EXIF Orientation and resized to `width`, as WebP. sharp writes no metadata
+ * The picture turned upright to match its EXIF Orientation and narrowed to `width`, as WebP. A narrower picture keeps
+ * its own width: enlarging it would only make a bigger, blurrier file. sharp writes no metadata
  * unless asked to, so EXIF (GPS included), XMP and ICC profiles are all dropped.
  */
 async function toWebp({ input, options }: Decoded, width: number): Promise<Buffer> {
     try {
-        return await sharp(input, options).autoOrient().resize({ width }).webp().toBuffer();
+        return await sharp(input, options).autoOrient().resize({ width, withoutEnlargement: true }).webp().toBuffer();
     } catch {
         // The file looked like a supported picture, but its pixels are broken or cut off.
         throw unsupported();
@@ -81,7 +82,8 @@ async function toWebp({ input, options }: Decoded, width: number): Promise<Buffe
 
 /**
  * Processes an uploaded picture and stores both sizes under a new picture id, which it returns. Refuses a file larger
- * than 10 MB, a picture of more than 64 megapixels, and anything that is not a readable JPEG, PNG, WebP or HEIC picture.
+ * than MAX_PICTURE_BYTES, a picture of more than MAX_PIXELS, and anything that is not a readable JPEG, PNG, WebP or HEIC
+ * picture.
  */
 export async function storePicture(upload: Blob): Promise<string> {
     // Checked before the file is copied into memory.

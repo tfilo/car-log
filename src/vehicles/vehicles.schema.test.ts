@@ -160,7 +160,6 @@ describe('pictureFileSchema', () => {
         ['photo.png', 'image/png'],
         ['photo.webp', 'image/webp'],
         ['IMG_0001.HEIC', 'image/heic'],
-        ['IMG_0001.heif', 'image/heif'],
         // Browsers that cannot show HEIC often give it no type at all; its name still says what it is.
         ['IMG_0001.heic', '']
     ])('accepts %s (%s)', (name, type) => {
@@ -179,6 +178,9 @@ describe('pictureFileSchema', () => {
         ['animation.gif', 'image/gif'],
         ['scan.tiff', 'image/tiff'],
         ['photo.avif', 'image/avif'],
+        // HEIF holds AVIF as well as HEIC; only HEIC (HEVC) is decoded, so only its own type and name are offered.
+        ['photo.heif', 'image/heif'],
+        ['photo.heif', ''],
         ['document.pdf', 'application/pdf'],
         ['notes.txt', 'text/plain'],
         ['photo.jpg.exe', ''],

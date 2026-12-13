@@ -55,11 +55,11 @@ async function createOctavia(owner: SessionUser): Promise<string> {
 }
 
 /**
- * A phone photo: 1600 × 800 pixels as stored, with an EXIF Orientation of 6 (turn 90° clockwise to view, so it shows
- * as 800 × 1600), the camera's make and a GPS position.
+ * A phone photo: 3200 × 1600 pixels as stored, with an EXIF Orientation of 6 (turn 90° clockwise to view, so it shows
+ * as 1600 × 3200), the camera's make and a GPS position.
  */
 async function phoneJpeg(): Promise<Buffer> {
-    const jpeg = await sharp({ create: { width: 1600, height: 800, channels: 3, background: { r: 200, g: 30, b: 30 } } })
+    const jpeg = await sharp({ create: { width: 3200, height: 1600, channels: 3, background: { r: 200, g: 30, b: 30 } } })
         .jpeg()
         .withMetadata({ orientation: 6 })
         .withExif({
@@ -69,7 +69,7 @@ async function phoneJpeg(): Promise<Buffer> {
         .toBuffer();
     // The test is only as good as its input: check it really carries what the upload must lose.
     const metadata = await sharp(jpeg).metadata();
-    expect(metadata).toMatchObject({ orientation: 6, width: 1600, height: 800 });
+    expect(metadata).toMatchObject({ orientation: 6, width: 3200, height: 1600 });
     expect(metadata.exif?.includes('TestCam')).toBe(true);
     return jpeg;
 }
@@ -172,6 +172,16 @@ describe('accepted and refused uploads', () => {
         expect(small).toMatchObject({ format: 'webp', width: 300, height: 200 });
     });
 
+    it('keeps a picture narrower than 1200 px at its own width instead of enlarging it', async () => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana);
+
+        await setVehiclePicture(jana, vehicleId, asUpload(await plainPicture('png')), NOW);
+
+        const large = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId), 'large')).metadata();
+        expect(large).toMatchObject({ format: 'webp', width: 600, height: 400 });
+    });
+
     it('accepts a HEIC photo, turns it upright and strips its metadata', async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
@@ -180,10 +190,13 @@ describe('accepted and refused uploads', () => {
 
         await setVehiclePicture(jana, vehicleId, asUpload(heic), NOW);
 
+        // The photo is 200 × 400 once upright: narrower than both sizes, so neither is enlarged.
         const large = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId), 'large')).metadata();
-        expect(large).toMatchObject({ format: 'webp', width: 1200, height: 2400 });
+        expect(large).toMatchObject({ format: 'webp', width: 200, height: 400 });
         expect(large.exif).toBeUndefined();
         expect(large.xmp).toBeUndefined();
+        const small = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId), 'small')).metadata();
+        expect(small).toMatchObject({ format: 'webp', width: 200, height: 400 });
     });
 
     it.each([
