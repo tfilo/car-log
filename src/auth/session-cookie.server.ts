@@ -1,6 +1,6 @@
 // The session cookie of the current request. Server-only: call it from server function handlers.
 import { deleteCookie, getCookie, setCookie } from '@tanstack/react-start/server';
-import { wallClockNow } from '../date-time.server';
+import { wallClockNow } from '../wall-clock';
 import type { SessionUser } from './auth.types';
 import { SESSION_DAYS, resolveSession } from './session.server';
 

@@ -22,6 +22,8 @@ test('a User adds a Refueling, sees its Unit price while typing, and finds it in
 
     await expect(page.getByTestId('header_menu_item_1')).toHaveAccessibleName('Tankovanie');
     await page.getByTestId('header_menu_item_1').click();
+    // The URL names the Vehicle shown, so the page can be bookmarked.
+    await expect(page).toHaveURL(/\/refuelings\?vehicleId=[0-9a-f-]{36}$/);
     await expect(page.getByTestId('refuelings-empty')).toBeVisible();
     // With one Vehicle of one Fuel there is nothing to choose.
     await expect(page.getByTestId('vehicle-selector')).toHaveCount(0);

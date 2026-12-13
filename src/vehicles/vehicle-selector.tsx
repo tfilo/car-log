@@ -1,5 +1,5 @@
-import { useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
+import { ChoiceSelect } from '../components/choice-select';
 import type { VehicleListItem } from './vehicles.server';
 
 /**
@@ -12,28 +12,21 @@ export function VehicleSelector({
     onSelect
 }: Readonly<{ vehicles: VehicleListItem[]; selectedId: string; onSelect: (vehicleId: string) => void }>) {
     const { t } = useTranslation();
-    // Remounted with each selected Vehicle (see `key` below), so the field always starts at the URL's value.
-    const form = useAppForm({ defaultValues: { vehicleId: selectedId } });
-
     if (vehicles.length < 2) {
         return null;
     }
     return (
-        <form.AppField
-            name='vehicleId'
-            listeners={{ onChange: ({ value }) => onSelect(value) }}
-        >
-            {(field) => (
-                <field.Select
-                    data-testid='vehicle-selector'
-                    label={t('vehicles.selector')}
-                    compact
-                    options={vehicles.map((vehicle) => ({
-                        value: vehicle.id,
-                        label: [`${vehicle.manufacturer} ${vehicle.model}`, vehicle.licensePlate].filter(Boolean).join(' · ')
-                    }))}
-                />
-            )}
-        </form.AppField>
+        <ChoiceSelect
+            // Starts afresh with each selected Vehicle, so it always shows the URL's Vehicle.
+            key={selectedId}
+            data-testid='vehicle-selector'
+            label={t('vehicles.selector')}
+            value={selectedId}
+            onChange={onSelect}
+            options={vehicles.map((vehicle) => ({
+                value: vehicle.id,
+                label: [`${vehicle.manufacturer} ${vehicle.model}`, vehicle.licensePlate].filter(Boolean).join(' · ')
+            }))}
+        />
     );
 }

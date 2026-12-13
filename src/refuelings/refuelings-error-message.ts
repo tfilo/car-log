@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { OdometerRecord } from '../odometer/odometer-history.server';
+import type { OdometerRecord } from '../odometer/odometer-record';
 import type { UNEXPECTED } from '../run-action';
 import { formatDateTime, formatKm } from './refuelings-format';
 import type { RefuelingsErrorCode } from './refuelings.errors';

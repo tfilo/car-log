@@ -7,7 +7,7 @@ import { linkTokenSchema } from '../auth/auth.schema';
 import type { SessionUser } from '../auth/auth.types';
 import { getSessionCookie, readSessionUser } from '../auth/session-cookie.server';
 import { getEnv } from '../config/env.server';
-import { wallClockNow } from '../date-time.server';
+import { wallClockNow } from '../wall-clock';
 import { getMailer } from '../mail/mailer.server';
 import { ProfileError, ProfileErrorCode, isProfileError } from './profile.errors';
 import { emailChangeSchema, passwordChangeSchema, usernameChangeSchema } from './profile.schema';

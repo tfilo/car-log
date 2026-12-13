@@ -3,15 +3,16 @@ import { Column, Grid, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { FormModal } from '../components/form-modal';
 import type { Fuel } from '../generated/prisma/enums';
-import type { OdometerRecord } from '../odometer/odometer-history.server';
+import type { OdometerRecord } from '../odometer/odometer-record';
 import { runAction } from '../run-action';
 import { FUEL_UNIT } from '../vehicles/fuel';
 import { wallClockNow } from '../wall-clock';
 import { refuelingsErrorMessage } from './refuelings-error-message';
-import { formatUnitPrice, toTypedDecimal } from './refuelings-format';
+import { refuelingFormValues, newRefuelingFormValues } from './refueling-form-values';
+import { formatUnitPrice } from './refuelings-format';
 import { RefuelingsErrorCode } from './refuelings.errors';
 import { createRefuelingFn, updateRefuelingFn } from './refuelings.functions';
-import { refuelingSchema, typedUnitPrice, type RefuelingFormValues } from './refuelings.schema';
+import { refuelingSchema, typedUnitPrice } from './refuelings.schema';
 import type { RefuelingListItem } from './refuelings.server';
 
 /** The field a refusal is about, shown under that field; any other refusal is shown below the form. */
@@ -24,30 +25,6 @@ const fieldOfError = {
 
 function hasField(error: string): error is keyof typeof fieldOfError {
     return error in fieldOfError;
-}
-
-/** A new Refueling of the Vehicle's first Fuel, now, with a Full tank; or the values of a stored one, as the User types them. */
-function formValues(fuels: Fuel[], refueling: RefuelingListItem | null): RefuelingFormValues {
-    if (refueling === null) {
-        return {
-            fuel: fuels[0],
-            amount: '',
-            totalCost: '',
-            odometer: '',
-            dateTime: wallClockNow(),
-            fullTank: true,
-            missed: false
-        };
-    }
-    return {
-        fuel: refueling.fuel,
-        amount: toTypedDecimal(refueling.amount),
-        totalCost: toTypedDecimal(refueling.totalCost),
-        odometer: String(refueling.odometer),
-        dateTime: refueling.dateTime,
-        fullTank: refueling.fullTank,
-        missed: refueling.missed
-    };
 }
 
 /**
@@ -71,7 +48,7 @@ export function RefuelingFormModal({
     const { t } = useTranslation();
 
     const form = useAppForm({
-        defaultValues: formValues(fuels, refueling),
+        defaultValues: refueling === null ? newRefuelingFormValues(fuels, wallClockNow()) : refuelingFormValues(refueling),
         validators: {
             onChange: refuelingSchema
         },
@@ -100,17 +77,16 @@ export function RefuelingFormModal({
     const submitError = useStore(form.store, (state) => state.errorMap.onSubmit);
     const fuel = useStore(form.store, (state) => state.values.fuel);
     const price = useStore(form.store, (state) => typedUnitPrice(state.values.totalCost, state.values.amount));
-    // The schema refuses a Fuel that is not on the list; until then there is no unit to show.
-    const unit = FUEL_UNIT[fuel as Fuel] ?? '';
+    const unit = FUEL_UNIT[fuel];
+    const modalKey = refueling === null ? 'refuelings.addModal' : 'refuelings.editModal';
 
-    const editing = refueling !== null;
     return (
         <FormModal
             data-testid='refueling-modal'
             open
             size='large'
-            title={t(editing ? 'refuelings.editModal.title' : 'refuelings.addModal.title')}
-            confirmLabel={t(editing ? 'refuelings.editModal.confirm' : 'refuelings.addModal.confirm')}
+            title={t(`${modalKey}.title`)}
+            confirmLabel={t(`${modalKey}.confirm`)}
             onSubmit={() => form.handleSubmit()}
             onCancel={onCancel}
             error={submitError}
@@ -214,7 +190,7 @@ export function RefuelingFormModal({
             >
                 {price === null
                     ? t('refuelings.form.unitPriceUnknown')
-                    : t('refuelings.form.unitPrice', { price: formatUnitPrice(price, unit) })}
+                    : t('refuelings.form.unitPrice', { price: formatUnitPrice(price, fuel) })}
             </p>
         </FormModal>
     );

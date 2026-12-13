@@ -1,9 +1,10 @@
 /* eslint-disable react-refresh/only-export-components */
 import { PencilIcon, PlusIcon, TrashIcon } from '@heroicons/react/16/solid';
-import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { Button, Flex, Modal, Page, Table, Tag, createColumns, useAppForm } from '@tfilo/tope-ui';
+import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
+import { Button, Flex, Modal, Page, Table, Tag, createColumns } from '@tfilo/tope-ui';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ChoiceSelect } from '../../components/choice-select';
 import { FormError } from '../../components/form-error';
 import type { Fuel } from '../../generated/prisma/enums';
 import { RefuelingFormModal } from '../../refuelings/refueling-form-modal';
@@ -13,23 +14,33 @@ import { deleteRefuelingFn, listRefuelingsFn } from '../../refuelings/refuelings
 import { refuelingsSearchSchema } from '../../refuelings/refuelings.schema';
 import type { RefuelingListItem } from '../../refuelings/refuelings.server';
 import { runAction } from '../../run-action';
-import { FUEL_UNIT } from '../../vehicles/fuel';
 import { VehicleSelector } from '../../vehicles/vehicle-selector';
 import { vehiclesErrorKey } from '../../vehicles/vehicles-error-key';
 import { listVehiclesFn } from '../../vehicles/vehicles.functions';
 import type { VehicleListItem } from '../../vehicles/vehicles.server';
 
 // Tankovanie: the Refuelings of the selected Vehicle, newest first, a page at a time, optionally of one Fuel. The User
-// adds, edits and deletes them here. The selected Vehicle lives in the URL (`vehicleId`); without one, the User's first
-// Vehicle is shown.
+// adds, edits and deletes them here. The selected Vehicle lives in the URL (`vehicleId`). Without one, or with one that
+// is gone or someone else's, the page moves to the User's first Vehicle, so the URL always names the Vehicle shown.
 export const Route = createFileRoute('/_authenticated/refuelings')({
     validateSearch: refuelingsSearchSchema,
-    loader: () => runAction(() => listVehiclesFn()),
+    loaderDeps: ({ search }) => ({ vehicleId: search.vehicleId }),
+    loader: async ({ deps }) => {
+        const result = await runAction(() => listVehiclesFn());
+        const first = result.ok ? result.value.at(0) : undefined;
+        if (result.ok && first && !result.value.some(({ id }) => id === deps.vehicleId)) {
+            throw redirect({ to: '/refuelings', search: { vehicleId: first.id }, replace: true });
+        }
+        return result;
+    },
     component: RefuelingsPage
 });
 
 /** Rows on one page of the list. */
 const PAGE_SIZE = 20;
+
+/** Columns of numbers align to the right and keep each value, with its unit, on one line. */
+const NUMBER_COLUMN = 'text-right whitespace-nowrap';
 
 /** The Fuel filter's value for Refuelings of every Fuel. */
 const ALL_FUELS = 'ALL';
@@ -37,15 +48,15 @@ const ALL_FUELS = 'ALL';
 /** What the page tells the User after an action: a confirmation, or why it failed. */
 type Notice = { kind: 'success' | 'error'; message: string };
 
-/** The open form: a new Refueling, or one being edited. */
-type Editing = { refueling: RefuelingListItem | null };
+/** The open Refueling form: adding a new Refueling, or editing a stored one. */
+type OpenForm = { kind: 'add' } | { kind: 'edit'; refueling: RefuelingListItem };
 
 function RefuelingsPage() {
     const { t } = useTranslation();
     const result = Route.useLoaderData();
     const { vehicleId } = Route.useSearch();
-    // A Vehicle that is gone, or someone else's, falls back to the first one too.
-    const vehicle = result.ok ? (result.value.find(({ id }) => id === vehicleId) ?? result.value.at(0)) : undefined;
+    // The loader has made sure the URL names one of the User's Vehicles, if they have any.
+    const vehicle = result.ok ? result.value.find(({ id }) => id === vehicleId) : undefined;
 
     return (
         <Page
@@ -93,12 +104,13 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
     const { t } = useTranslation();
     const navigate = Route.useNavigate();
     const [fuel, setFuel] = useState<Fuel | null>(null);
-    const [editing, setEditing] = useState<Editing | null>(null);
+    const [openForm, setOpenForm] = useState<OpenForm | null>(null);
     const [deleting, setDeleting] = useState<RefuelingListItem | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
     const [total, setTotal] = useState<number | null>(null);
     // Raised after every change, so the list loads again from its first page.
-    const [version, setVersion] = useState(0);
+    const [listReloads, setListReloads] = useState(0);
+    const reloadList = () => setListReloads((count) => count + 1);
 
     const fetchPage = useCallback(
         async (page: number, pageSize: number) => {
@@ -111,55 +123,51 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
             setTotal(outcome.value.total);
             return { data: outcome.value.items, page, pageSize, totalRecords: outcome.value.total };
         },
-        // `version` is read only to load the list again after a change.
+        // `listReloads` is read only to load the list again after a change.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [vehicle.id, fuel, version, t]
+        [vehicle.id, fuel, listReloads, t]
     );
-
-    const changed = (message: string) => {
-        setNotice({ kind: 'success', message });
-        setVersion((current) => current + 1);
-    };
 
     const remove = async (refueling: RefuelingListItem) => {
         setNotice(null);
         const outcome = await runAction(() => deleteRefuelingFn({ data: { refuelingId: refueling.id } }));
-        if (outcome.ok) {
-            changed(t('refuelings.deleted', { dateTime: formatDateTime(refueling.dateTime) }));
-        } else {
-            setNotice({ kind: 'error', message: refuelingsErrorMessage(t, outcome.error) });
-            setVersion((current) => current + 1);
-        }
+        setNotice(
+            outcome.ok
+                ? { kind: 'success', message: t('refuelings.deleted', { dateTime: formatDateTime(refueling.dateTime) }) }
+                : { kind: 'error', message: refuelingsErrorMessage(t, outcome.error) }
+        );
+        // Also after a refusal: the Refueling was most likely deleted elsewhere.
+        reloadList();
     };
 
-    const several = vehicle.fuels.length > 1;
+    const hasSeveralFuels = vehicle.fuels.length > 1;
     const columns = createColumns<RefuelingListItem>([
         { header: t('refuelings.columns.dateTime'), accessor: 'dateTime', formatter: formatDateTime },
-        ...(several
+        ...(hasSeveralFuels
             ? [{ header: t('refuelings.columns.fuel'), accessor: 'fuel' as const, formatter: (value: Fuel) => t(`vehicles.fuel.${value}`) }]
             : []),
         {
             header: t('refuelings.columns.amount'),
             accessor: 'amount',
-            additionalClassName: 'text-right whitespace-nowrap',
-            cell: (row) => formatAmount(row.amount, FUEL_UNIT[row.fuel])
+            additionalClassName: NUMBER_COLUMN,
+            cell: (row) => formatAmount(row.amount, row.fuel)
         },
         {
             header: t('refuelings.columns.totalCost'),
             accessor: 'totalCost',
-            additionalClassName: 'text-right whitespace-nowrap',
+            additionalClassName: NUMBER_COLUMN,
             formatter: formatCost
         },
         {
             header: t('refuelings.columns.unitPrice'),
             accessor: 'unitPrice',
-            additionalClassName: 'text-right whitespace-nowrap',
-            cell: (row) => formatUnitPrice(row.unitPrice, FUEL_UNIT[row.fuel])
+            additionalClassName: NUMBER_COLUMN,
+            cell: (row) => formatUnitPrice(row.unitPrice, row.fuel)
         },
         {
             header: t('refuelings.columns.odometer'),
             accessor: 'odometer',
-            additionalClassName: 'text-right whitespace-nowrap',
+            additionalClassName: NUMBER_COLUMN,
             formatter: formatOdometer
         },
         {
@@ -195,7 +203,7 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                         showChildren={false}
                         onClick={() => {
                             setNotice(null);
-                            setEditing({ refueling: row });
+                            setOpenForm({ kind: 'edit', refueling: row });
                         }}
                     >
                         {t('refuelings.edit')}
@@ -223,7 +231,7 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                         selectedId={vehicle.id}
                         onSelect={(selected) => void navigate({ search: { vehicleId: selected } })}
                     />
-                    {several && (
+                    {hasSeveralFuels && (
                         <FuelFilter
                             fuels={vehicle.fuels}
                             onSelect={setFuel}
@@ -235,7 +243,7 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                     icon={PlusIcon}
                     onClick={() => {
                         setNotice(null);
-                        setEditing({ refueling: null });
+                        setOpenForm({ kind: 'add' });
                     }}
                 >
                     {t('refuelings.add')}
@@ -262,16 +270,16 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                 pageSize={PAGE_SIZE}
             />
             {total === 0 && <p data-testid='refuelings-empty'>{t('refuelings.empty')}</p>}
-            {editing && (
+            {openForm && (
                 <RefuelingFormModal
                     vehicleId={vehicle.id}
                     fuels={vehicle.fuels}
-                    refueling={editing.refueling}
-                    onCancel={() => setEditing(null)}
+                    refueling={openForm.kind === 'edit' ? openForm.refueling : null}
+                    onCancel={() => setOpenForm(null)}
                     onSaved={async () => {
-                        const added = editing.refueling === null;
-                        setEditing(null);
-                        changed(t(added ? 'refuelings.added' : 'refuelings.updated'));
+                        setOpenForm(null);
+                        setNotice({ kind: 'success', message: t(openForm.kind === 'add' ? 'refuelings.added' : 'refuelings.updated') });
+                        reloadList();
                     }}
                 />
             )}
@@ -297,23 +305,16 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
 /** Shows the Refuelings of every Fuel, or of one. Only for a Vehicle with several Fuels. */
 function FuelFilter({ fuels, onSelect }: Readonly<{ fuels: Fuel[]; onSelect: (fuel: Fuel | null) => void }>) {
     const { t } = useTranslation();
-    const form = useAppForm({ defaultValues: { fuel: ALL_FUELS as string } });
     return (
-        <form.AppField
-            name='fuel'
-            listeners={{ onChange: ({ value }) => onSelect(value === ALL_FUELS ? null : (value as Fuel)) }}
-        >
-            {(field) => (
-                <field.Select
-                    data-testid='refuelings-fuel-filter'
-                    label={t('refuelings.fuelFilter')}
-                    compact
-                    options={[
-                        { value: ALL_FUELS, label: t('refuelings.allFuels') },
-                        ...fuels.map((fuel) => ({ value: fuel, label: t(`vehicles.fuel.${fuel}`) }))
-                    ]}
-                />
-            )}
-        </form.AppField>
+        <ChoiceSelect
+            data-testid='refuelings-fuel-filter'
+            label={t('refuelings.fuelFilter')}
+            value={ALL_FUELS}
+            onChange={(value) => onSelect(fuels.find((fuel) => fuel === value) ?? null)}
+            options={[
+                { value: ALL_FUELS, label: t('refuelings.allFuels') },
+                ...fuels.map((fuel) => ({ value: fuel, label: t(`vehicles.fuel.${fuel}`) }))
+            ]}
+        />
     );
 }

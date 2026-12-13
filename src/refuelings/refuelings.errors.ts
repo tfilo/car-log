@@ -1,4 +1,4 @@
-import type { OdometerRecord } from '../odometer/odometer-history.server';
+import type { OdometerRecord } from '../odometer/odometer-record';
 
 /** Why an operation on Refuelings was refused. Each code has a Slovak message under `refuelings.errors` in the translations. */
 export const RefuelingsErrorCode = {

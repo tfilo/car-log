@@ -2,7 +2,8 @@ import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import type { Fuel, Prisma } from '../generated/prisma/client';
-import { OdometerRecordKind, findOdometerConflict } from '../odometer/odometer-history.server';
+import { findOdometerConflict } from '../odometer/odometer-history.server';
+import { OdometerRecordKind } from '../odometer/odometer-record';
 import { lockOwnVehicle } from '../vehicles/vehicles.server';
 import { RefuelingsError, RefuelingsErrorCode } from './refuelings.errors';
 import type { RefuelingInput, RefuelingsPageRequest } from './refuelings.schema';
@@ -69,17 +70,9 @@ export async function listRefuelings(actor: SessionUser, request: RefuelingsPage
     return { items, total };
 }
 
-/** The stored form of a Refueling's values. */
+/** The stored form of a Refueling's values: the same, with the date and time as Prisma writes it. */
 function refuelingData(input: RefuelingInput) {
-    return {
-        fuel: input.fuel,
-        amount: input.amount,
-        totalCost: input.totalCost,
-        odometer: input.odometer,
-        dateTime: toDbDateTime(input.dateTime),
-        fullTank: input.fullTank,
-        missed: input.missed
-    };
+    return { ...input, dateTime: toDbDateTime(input.dateTime) };
 }
 
 /**

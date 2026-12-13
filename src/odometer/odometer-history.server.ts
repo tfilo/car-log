@@ -2,16 +2,7 @@
 // never has a lower reading. Today that is the Vehicle's Refuelings; Expenses with a reading join the `history` query
 // below as another `UNION ALL` branch, with their own kind, and are then checked against Refuelings and the other way round.
 import { Prisma } from '../generated/prisma/client';
-
-/** The kinds of record in an odometer history. */
-export const OdometerRecordKind = {
-    REFUELING: 'REFUELING'
-} as const;
-
-export type OdometerRecordKind = (typeof OdometerRecordKind)[keyof typeof OdometerRecordKind];
-
-/** A record in the history, as an odometer conflict names it: what it is, when it was made, and its reading. */
-export type OdometerRecord = { kind: OdometerRecordKind; dateTime: string; odometer: number };
+import { OdometerRecordKind, type OdometerRecord } from './odometer-record';
 
 /**
  * Why a reading does not fit the history: it is lower than an earlier record (`TOO_LOW`, the reading must be at least

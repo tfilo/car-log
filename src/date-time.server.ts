@@ -48,9 +48,6 @@ export function addDays(value: string, days: number): string {
     return addHours(value, days * 24);
 }
 
-/** The server's current local wall-clock date and time, the `now` that server functions pass to services. */
-export { wallClockNow } from './wall-clock';
-
 /** Whether a moment read from a `timestamp(0)` column, such as an expiry, has been reached at the wall-clock `now`. */
 export function isReached(moment: Date, now: string): boolean {
     // Wall-clock strings in one fixed format compare correctly as text.
