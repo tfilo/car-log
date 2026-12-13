@@ -9,7 +9,7 @@ import { vehiclePictureUrl } from './vehicle-picture-url';
 import { vehiclesErrorKey } from './vehicles-error-key';
 import { VehiclesErrorCode } from './vehicles.errors';
 import { removeVehiclePictureFn, uploadVehiclePictureFn } from './vehicles.functions';
-import { PICTURE_ACCEPT, pictureFileSchema } from './vehicles.schema';
+import { PICTURE_ACCEPT, pictureFileSchema, type PictureId } from './vehicles.schema';
 
 /** Refusals about the picked file itself, shown on the file field rather than below the form. */
 const FILE_REFUSALS: string[] = [
@@ -26,7 +26,7 @@ export function VehiclePictureForm({
     vehicleId,
     vehicleName,
     pictureId
-}: Readonly<{ vehicleId: string; vehicleName: string; pictureId: string | null }>) {
+}: Readonly<{ vehicleId: string; vehicleName: string; pictureId: PictureId | null }>) {
     const { t } = useTranslation();
     const router = useRouter();
     const [notice, setNotice] = useState<string | null>(null);

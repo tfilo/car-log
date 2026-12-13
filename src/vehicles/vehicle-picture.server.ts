@@ -8,7 +8,7 @@ import decodeHeic from 'heic-decode';
 import sharp, { type Metadata, type SharpOptions } from 'sharp';
 import { getEnv } from '../config/env.server';
 import { VehiclesError, VehiclesErrorCode } from './vehicles.errors';
-import { MAX_PICTURE_BYTES, type PictureSize } from './vehicles.schema';
+import { MAX_PICTURE_BYTES, pictureIdSchema, type PictureId, type PictureSize } from './vehicles.schema';
 
 const WIDTH: Record<PictureSize, number> = { large: 1200, small: 300 };
 
@@ -16,7 +16,7 @@ function pictureDir(): string {
     return join(getEnv().uploadDir, 'vehicles');
 }
 
-function picturePath(pictureId: string, size: PictureSize): string {
+function picturePath(pictureId: PictureId, size: PictureSize): string {
     return join(pictureDir(), `${pictureId}-${WIDTH[size]}.webp`);
 }
 
@@ -85,14 +85,14 @@ async function toWebp({ input, options }: Decoded, width: number): Promise<Buffe
  * than MAX_PICTURE_BYTES, a picture of more than MAX_PIXELS, and anything that is not a readable JPEG, PNG, WebP or HEIC
  * picture.
  */
-export async function storePicture(upload: Blob): Promise<string> {
+export async function storePicture(upload: Blob): Promise<PictureId> {
     // Checked before the file is copied into memory.
     if (upload.size > MAX_PICTURE_BYTES) {
         throw new VehiclesError(VehiclesErrorCode.PICTURE_TOO_LARGE);
     }
     const decoded = await decode(Buffer.from(await upload.arrayBuffer()));
     const [large, small] = await Promise.all([toWebp(decoded, WIDTH.large), toWebp(decoded, WIDTH.small)]);
-    const pictureId = randomUUID();
+    const pictureId = pictureIdSchema.parse(randomUUID());
     await mkdir(pictureDir(), { recursive: true });
     try {
         await writeFile(picturePath(pictureId, 'large'), large);
@@ -106,7 +106,7 @@ export async function storePicture(upload: Blob): Promise<string> {
 }
 
 /** One size of a stored picture, as WebP bytes, or null when its file is gone: the picture was just replaced or removed. */
-export async function readPicture(pictureId: string, size: PictureSize): Promise<Buffer | null> {
+export async function readPicture(pictureId: PictureId, size: PictureSize): Promise<Buffer | null> {
     try {
         return await readFile(picturePath(pictureId, size));
     } catch (error) {
@@ -121,10 +121,8 @@ export async function readPicture(pictureId: string, size: PictureSize): Promise
  * Deletes the files of each picture. It runs after the database no longer refers to them, so a file that cannot be
  * deleted is logged and left behind rather than failing an operation that has already succeeded.
  */
-export async function deletePictures(pictureIds: (string | null)[]): Promise<void> {
-    const paths = pictureIds
-        .filter((pictureId) => pictureId !== null)
-        .flatMap((pictureId) => [picturePath(pictureId, 'large'), picturePath(pictureId, 'small')]);
+export async function deletePictures(pictureIds: PictureId[]): Promise<void> {
+    const paths = pictureIds.flatMap((pictureId) => [picturePath(pictureId, 'large'), picturePath(pictureId, 'small')]);
     await Promise.all(
         paths.map((path) =>
             rm(path, { force: true }).catch((error: unknown) => {

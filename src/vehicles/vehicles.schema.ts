@@ -101,8 +101,16 @@ export function parseVehiclePictureUpload(data: unknown): { vehicleId: string; p
     return { vehicleId, picture: picture[0] };
 }
 
+/**
+ * The id of a Vehicle's profile picture: a UUID that names its files and its URL. It has its own type so that a
+ * Vehicle's id, also a UUID, cannot be passed where a picture id belongs.
+ */
+export const pictureIdSchema = z.uuid().brand<'PictureId'>();
+
+export type PictureId = z.output<typeof pictureIdSchema>;
+
 /** One size of a Vehicle's picture, as the picture route names it: for the edit page, or for the Vozidlá cards. */
-export const vehiclePictureParamsSchema = z.object({ pictureId: z.uuid(), size: z.enum(['large', 'small']) });
+export const vehiclePictureParamsSchema = z.object({ pictureId: pictureIdSchema, size: z.enum(['large', 'small']) });
 
 /** The two stored sizes of a picture: 1200 px wide for the edit page, and 300 px wide for the Vozidlá cards. */
 export type PictureSize = z.output<typeof vehiclePictureParamsSchema>['size'];

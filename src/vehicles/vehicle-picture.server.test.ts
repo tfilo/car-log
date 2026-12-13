@@ -8,6 +8,7 @@ import { db } from '../db.server';
 import { toDbDateTime } from '../date-time.server';
 import { Fuel, Role, UserState } from '../generated/prisma/client';
 import { VehiclesErrorCode } from './vehicles.errors';
+import type { PictureId } from './vehicles.schema';
 import { deleteUser } from '../users/users.server';
 import {
     createVehicle,
@@ -122,7 +123,7 @@ describe('setVehiclePicture', () => {
 });
 
 /** The picture id of a Vehicle that has a picture. */
-async function pictureOf(owner: SessionUser, vehicleId: string): Promise<string> {
+async function pictureOf(owner: SessionUser, vehicleId: string): Promise<PictureId> {
     const { pictureId } = await getVehicle(owner, vehicleId);
     expect(pictureId).not.toBeNull();
     return pictureId!;
@@ -327,6 +328,16 @@ describe('ownership', () => {
         expect(await pictureOf(jana, vehicleId)).toBe(pictureId);
         expect(await storedFiles()).toEqual(filesOf(pictureId));
         expect(await readVehiclePicture(jana, pictureId, 'small')).toBeInstanceOf(Buffer);
+    });
+
+    it("does not take a Vehicle's id for a picture id", async () => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana);
+        await setVehiclePicture(jana, vehicleId, asUpload(await phoneJpeg()), NOW);
+
+        // The typecheck refuses it, and so does the service if it gets one anyway.
+        // @ts-expect-error A Vehicle's id is not a PictureId.
+        await expect(readVehiclePicture(jana, vehicleId, 'large')).rejects.toMatchObject({ code: VehiclesErrorCode.PICTURE_NOT_FOUND });
     });
 
     it("refuses an upload for someone else's Vehicle before looking at the file", async () => {
