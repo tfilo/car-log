@@ -26,7 +26,7 @@ export function VehicleSelector({
             {(field) => (
                 <field.Select
                     data-testid='vehicle-selector'
-                    label={t('refuelings.vehicle')}
+                    label={t('vehicles.selector')}
                     compact
                     options={vehicles.map((vehicle) => ({
                         value: vehicle.id,

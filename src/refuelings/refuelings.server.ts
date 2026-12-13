@@ -60,14 +60,11 @@ export async function listRefuelings(actor: SessionUser, request: RefuelingsPage
     const items = rows.map((row) => {
         const amount = row.amount.toFixed(3);
         const totalCost = row.totalCost.toFixed(2);
-        return {
-            ...row,
-            amount,
-            totalCost,
-            // A stored amount is always more than 0, so there is always a Unit price.
-            unitPrice: unitPrice(totalCost, amount) ?? '0.000',
-            dateTime: fromDbDateTime(row.dateTime)
-        };
+        const price = unitPrice(totalCost, amount);
+        if (price === null) {
+            throw new Error(`Refueling ${row.id} has an amount of 0, which the schema never lets through`);
+        }
+        return { ...row, amount, totalCost, unitPrice: price, dateTime: fromDbDateTime(row.dateTime) };
     });
     return { items, total };
 }
@@ -113,8 +110,7 @@ async function checkRefueling(tx: Prisma.TransactionClient, vehicleId: string, i
         refuelingId === null ? null : { kind: OdometerRecordKind.REFUELING, id: refuelingId }
     );
     if (conflict) {
-        const code = conflict.bound === 'TOO_LOW' ? RefuelingsErrorCode.ODOMETER_TOO_LOW : RefuelingsErrorCode.ODOMETER_TOO_HIGH;
-        throw new RefuelingsError(code, conflict.record);
+        throw new RefuelingsError(RefuelingsErrorCode[`ODOMETER_${conflict.bound}`], conflict.record);
     }
 }
 

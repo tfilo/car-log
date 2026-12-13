@@ -1,16 +1,15 @@
 // How the Tankovanie page shows Refuelings: numbers the sk-SK way, and dates and times read straight from the
 // wall-clock string, never through a `Date` (ADR-0001).
-
-const WALL_CLOCK = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):\d{2}$/;
+import { isWallClockDateTime } from '../calendar-date';
 
 /** A wall-clock date and time `YYYY-MM-DDTHH:mm:ss` as `1.3.2026 14:05`. */
 export function formatDateTime(value: string): string {
-    const match = WALL_CLOCK.exec(value);
-    if (!match) {
+    if (!isWallClockDateTime(value)) {
         throw new Error(`Expected a date and time as YYYY-MM-DDTHH:mm:ss, got "${value}"`);
     }
-    const [, year, month, day, hours, minutes] = match;
-    return `${Number(day)}.${Number(month)}.${year} ${hours}:${minutes}`;
+    const [date, time] = value.split('T');
+    const [year, month, day] = date.split('-');
+    return `${Number(day)}.${Number(month)}.${year} ${time.slice(0, 5)}`;
 }
 
 const NBSP = ' ';

@@ -44,6 +44,8 @@ function RefuelingsPage() {
     const { t } = useTranslation();
     const result = Route.useLoaderData();
     const { vehicleId } = Route.useSearch();
+    // A Vehicle that is gone, or someone else's, falls back to the first one too.
+    const vehicle = result.ok ? (result.value.find(({ id }) => id === vehicleId) ?? result.value.at(0)) : undefined;
 
     return (
         <Page
@@ -55,13 +57,14 @@ function RefuelingsPage() {
                     data-testid='refuelings-error'
                     message={t(vehiclesErrorKey(result.error))}
                 />
-            ) : result.value.length === 0 ? (
+            ) : vehicle === undefined ? (
                 <NoVehicles />
             ) : (
-                <SelectedVehicle
+                <VehicleRefuelings
+                    // Mounted afresh for each Vehicle, so its Fuel filter and messages start over.
+                    key={vehicle.id}
                     vehicles={result.value}
-                    // A Vehicle that is gone, or someone else's, falls back to the first one too.
-                    vehicle={result.value.find(({ id }) => id === vehicleId) ?? result.value[0]}
+                    vehicle={vehicle}
                 />
             )}
         </Page>
@@ -83,17 +86,6 @@ function NoVehicles() {
                 </Button>
             </Flex>
         </>
-    );
-}
-
-/** The Refuelings of one Vehicle. Mounted afresh for each Vehicle, so its Fuel filter and messages start over. */
-function SelectedVehicle({ vehicles, vehicle }: Readonly<{ vehicles: VehicleListItem[]; vehicle: VehicleListItem }>) {
-    return (
-        <VehicleRefuelings
-            key={vehicle.id}
-            vehicles={vehicles}
-            vehicle={vehicle}
-        />
     );
 }
 

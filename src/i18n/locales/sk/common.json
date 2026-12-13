@@ -357,7 +357,8 @@
             "PICTURE_TOO_MANY_PIXELS": "Fotografia môže mať najviac 64 megapixelov. Zmenšite ju a skúste to znova.",
             "PICTURE_UNSUPPORTED": "Vyberte fotografiu vo formáte JPEG, PNG, WebP alebo HEIC.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
-        }
+        },
+        "selector": "Vozidlo"
     },
     "odometer": {
         "record": {
@@ -367,7 +368,6 @@
     "refuelings": {
         "title": "Tankovanie",
         "add": "Pridať tankovanie",
-        "vehicle": "Vozidlo",
         "fuelFilter": "Palivo",
         "allFuels": "Všetky palivá",
         "empty": "Zatiaľ tu nie je žiadne tankovanie.",
