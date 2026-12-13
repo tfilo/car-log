@@ -62,7 +62,7 @@ describe('createVehicle and listVehicles', () => {
         const { id } = await createVehicle(jana, octavia, NOW);
 
         expect(await listVehicles(jana)).toEqual([
-            { id, manufacturer: 'Škoda', model: 'Octavia', licensePlate: 'BA123XY', fuels: [Fuel.DIESEL] }
+            { id, manufacturer: 'Škoda', model: 'Octavia', licensePlate: 'BA123XY', fuels: [Fuel.DIESEL], pictureId: null }
         ]);
     });
 });
@@ -92,7 +92,8 @@ describe('getVehicle', () => {
             firstRegistration: '2019-03-05',
             licensePlate: 'KE456AB',
             vin: 'JTDKN3DP2D3012345',
-            colour: 'strieborná'
+            colour: 'strieborná',
+            pictureId: null
         });
     });
 
@@ -121,7 +122,7 @@ describe('updateVehicle', () => {
 
         await updateVehicle(jana, id, changed, LATER);
 
-        expect(await getVehicle(jana, id)).toEqual({ id, ...changed });
+        expect(await getVehicle(jana, id)).toEqual({ id, ...changed, pictureId: null });
         expect(await db.vehicle.findUnique({ where: { id }, select: { createdAt: true, updatedAt: true } })).toEqual({
             createdAt: toDbDateTime(NOW),
             updatedAt: toDbDateTime(LATER)

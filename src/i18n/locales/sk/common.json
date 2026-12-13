@@ -60,6 +60,11 @@
             },
             "colour": {
                 "tooLong": "Farba môže mať najviac 32 znakov."
+            },
+            "picture": {
+                "required": "Vyberte fotografiu.",
+                "tooLarge": "Fotografia môže mať najviac 10 MB.",
+                "unsupported": "Vyberte fotografiu vo formáte JPEG, PNG, WebP alebo HEIC."
             }
         }
     },
@@ -309,10 +314,30 @@
             "title": "Upraviť vozidlo",
             "submit": "Uložiť zmeny"
         },
+        "picture": {
+            "title": "Fotografia",
+            "alt": "Fotografia vozidla {{name}}",
+            "none": "Vozidlo zatiaľ nemá fotografiu.",
+            "file": "Nová fotografia",
+            "hint": "JPEG, PNG, WebP alebo HEIC, najviac 10 MB a 64 megapixelov.",
+            "upload": "Nahrať fotografiu",
+            "remove": "Odstrániť fotografiu",
+            "uploaded": "Fotografia bola uložená.",
+            "removed": "Fotografia bola odstránená.",
+            "removeModal": {
+                "title": "Odstrániť fotografiu",
+                "body": "Naozaj chcete odstrániť fotografiu vozidla {{name}}?",
+                "confirm": "Odstrániť"
+            }
+        },
         "errors": {
             "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
             "VEHICLE_NOT_FOUND": "Vozidlo už neexistuje.",
             "FUEL_IN_USE": "Palivo, ktoré chcete odobrať, používajú tankovania tohto vozidla. Najprv odstráňte tieto tankovania.",
+            "PICTURE_NOT_FOUND": "Fotografia už neexistuje.",
+            "PICTURE_TOO_LARGE": "Fotografia môže mať najviac 10 MB.",
+            "PICTURE_TOO_MANY_PIXELS": "Fotografia môže mať najviac 64 megapixelov. Zmenšite ju a skúste to znova.",
+            "PICTURE_UNSUPPORTED": "Vyberte fotografiu vo formáte JPEG, PNG, WebP alebo HEIC.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
     }

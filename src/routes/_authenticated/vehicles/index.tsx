@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormError } from '../../../components/form-error';
 import { runAction } from '../../../run-action';
+import { vehiclePictureUrl } from '../../../vehicles/vehicle-picture-url';
 import { vehiclesErrorKey } from '../../../vehicles/vehicles-error-key';
 import { deleteVehicleFn, listVehiclesFn } from '../../../vehicles/vehicles.functions';
 import type { VehicleListItem } from '../../../vehicles/vehicles.server';
@@ -84,6 +85,7 @@ function VehiclesPage() {
                                         data-testid={`vehicle-card-${vehicle.id}`}
                                         title={vehicleName(vehicle)}
                                         description={describe(vehicle)}
+                                        imageUrl={vehicle.pictureId ? vehiclePictureUrl(vehicle.pictureId, 'small') : undefined}
                                         onClick={() => router.navigate({ to: '/vehicles/$vehicleId', params: { vehicleId: vehicle.id } })}
                                         actionIcon={TrashIcon}
                                         actionLabel={t('vehicles.deleteAction')}

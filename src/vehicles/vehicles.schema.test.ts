@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { vehicleIdSchema, vehicleSchema, vehicleUpdateSchema } from './vehicles.schema';
+import {
+    parseVehiclePictureUpload,
+    pictureFileSchema,
+    vehicleIdSchema,
+    vehiclePictureParamsSchema,
+    vehicleSchema,
+    vehicleUpdateSchema
+} from './vehicles.schema';
 
 const REQUIRED = 'Toto pole je povinné.';
 const FUEL_REQUIRED = 'Vyberte aspoň jedno palivo.';
@@ -130,5 +137,145 @@ describe('vehicleIdSchema', () => {
         expect(vehicleIdSchema.safeParse({ vehicleId }).error?.issues).toMatchObject([
             { path: ['vehicleId'], message: INVALID_VEHICLE_ID }
         ]);
+    });
+});
+
+describe('pictureFileSchema', () => {
+    const PICTURE_REQUIRED = 'Vyberte fotografiu.';
+    const PICTURE_TOO_LARGE = 'Fotografia môže mať najviac 10 MB.';
+    const PICTURE_UNSUPPORTED = 'Vyberte fotografiu vo formáte JPEG, PNG, WebP alebo HEIC.';
+    const TEN_MB = 10 * 1024 * 1024;
+
+    function file(name: string, type: string, size = 1000) {
+        return new File([new Uint8Array(size)], name, { type });
+    }
+
+    function messagesOf(value: unknown) {
+        return pictureFileSchema.safeParse(value).error?.issues.map(({ message }) => message);
+    }
+
+    it.each([
+        ['photo.jpg', 'image/jpeg'],
+        ['photo.JPEG', 'image/jpeg'],
+        ['photo.png', 'image/png'],
+        ['photo.webp', 'image/webp'],
+        ['IMG_0001.HEIC', 'image/heic'],
+        ['IMG_0001.heif', 'image/heif'],
+        ['IMG_0001.HEIF', ''],
+        // Browsers that cannot show HEIC often give it no type at all; its name still says what it is.
+        ['IMG_0001.heic', '']
+    ])('accepts %s (%s)', (name, type) => {
+        expect(messagesOf(file(name, type))).toBeUndefined();
+    });
+
+    it('accepts a picture of exactly 10 MB', () => {
+        expect(messagesOf(file('photo.jpg', 'image/jpeg', TEN_MB))).toBeUndefined();
+    });
+
+    it('refuses a picture one byte over 10 MB', () => {
+        expect(messagesOf(file('photo.jpg', 'image/jpeg', TEN_MB + 1))).toEqual([PICTURE_TOO_LARGE]);
+    });
+
+    it.each([
+        ['animation.gif', 'image/gif'],
+        ['scan.tiff', 'image/tiff'],
+        ['photo.avif', 'image/avif'],
+        ['document.pdf', 'application/pdf'],
+        ['notes.txt', 'text/plain'],
+        ['photo.jpg.exe', ''],
+        ['photo', ''],
+        ['photo.png', 'text/html']
+    ])('refuses %s (%s) as an unsupported format', (name, type) => {
+        expect(messagesOf(file(name, type))).toEqual([PICTURE_UNSUPPORTED]);
+    });
+
+    it('refuses an empty file as an unsupported format', () => {
+        expect(messagesOf(file('photo.jpg', 'image/jpeg', 0))).toEqual([PICTURE_UNSUPPORTED]);
+    });
+
+    it.each([null, undefined, 'photo.jpg', {}])('asks for a picture when given %s', (value) => {
+        expect(messagesOf(value)).toEqual([PICTURE_REQUIRED]);
+    });
+});
+
+describe('parseVehiclePictureUpload', () => {
+    const picture = new File([new Uint8Array(10)], 'photo.jpg', { type: 'image/jpeg' });
+
+    function upload(entries: [string, string | File][]) {
+        const data = new FormData();
+        for (const [name, value] of entries) {
+            data.append(name, value);
+        }
+        return data;
+    }
+
+    it("takes the Vehicle's id and the file", () => {
+        expect(
+            parseVehiclePictureUpload(
+                upload([
+                    ['vehicleId', VEHICLE_ID],
+                    ['picture', picture]
+                ])
+            )
+        ).toEqual({ vehicleId: VEHICLE_ID, picture });
+    });
+
+    it.each([
+        ['a plain object', { vehicleId: VEHICLE_ID, picture }],
+        ['nothing', undefined],
+        ['no vehicle id', upload([['picture', picture]])],
+        [
+            'a vehicle id that is not a UUID',
+            upload([
+                ['vehicleId', 'abc'],
+                ['picture', picture]
+            ])
+        ],
+        [
+            'a vehicle id with an extra character',
+            upload([
+                ['vehicleId', `${VEHICLE_ID}0`],
+                ['picture', picture]
+            ])
+        ],
+        ['no picture', upload([['vehicleId', VEHICLE_ID]])],
+        [
+            'a picture that is text, not a file',
+            upload([
+                ['vehicleId', VEHICLE_ID],
+                ['picture', 'photo.jpg']
+            ])
+        ],
+        [
+            'two pictures',
+            upload([
+                ['vehicleId', VEHICLE_ID],
+                ['picture', picture],
+                ['picture', picture]
+            ])
+        ]
+    ])('refuses %s', (_, data) => {
+        expect(() => parseVehiclePictureUpload(data)).toThrow();
+    });
+});
+
+describe('vehiclePictureParamsSchema', () => {
+    const PICTURE_ID = '0193a5e2-7c1d-7000-8000-000000000001';
+
+    it.each(['large', 'small'])('accepts the %s size', (size) => {
+        expect(vehiclePictureParamsSchema.parse({ pictureId: PICTURE_ID, size })).toEqual({ pictureId: PICTURE_ID, size });
+    });
+
+    it.each([
+        ['a picture id that is not a UUID', { pictureId: 'abc', size: 'large' }],
+        ['a picture id with a path in it', { pictureId: `../${PICTURE_ID}`, size: 'large' }],
+        ['a picture id with an extra character', { pictureId: `${PICTURE_ID}0`, size: 'large' }],
+        ['an unknown size', { pictureId: PICTURE_ID, size: 'medium' }],
+        ['a size in capitals', { pictureId: PICTURE_ID, size: 'LARGE' }],
+        ['a size given in pixels', { pictureId: PICTURE_ID, size: '1200' }],
+        ['no size', { pictureId: PICTURE_ID }],
+        ['no picture id', { size: 'small' }]
+    ])('refuses %s', (_, params) => {
+        expect(vehiclePictureParamsSchema.safeParse(params).success).toBe(false);
     });
 });

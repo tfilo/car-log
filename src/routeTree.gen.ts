@@ -22,6 +22,7 @@ import { Route as RegisterVerifyRouteImport } from './routes/register/verify'
 import { Route as AuthenticatedVehiclesIndexRouteImport } from './routes/_authenticated/vehicles/index'
 import { Route as AuthenticatedVehiclesVehicleIdRouteImport } from './routes/_authenticated/vehicles/$vehicleId'
 import { Route as AuthenticatedVehiclesNewRouteImport } from './routes/_authenticated/vehicles/new'
+import { Route as VehiclePicturesPictureIdSizeRouteImport } from './routes/vehicle-pictures/$pictureId.$size'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -90,6 +91,12 @@ const AuthenticatedVehiclesNewRoute =
     path: '/vehicles/new',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const VehiclePicturesPictureIdSizeRoute =
+  VehiclePicturesPictureIdSizeRouteImport.update({
+    id: '/vehicle-pictures/$pictureId/$size',
+    path: '/vehicle-pictures/$pictureId/$size',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -103,6 +110,7 @@ export interface FileRoutesByFullPath {
   '/register/': typeof RegisterIndexRoute
   '/vehicles/$vehicleId': typeof AuthenticatedVehiclesVehicleIdRoute
   '/vehicles/new': typeof AuthenticatedVehiclesNewRoute
+  '/vehicle-pictures/$pictureId/$size': typeof VehiclePicturesPictureIdSizeRoute
   '/vehicles/': typeof AuthenticatedVehiclesIndexRoute
 }
 export interface FileRoutesByTo {
@@ -117,6 +125,7 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterIndexRoute
   '/vehicles/$vehicleId': typeof AuthenticatedVehiclesVehicleIdRoute
   '/vehicles/new': typeof AuthenticatedVehiclesNewRoute
+  '/vehicle-pictures/$pictureId/$size': typeof VehiclePicturesPictureIdSizeRoute
   '/vehicles': typeof AuthenticatedVehiclesIndexRoute
 }
 export interface FileRoutesById {
@@ -133,6 +142,7 @@ export interface FileRoutesById {
   '/register/': typeof RegisterIndexRoute
   '/_authenticated/vehicles/$vehicleId': typeof AuthenticatedVehiclesVehicleIdRoute
   '/_authenticated/vehicles/new': typeof AuthenticatedVehiclesNewRoute
+  '/vehicle-pictures/$pictureId/$size': typeof VehiclePicturesPictureIdSizeRoute
   '/_authenticated/vehicles/': typeof AuthenticatedVehiclesIndexRoute
 }
 export interface FileRouteTypes {
@@ -149,6 +159,7 @@ export interface FileRouteTypes {
     | '/register/'
     | '/vehicles/$vehicleId'
     | '/vehicles/new'
+    | '/vehicle-pictures/$pictureId/$size'
     | '/vehicles/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -163,6 +174,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/vehicles/$vehicleId'
     | '/vehicles/new'
+    | '/vehicle-pictures/$pictureId/$size'
     | '/vehicles'
   id:
     | '__root__'
@@ -178,6 +190,7 @@ export interface FileRouteTypes {
     | '/register/'
     | '/_authenticated/vehicles/$vehicleId'
     | '/_authenticated/vehicles/new'
+    | '/vehicle-pictures/$pictureId/$size'
     | '/_authenticated/vehicles/'
   fileRoutesById: FileRoutesById
 }
@@ -189,6 +202,7 @@ export interface RootRouteChildren {
   VerifyEmailRoute: typeof VerifyEmailRoute
   RegisterVerifyRoute: typeof RegisterVerifyRoute
   RegisterIndexRoute: typeof RegisterIndexRoute
+  VehiclePicturesPictureIdSizeRoute: typeof VehiclePicturesPictureIdSizeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -284,6 +298,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVehiclesNewRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/vehicle-pictures/$pictureId/$size': {
+      id: '/vehicle-pictures/$pictureId/$size'
+      path: '/vehicle-pictures/$pictureId/$size'
+      fullPath: '/vehicle-pictures/$pictureId/$size'
+      preLoaderRoute: typeof VehiclePicturesPictureIdSizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -317,6 +338,7 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyEmailRoute: VerifyEmailRoute,
   RegisterVerifyRoute: RegisterVerifyRoute,
   RegisterIndexRoute: RegisterIndexRoute,
+  VehiclePicturesPictureIdSizeRoute: VehiclePicturesPictureIdSizeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

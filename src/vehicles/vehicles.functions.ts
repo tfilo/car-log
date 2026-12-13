@@ -7,12 +7,14 @@ import type { SessionUser } from '../auth/auth.types';
 import { readSessionUser } from '../auth/session-cookie.server';
 import { wallClockNow } from '../date-time.server';
 import { VehiclesError, VehiclesErrorCode, isVehiclesError } from './vehicles.errors';
-import { vehicleIdSchema, vehicleSchema, vehicleUpdateSchema } from './vehicles.schema';
+import { parseVehiclePictureUpload, vehicleIdSchema, vehicleSchema, vehicleUpdateSchema } from './vehicles.schema';
 import {
     createVehicle,
     deleteVehicle,
     getVehicle,
     listVehicles,
+    removeVehiclePicture,
+    setVehiclePicture,
     updateVehicle,
     type VehicleDetail,
     type VehicleListItem
@@ -56,4 +58,19 @@ export const deleteVehicleFn = createServerFn({ method: 'POST' })
     .validator(vehicleIdSchema)
     .handler(({ data }): Promise<VehiclesResult<void>> =>
         toResult(isVehiclesError, async () => deleteVehicle(await requireOwner(), data.vehicleId))
+    );
+
+export const uploadVehiclePictureFn = createServerFn({ method: 'POST' })
+    .validator(parseVehiclePictureUpload)
+    .handler(({ data }): Promise<VehiclesResult<void>> =>
+        toResult(isVehiclesError, async () => {
+            const owner = await requireOwner();
+            await setVehiclePicture(owner, data.vehicleId, data.picture, wallClockNow());
+        })
+    );
+
+export const removeVehiclePictureFn = createServerFn({ method: 'POST' })
+    .validator(vehicleIdSchema)
+    .handler(({ data }): Promise<VehiclesResult<void>> =>
+        toResult(isVehiclesError, async () => removeVehiclePicture(await requireOwner(), data.vehicleId, wallClockNow()))
     );
