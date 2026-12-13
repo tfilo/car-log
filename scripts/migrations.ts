@@ -1,7 +1,9 @@
 // Creates Prisma migrations and checks them against the schema, with no prompts, so agents can run it too.
 //   node scripts/migrations.ts create <name>   (npm run db:migration -- <name>)
 //   node scripts/migrations.ts check           (npm run db:check)
-// Both compare `prisma/migrations` with `prisma/schema.prisma`, which needs the shadow database from prisma.config.ts.
+//   node scripts/migrations.ts shadow          (before `prisma migrate dev` in npm run db:migrate)
+// Comparing `prisma/migrations` with `prisma/schema.prisma` needs the shadow database from prisma.config.ts;
+// every command first creates it when it is missing.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -9,7 +11,7 @@ import pg from 'pg';
 // Also loads .env, as the Prisma CLI does.
 import prismaConfig from '../prisma.config.ts';
 
-const prisma = path.join('node_modules', '.bin', 'prisma');
+const prismaCli = path.join('node_modules', '.bin', 'prisma');
 const migrationsPath = prismaConfig.migrations?.path ?? 'prisma/migrations';
 const schemaPath = prismaConfig.schema ?? 'prisma/schema.prisma';
 const shadowDatabaseUrl = prismaConfig.datasource?.shadowDatabaseUrl;
@@ -33,7 +35,7 @@ async function ensureShadowDatabase(url: string) {
         // 3D000: the database does not exist. Anything else (the server is down, a wrong password) is not ours to fix.
         if ((error as { code?: string }).code !== '3D000') {
             fail(
-                `Cannot connect to the shadow database ${redact(url)}: ${describe(error)}\nStart the services with \`npm run services:up\`.`
+                `Cannot connect to the shadow database ${redact(url)}: ${errorText(error)}\nStart the services with \`npm run services:up\`.`
             );
         }
     } finally {
@@ -51,8 +53,8 @@ async function ensureShadowDatabase(url: string) {
         console.error(`Created the shadow database ${name}.`);
     } catch (error) {
         fail(
-            `The shadow database ${name} does not exist and could not be created: ${describe(error)}\n` +
-                `Create it with \`docker compose exec postgres createdb -U carlog ${name}\`, or set SHADOW_DATABASE_URL.`
+            `The shadow database ${name} does not exist and could not be created: ${errorText(error)}\n` +
+                `Create it with \`docker compose exec postgres createdb -U ${decodeURIComponent(shadowUrl.username) || 'carlog'} ${name}\`, or set SHADOW_DATABASE_URL.`
         );
     } finally {
         await maintenance.end().catch(() => {});
@@ -60,7 +62,7 @@ async function ensureShadowDatabase(url: string) {
 }
 
 /** The error's message, or its code when it has none (a refused connection is an AggregateError with an empty message). */
-function describe(error: unknown) {
+function errorText(error: unknown) {
     const { message, code } = error as { message?: string; code?: string };
     return message || code || String(error);
 }
@@ -77,7 +79,7 @@ function redact(url: string) {
 /** The SQL that turns the database built by the migrations into the schema, or '' when they match. */
 function missingSql() {
     const result = spawnSync(
-        prisma,
+        prismaCli,
         ['migrate', 'diff', '--from-migrations', migrationsPath, '--to-schema', schemaPath, '--script', '--exit-code'],
         {
             encoding: 'utf8',
@@ -104,7 +106,7 @@ async function create(name: string | undefined) {
     }
     const sql = missingSql();
     if (!sql) {
-        fail('The migrations already match prisma/schema.prisma. Change the schema first; no migration was written.');
+        fail(`The migrations already match ${schemaPath}. Change the schema first; no migration was written.`);
     }
 
     const folder = path.join(migrationsPath, `${timestamp()}_${name}`);
@@ -120,7 +122,7 @@ async function create(name: string | undefined) {
         return;
     }
     console.log('Applying it to the development database (DATABASE_URL):');
-    const deploy = spawnSync(prisma, ['migrate', 'deploy'], { stdio: 'inherit' });
+    const deploy = spawnSync(prismaCli, ['migrate', 'deploy'], { stdio: 'inherit' });
     if (deploy.status !== 0) {
         fail(`The migration was written but not applied. Fix the problem above, then run \`npm run db:deploy\`.`);
     }
@@ -130,25 +132,29 @@ function check() {
     const sql = missingSql();
     if (sql) {
         fail(
-            'prisma/schema.prisma and prisma/migrations differ. Create the missing migration with ' +
+            `${schemaPath} and ${migrationsPath} differ. Create the missing migration with ` +
                 '`npm run db:migration -- <name>`. The migrations lack this SQL:\n\n' +
                 sql,
             2
         );
     }
-    console.log('The migrations match prisma/schema.prisma.');
+    console.log(`The migrations match ${schemaPath}.`);
 }
 
-const [command, ...args] = process.argv.slice(2);
-if (command !== 'create' && command !== 'check') {
-    fail('Usage: node scripts/migrations.ts create <name> | check');
+const commands = new Map<string, (name?: string) => void | Promise<void>>([
+    ['create', create],
+    ['check', check],
+    // Only the shadow database: `prisma migrate dev` uses it too once prisma.config.ts names it.
+    ['shadow', () => {}]
+]);
+
+const [command = '', name] = process.argv.slice(2);
+const run = commands.get(command);
+if (!run) {
+    fail('Usage: node scripts/migrations.ts create <name> | check | shadow');
 }
 if (!shadowDatabaseUrl) {
     fail('Set datasource.shadowDatabaseUrl in prisma.config.ts.');
 }
 await ensureShadowDatabase(shadowDatabaseUrl);
-if (command === 'create') {
-    await create(args[0]);
-} else {
-    check();
-}
+await run(name);
