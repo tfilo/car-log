@@ -12,7 +12,7 @@ services:
             - '5432:5432'
         volumes:
             - postgres-data:/var/lib/postgresql
-            # Creates the separate `carlog_test` (Vitest) and `carlog_e2e` (Playwright) databases.
+            # Creates the separate `carlog_test` (Vitest), `carlog_e2e` (Playwright) and `carlog_shadow` (Prisma) databases.
             - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
         healthcheck:
             test: ['CMD-SHELL', 'pg_isready -U carlog -d carlog']

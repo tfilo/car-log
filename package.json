@@ -33,7 +33,9 @@
         "services:up": "docker compose up -d --wait",
         "services:down": "docker compose down",
         "db:generate": "prisma generate",
-        "db:migrate": "prisma migrate dev",
+        "db:migrate": "node scripts/migrations.ts shadow && prisma migrate dev",
+        "db:migration": "node scripts/migrations.ts create",
+        "db:check": "node scripts/migrations.ts check",
         "db:deploy": "prisma migrate deploy",
         "prepare": "husky"
     },

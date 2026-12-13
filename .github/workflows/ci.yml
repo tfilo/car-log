@@ -48,6 +48,11 @@ jobs:
             - name: Start services
               run: npm run services:up
 
+            # Fails, and prints the missing SQL, when prisma/migrations does not build prisma/schema.prisma.
+            # The init script creates the shadow database it needs, because CI's database volume is new on every run.
+            - name: Check migrations match the schema
+              run: npm run db:check
+
             - name: Unit tests
               run: npm test
 
