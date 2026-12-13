@@ -59,16 +59,17 @@ export const vehicleUpdateSchema = vehicleIdSchema.extend(vehicleSchema.shape);
 export const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
 
 /**
- * The picture formats a User can upload, as browsers state them. The server checks the content again. HEIF is left
- * out: it may hold AVIF as well as HEIC, and only HEIC is decoded.
+ * The picture formats a User can upload, as browsers state them. Phone photos in HEIF may be named and typed either
+ * HEIC or HEIF, so both are offered. The server checks the content again: it decodes any HEIF that holds HEVC and
+ * refuses one that holds AVIF.
  */
-const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic'];
+const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 
-/** The file picker's hint: the same formats, plus the HEIC extension for browsers that know no type for it. */
-export const PICTURE_ACCEPT = [...PICTURE_TYPES, '.heic'].join(',');
+/** The file picker's hint: the same formats, plus the HEIC and HEIF extensions for browsers that know no type for them. */
+export const PICTURE_ACCEPT = [...PICTURE_TYPES, '.heic', '.heif'].join(',');
 
 /** A file a browser gives no type is judged by its name. Browsers that cannot show HEIC often do that. */
-const PICTURE_EXTENSION = /\.(jpe?g|png|webp|heic)$/i;
+const PICTURE_EXTENSION = /\.(jpe?g|png|webp|heic|heif)$/i;
 
 function isPictureFormat(file: File): boolean {
     return file.size > 0 && (file.type === '' ? PICTURE_EXTENSION.test(file.name) : PICTURE_TYPES.includes(file.type));
