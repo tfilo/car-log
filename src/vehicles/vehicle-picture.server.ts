@@ -1,0 +1,122 @@
+// The files of Vehicle profile pictures under UPLOAD_DIR, outside the public folder. Each picture is two WebP files
+// named after its picture id: `<id>-1200.webp` and `<id>-300.webp`. Only the vehicle services call this module; they
+// check who owns the Vehicle.
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import decodeHeic from 'heic-decode';
+import sharp, { type Metadata, type SharpOptions } from 'sharp';
+import { getEnv } from '../config/env.server';
+import { VehiclesError, VehiclesErrorCode } from './vehicles.errors';
+import { MAX_PICTURE_BYTES, type PictureSize } from './vehicles.schema';
+
+const WIDTH: Record<PictureSize, number> = { large: 1200, small: 300 };
+
+function pictureDir(): string {
+    return join(getEnv().uploadDir, 'vehicles');
+}
+
+function picturePath(pictureId: string, size: PictureSize): string {
+    return join(pictureDir(), `${pictureId}-${WIDTH[size]}.webp`);
+}
+
+/** sharp's own default limit, also applied to HEIC photos, which are decoded before sharp sees them. */
+const MAX_PIXELS = 0x3fff * 0x3fff;
+
+/** A picture sharp can read: the uploaded bytes, or the pixels of a decoded HEIC photo. */
+type Decoded = { input: Buffer | Uint8ClampedArray; options: SharpOptions };
+
+function unsupported(): VehiclesError {
+    return new VehiclesError(VehiclesErrorCode.PICTURE_UNSUPPORTED);
+}
+
+/**
+ * Recognises the upload by its content, whatever its name or stated type says. JPEG, PNG and WebP go to sharp as they
+ * are. A HEIC photo (HEIF with HEVC) is decoded first, because sharp's prebuilt binaries cannot decode HEVC; the
+ * decoder applies its rotation and mirroring and returns bare pixels, so no metadata survives.
+ */
+async function decode(upload: Buffer): Promise<Decoded> {
+    let metadata: Metadata;
+    try {
+        // sharp refuses an empty buffer as soon as it is given one, so this awaits inside the try.
+        metadata = await sharp(upload).metadata();
+    } catch {
+        throw unsupported();
+    }
+    if (metadata.width * metadata.height > MAX_PIXELS) {
+        throw unsupported();
+    }
+    if (metadata.format === 'jpeg' || metadata.format === 'png' || metadata.format === 'webp') {
+        return { input: upload, options: { failOn: 'warning', limitInputPixels: MAX_PIXELS } };
+    }
+    if (metadata.format === 'heif' && metadata.compression === 'hevc') {
+        let heic: Awaited<ReturnType<typeof decodeHeic>>;
+        try {
+            heic = await decodeHeic({ buffer: upload });
+        } catch {
+            throw unsupported();
+        }
+        const { width, height, data } = heic;
+        return { input: data, options: { raw: { width, height, channels: 4 }, limitInputPixels: MAX_PIXELS } };
+    }
+    throw unsupported();
+}
+
+/**
+ * The picture turned upright to match its EXIF Orientation and resized to `width`, as WebP. sharp writes no metadata
+ * unless asked to, so EXIF (GPS included), XMP and ICC profiles are all dropped.
+ */
+async function toWebp({ input, options }: Decoded, width: number): Promise<Buffer> {
+    try {
+        return await sharp(input, options).autoOrient().resize({ width }).webp().toBuffer();
+    } catch {
+        // The file looked like a supported picture, but its pixels are broken or cut off.
+        throw unsupported();
+    }
+}
+
+/**
+ * Processes an uploaded picture and stores both sizes under a new picture id, which it returns. Refuses a file larger
+ * than 10 MB, and anything that is not a readable JPEG, PNG, WebP or HEIC picture.
+ */
+export async function storePicture(upload: Buffer): Promise<string> {
+    if (upload.length > MAX_PICTURE_BYTES) {
+        throw new VehiclesError(VehiclesErrorCode.PICTURE_TOO_LARGE);
+    }
+    const decoded = await decode(upload);
+    const [large, small] = await Promise.all([toWebp(decoded, WIDTH.large), toWebp(decoded, WIDTH.small)]);
+    const pictureId = randomUUID();
+    await mkdir(pictureDir(), { recursive: true });
+    await writeFile(picturePath(pictureId, 'large'), large);
+    await writeFile(picturePath(pictureId, 'small'), small);
+    return pictureId;
+}
+
+/** One size of a stored picture, as WebP bytes, or null when its file is gone: the picture was just replaced or removed. */
+export async function readPicture(pictureId: string, size: PictureSize): Promise<Buffer | null> {
+    try {
+        return await readFile(picturePath(pictureId, size));
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+            return null;
+        }
+        throw error;
+    }
+}
+
+/**
+ * Deletes the files of each picture. It runs after the database no longer refers to them, so a file that cannot be
+ * deleted is logged and left behind rather than failing an operation that has already succeeded.
+ */
+export async function deletePictures(pictureIds: (string | null)[]): Promise<void> {
+    const paths = pictureIds
+        .filter((pictureId) => pictureId !== null)
+        .flatMap((pictureId) => [picturePath(pictureId, 'large'), picturePath(pictureId, 'small')]);
+    await Promise.all(
+        paths.map((path) =>
+            rm(path, { force: true }).catch((error: unknown) => {
+                console.error(`Could not delete the picture file ${path}`, error);
+            })
+        )
+    );
+}

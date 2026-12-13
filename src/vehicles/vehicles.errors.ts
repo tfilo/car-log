@@ -5,7 +5,13 @@ export const VehiclesErrorCode = {
     /** No Vehicle with that id belongs to the User: it was deleted, or it is someone else's. */
     VEHICLE_NOT_FOUND: 'VEHICLE_NOT_FOUND',
     /** A Fuel the change removes from the Vehicle is used by one of its Refuelings. */
-    FUEL_IN_USE: 'FUEL_IN_USE'
+    FUEL_IN_USE: 'FUEL_IN_USE',
+    /** No picture with that id belongs to one of the User's Vehicles: it was replaced or removed, or it is someone else's. */
+    PICTURE_NOT_FOUND: 'PICTURE_NOT_FOUND',
+    /** The uploaded picture is larger than 10 MB. */
+    PICTURE_TOO_LARGE: 'PICTURE_TOO_LARGE',
+    /** The upload is not a readable JPEG, PNG, WebP or HEIC picture. */
+    PICTURE_UNSUPPORTED: 'PICTURE_UNSUPPORTED'
 } as const;
 
 export type VehiclesErrorCode = (typeof VehiclesErrorCode)[keyof typeof VehiclesErrorCode];

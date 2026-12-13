@@ -55,6 +55,37 @@ export const vehicleSchema = z.object({
 /** New details for one of the User's Vehicles. */
 export const vehicleUpdateSchema = vehicleIdSchema.extend(vehicleSchema.shape);
 
+/** The largest picture a User can upload: 10 MB. */
+export const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
+
+/** The picture formats a User can upload, as browsers state them. The server checks the content again. */
+const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+
+/** The file picker's hint: the same formats, plus the HEIC extensions for browsers that know no type for them. */
+export const PICTURE_ACCEPT = [...PICTURE_TYPES, '.heic', '.heif'].join(',');
+
+/** A file a browser gives no type is judged by its name. Browsers that cannot show HEIC often do that. */
+const PICTURE_EXTENSION = /\.(jpe?g|png|webp|heic|heif)$/i;
+
+function isPictureFormat(file: File): boolean {
+    return file.size > 0 && (file.type === '' ? PICTURE_EXTENSION.test(file.name) : PICTURE_TYPES.includes(file.type));
+}
+
+/**
+ * A picture the User picked for a Vehicle: JPEG, PNG, WebP or HEIC, up to 10 MB. Only the file's stated type, name and
+ * size are checked here; the vehicle services read its content and refuse anything else in the same words.
+ */
+export const pictureFileSchema = z
+    .instanceof(File, { error: translated('validation.vehicle.picture.required') })
+    .refine((file) => file.size <= MAX_PICTURE_BYTES, { error: translated('validation.vehicle.picture.tooLarge') })
+    .refine(isPictureFormat, { error: translated('validation.vehicle.picture.unsupported') });
+
+/** One size of a Vehicle's picture, as the picture route names it: for the edit page, or for the Vozidlá cards. */
+export const vehiclePictureParamsSchema = z.object({ pictureId: z.uuid(), size: z.enum(['large', 'small']) });
+
+/** The two stored sizes of a picture: 1200 px wide for the edit page, and 300 px wide for the Vozidlá cards. */
+export type PictureSize = z.output<typeof vehiclePictureParamsSchema>['size'];
+
 /** A Vehicle's details as the form holds them and the server functions receive them. */
 export type VehicleFormValues = z.input<typeof vehicleSchema>;
 /** A Vehicle's details after validation: trimmed, with none (null) for each empty optional field. */

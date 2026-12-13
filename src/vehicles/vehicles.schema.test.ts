@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { vehicleIdSchema, vehicleSchema, vehicleUpdateSchema } from './vehicles.schema';
+import { pictureFileSchema, vehicleIdSchema, vehicleSchema, vehicleUpdateSchema } from './vehicles.schema';
 
 const REQUIRED = 'Toto pole je povinné.';
 const FUEL_REQUIRED = 'Vyberte aspoň jedno palivo.';
@@ -130,5 +130,62 @@ describe('vehicleIdSchema', () => {
         expect(vehicleIdSchema.safeParse({ vehicleId }).error?.issues).toMatchObject([
             { path: ['vehicleId'], message: INVALID_VEHICLE_ID }
         ]);
+    });
+});
+
+describe('pictureFileSchema', () => {
+    const PICTURE_REQUIRED = 'Vyberte fotografiu.';
+    const PICTURE_TOO_LARGE = 'Fotografia môže mať najviac 10 MB.';
+    const PICTURE_UNSUPPORTED = 'Vyberte fotografiu vo formáte JPEG, PNG, WebP alebo HEIC.';
+    const TEN_MB = 10 * 1024 * 1024;
+
+    function file(name: string, type: string, size = 1000) {
+        return new File([new Uint8Array(size)], name, { type });
+    }
+
+    function messagesOf(value: unknown) {
+        return pictureFileSchema.safeParse(value).error?.issues.map(({ message }) => message);
+    }
+
+    it.each([
+        ['photo.jpg', 'image/jpeg'],
+        ['photo.JPEG', 'image/jpeg'],
+        ['photo.png', 'image/png'],
+        ['photo.webp', 'image/webp'],
+        ['IMG_0001.HEIC', 'image/heic'],
+        ['IMG_0001.heif', 'image/heif'],
+        // Browsers that cannot show HEIC often give it no type at all; its name still says what it is.
+        ['IMG_0001.heic', '']
+    ])('accepts %s (%s)', (name, type) => {
+        expect(messagesOf(file(name, type))).toBeUndefined();
+    });
+
+    it('accepts a picture of exactly 10 MB', () => {
+        expect(messagesOf(file('photo.jpg', 'image/jpeg', TEN_MB))).toBeUndefined();
+    });
+
+    it('refuses a picture one byte over 10 MB', () => {
+        expect(messagesOf(file('photo.jpg', 'image/jpeg', TEN_MB + 1))).toEqual([PICTURE_TOO_LARGE]);
+    });
+
+    it.each([
+        ['animation.gif', 'image/gif'],
+        ['scan.tiff', 'image/tiff'],
+        ['photo.avif', 'image/avif'],
+        ['document.pdf', 'application/pdf'],
+        ['notes.txt', 'text/plain'],
+        ['photo.jpg.exe', ''],
+        ['photo', ''],
+        ['photo.png', 'text/html']
+    ])('refuses %s (%s) as an unsupported format', (name, type) => {
+        expect(messagesOf(file(name, type))).toEqual([PICTURE_UNSUPPORTED]);
+    });
+
+    it('refuses an empty file as an unsupported format', () => {
+        expect(messagesOf(file('photo.jpg', 'image/jpeg', 0))).toEqual([PICTURE_UNSUPPORTED]);
+    });
+
+    it.each([null, undefined, 'photo.jpg', {}])('asks for a picture when given %s', (value) => {
+        expect(messagesOf(value)).toEqual([PICTURE_REQUIRED]);
     });
 });

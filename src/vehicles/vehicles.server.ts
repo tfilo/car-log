@@ -3,8 +3,9 @@ import { db } from '../db.server';
 import { fromDbDate, toDbDate, toDbDateTime } from '../date-time.server';
 import type { Fuel, Prisma } from '../generated/prisma/client';
 import { FUELS } from './fuel';
+import { deletePictures, readPicture, storePicture } from './vehicle-picture.server';
 import { VehiclesError, VehiclesErrorCode } from './vehicles.errors';
-import type { VehicleInput } from './vehicles.schema';
+import type { PictureSize, VehicleInput } from './vehicles.schema';
 
 // Every query here is limited to the acting User's own Vehicles. Nobody else, an Admin included, can see or change them.
 
@@ -15,6 +16,8 @@ export type VehicleListItem = {
     model: string;
     licensePlate: string | null;
     fuels: Fuel[];
+    /** The Vehicle's profile picture, or null for none. */
+    pictureId: string | null;
 };
 
 /** Fuels in the order of the fixed list, whatever order the database returns them in. */
@@ -32,7 +35,7 @@ const byName = new Intl.Collator('en', { sensitivity: 'base' });
 export async function listVehicles(actor: SessionUser): Promise<VehicleListItem[]> {
     const vehicles = await db.vehicle.findMany({
         where: { userId: actor.id },
-        select: { id: true, manufacturer: true, model: true, licensePlate: true, fuels: { select: { fuel: true } } },
+        select: { id: true, manufacturer: true, model: true, licensePlate: true, pictureId: true, fuels: { select: { fuel: true } } },
         // uuidv7 ids grow with time; the database's own collation would put Š after Z, so names are sorted below.
         orderBy: { id: 'asc' }
     });
@@ -68,7 +71,7 @@ export async function createVehicle(actor: SessionUser, input: VehicleInput, now
 }
 
 /** Every detail of one Vehicle, as its edit page shows them. */
-export type VehicleDetail = VehicleInput & { id: string };
+export type VehicleDetail = VehicleInput & { id: string; pictureId: string | null };
 
 /** One of the User's Vehicles. Someone else's is refused as if it did not exist. */
 export async function getVehicle(actor: SessionUser, vehicleId: string): Promise<VehicleDetail> {
@@ -82,6 +85,7 @@ export async function getVehicle(actor: SessionUser, vehicleId: string): Promise
             licensePlate: true,
             vin: true,
             colour: true,
+            pictureId: true,
             fuels: { select: { fuel: true } }
         }
     });
@@ -125,10 +129,65 @@ export async function updateVehicle(actor: SessionUser, vehicleId: string, input
     });
 }
 
-/** Deletes one of the User's Vehicles and, through the database's cascading deletes, everything that belongs to it. */
+/**
+ * Deletes one of the User's Vehicles and, through the database's cascading deletes, everything that belongs to it.
+ * Its picture files are deleted once the Vehicle is gone.
+ */
 export async function deleteVehicle(actor: SessionUser, vehicleId: string): Promise<void> {
-    const { count } = await db.vehicle.deleteMany({ where: { id: vehicleId, userId: actor.id } });
-    if (count === 0) {
+    const deleted = await db.$queryRaw<{ pictureId: string | null }[]>`
+        DELETE FROM "Vehicle" WHERE id = ${vehicleId}::uuid AND "userId" = ${actor.id}::uuid RETURNING "pictureId"`;
+    if (deleted.length === 0) {
         throw new VehiclesError(VehiclesErrorCode.VEHICLE_NOT_FOUND);
     }
+    await deletePictures(deleted.map(({ pictureId }) => pictureId));
+}
+
+/**
+ * Points one of the User's Vehicles at `pictureId` (null for none), and returns the picture it had before.
+ * Someone else's Vehicle is refused as if it did not exist.
+ */
+async function swapPicture(actor: SessionUser, vehicleId: string, pictureId: string | null, now: string): Promise<string | null> {
+    return db.$transaction(async (tx) => {
+        const [vehicle] = await tx.$queryRaw<{ pictureId: string | null }[]>`
+            SELECT "pictureId" FROM "Vehicle" WHERE id = ${vehicleId}::uuid AND "userId" = ${actor.id}::uuid FOR UPDATE`;
+        if (!vehicle) {
+            throw new VehiclesError(VehiclesErrorCode.VEHICLE_NOT_FOUND);
+        }
+        await tx.vehicle.update({ where: { id: vehicleId }, data: { pictureId, updatedAt: toDbDateTime(now) } });
+        return vehicle.pictureId;
+    });
+}
+
+/**
+ * Sets the profile picture of one of the User's Vehicles: the upload is turned upright, stripped of all metadata and
+ * stored as WebP 1200 px and 300 px wide. The files of the picture it replaces are deleted.
+ */
+export async function setVehiclePicture(actor: SessionUser, vehicleId: string, upload: Buffer, now: string): Promise<void> {
+    const pictureId = await storePicture(upload);
+    let previous: string | null;
+    try {
+        previous = await swapPicture(actor, vehicleId, pictureId, now);
+    } catch (error) {
+        await deletePictures([pictureId]);
+        throw error;
+    }
+    await deletePictures([previous]);
+}
+
+/** Removes the profile picture of one of the User's Vehicles and deletes its files. */
+export async function removeVehiclePicture(actor: SessionUser, vehicleId: string, now: string): Promise<void> {
+    await deletePictures([await swapPicture(actor, vehicleId, null, now)]);
+}
+
+/**
+ * One size of a picture of one of the User's Vehicles, as WebP bytes. A picture of someone else's Vehicle, or one that
+ * is no longer any Vehicle's, is refused as if it did not exist.
+ */
+export async function readVehiclePicture(actor: SessionUser, pictureId: string, size: PictureSize): Promise<Buffer> {
+    const vehicle = await db.vehicle.findFirst({ where: { pictureId, userId: actor.id }, select: { id: true } });
+    const picture = vehicle ? await readPicture(pictureId, size) : null;
+    if (!picture) {
+        throw new VehiclesError(VehiclesErrorCode.PICTURE_NOT_FOUND);
+    }
+    return picture;
 }

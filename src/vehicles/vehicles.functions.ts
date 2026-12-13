@@ -13,6 +13,8 @@ import {
     deleteVehicle,
     getVehicle,
     listVehicles,
+    removeVehiclePicture,
+    setVehiclePicture,
     updateVehicle,
     type VehicleDetail,
     type VehicleListItem
@@ -56,4 +58,35 @@ export const deleteVehicleFn = createServerFn({ method: 'POST' })
     .validator(vehicleIdSchema)
     .handler(({ data }): Promise<VehiclesResult<void>> =>
         toResult(isVehiclesError, async () => deleteVehicle(await requireOwner(), data.vehicleId))
+    );
+
+/**
+ * The FormData of a picture upload: the Vehicle's id and the file. Its size and format are left to the vehicle services,
+ * which refuse a wrong one with a code the page translates.
+ */
+function vehiclePictureUpload(data: unknown): { vehicleId: string; picture: File } {
+    if (!(data instanceof FormData)) {
+        throw new Error('Expected FormData');
+    }
+    const { vehicleId } = vehicleIdSchema.parse({ vehicleId: data.get('vehicleId') });
+    const picture = data.get('picture');
+    if (!(picture instanceof File)) {
+        throw new Error('Expected a picture file');
+    }
+    return { vehicleId, picture };
+}
+
+export const uploadVehiclePictureFn = createServerFn({ method: 'POST' })
+    .validator(vehiclePictureUpload)
+    .handler(({ data }): Promise<VehiclesResult<void>> =>
+        toResult(isVehiclesError, async () => {
+            const owner = await requireOwner();
+            await setVehiclePicture(owner, data.vehicleId, Buffer.from(await data.picture.arrayBuffer()), wallClockNow());
+        })
+    );
+
+export const removeVehiclePictureFn = createServerFn({ method: 'POST' })
+    .validator(vehicleIdSchema)
+    .handler(({ data }): Promise<VehiclesResult<void>> =>
+        toResult(isVehiclesError, async () => removeVehiclePicture(await requireOwner(), data.vehicleId, wallClockNow()))
     );

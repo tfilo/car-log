@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails } from './maildev';
@@ -51,4 +52,51 @@ test('a User adds a Vehicle and sees its card, edits it from the card and delete
     await page.getByTestId('vehicles-delete-modal_confirm').click();
     await expect(page.getByTestId('vehicles-notice')).toContainText('Škoda Octavia Combi');
     await expect(page.getByTestId('vehicles-empty')).toBeVisible();
+});
+
+test('a User gives a Vehicle a HEIC picture, sees it on its card, replaces it and removes it; nobody else can load it', async ({
+    page,
+    baseURL,
+    browser
+}) => {
+    await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
+    await submitLogin(page, 'jana');
+    await page.getByTestId('header_menu_item_1').click();
+    await page.getByTestId('vehicles-add').click();
+    await page.getByTestId('vehicle-manufacturer').fill('Škoda');
+    await page.getByTestId('vehicle-model').fill('Octavia');
+    await page.getByTestId('vehicle-fuels').click();
+    await page.getByTestId('vehicle-fuels_option_DIESEL_btn').click();
+    await page.getByTestId('vehicle-submit').click();
+    await vehicleCard(page, 'Škoda Octavia').click();
+    await expect(page.getByTestId('vehicle-picture-none')).toBeVisible();
+
+    await page.getByTestId('vehicle-picture-file_hidden-input').setInputFiles(join(import.meta.dirname, '../test/fixtures/vehicle.heic'));
+    await page.getByTestId('vehicle-picture-submit').click();
+    await expect(page.getByTestId('vehicle-picture-notice')).toHaveText('Fotografia bola uložená.');
+    const picture = page.getByTestId('vehicle-picture');
+    await expect(picture).toHaveJSProperty('naturalWidth', 1200);
+    const firstUrl = await picture.getAttribute('src');
+
+    // Someone who is not logged in is refused the picture.
+    const stranger = await browser.newContext({ baseURL });
+    expect((await stranger.request.get(firstUrl!)).status()).toBe(401);
+    await stranger.close();
+
+    await page.getByTestId('vehicle-picture-file_hidden-input').setInputFiles(join(import.meta.dirname, '../test/fixtures/vehicle.heic'));
+    await page.getByTestId('vehicle-picture-submit').click();
+    await expect(picture).not.toHaveAttribute('src', firstUrl!);
+    expect((await page.request.get(firstUrl!)).status()).toBe(404);
+    const secondUrl = await picture.getAttribute('src');
+
+    await page.getByTestId('vehicle-edit_back').click();
+    const card = vehicleCard(page, 'Škoda Octavia');
+    await expect(card.locator('[style*="vehicle-pictures"]')).toHaveCount(1);
+    await card.click();
+
+    await page.getByRole('button', { name: 'Odstrániť fotografiu' }).click();
+    await page.getByTestId('vehicle-picture-remove-modal_confirm').click();
+    await expect(page.getByTestId('vehicle-picture-notice')).toHaveText('Fotografia bola odstránená.');
+    await expect(page.getByTestId('vehicle-picture-none')).toBeVisible();
+    expect((await page.request.get(secondUrl!)).status()).toBe(404);
 });

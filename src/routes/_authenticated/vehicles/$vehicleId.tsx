@@ -6,6 +6,7 @@ import { FormError } from '../../../components/form-error';
 import { runAction } from '../../../run-action';
 import { VehicleForm } from '../../../vehicles/vehicle-form';
 import { vehicleFormValues } from '../../../vehicles/vehicle-form-values';
+import { VehiclePictureForm } from '../../../vehicles/vehicle-picture-form';
 import { vehiclesErrorKey } from '../../../vehicles/vehicles-error-key';
 import { VehiclesErrorCode } from '../../../vehicles/vehicles.errors';
 import { getVehicleFn, updateVehicleFn } from '../../../vehicles/vehicles.functions';
@@ -35,14 +36,22 @@ function EditVehiclePage() {
             onBack={backToList}
         >
             {result.ok ? (
-                <VehicleForm
-                    key={vehicleId}
-                    defaultValues={vehicleFormValues(result.value)}
-                    submitLabel={t('vehicles.editPage.submit')}
-                    save={(values) => runAction(() => updateVehicleFn({ data: { vehicleId, ...values } }))}
-                    onSaved={backToList}
-                    onCancel={() => void backToList()}
-                />
+                <>
+                    <VehicleForm
+                        key={vehicleId}
+                        defaultValues={vehicleFormValues(result.value)}
+                        submitLabel={t('vehicles.editPage.submit')}
+                        save={(values) => runAction(() => updateVehicleFn({ data: { vehicleId, ...values } }))}
+                        onSaved={backToList}
+                        onCancel={() => void backToList()}
+                    />
+                    <VehiclePictureForm
+                        key={`picture-${vehicleId}`}
+                        vehicleId={vehicleId}
+                        vehicleName={`${result.value.manufacturer} ${result.value.model}`}
+                        pictureId={result.value.pictureId}
+                    />
+                </>
             ) : (
                 <FormError
                     data-testid='vehicle-edit-error'
