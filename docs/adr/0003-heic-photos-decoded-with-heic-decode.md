@@ -18,4 +18,5 @@ A **Vehicle's** profile picture may be a HEIC photo, the default format of iPhon
 - Several HEIC uploads at the same moment each need that memory. The server needs about 1 GB free for each one running at once.
 - WebAssembly decoding is slower than native libvips. That is acceptable for one picture per **Vehicle**.
 - heic-decode uses the first top-level image libheif lists in the file. A photo that holds several images (a burst, for example) keeps only that one.
+- Phones and browsers name these photos `.heic` or `.heif` and type them `image/heic` or `image/heif`. The form accepts all four, and the server decides from the content: HEIF holding HEVC is decoded.
 - AVIF uploads are refused, like any other format outside JPEG, PNG, WebP and HEIC.
