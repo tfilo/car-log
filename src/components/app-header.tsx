@@ -1,6 +1,6 @@
 import { useRouteContext, useRouter, useRouterState } from '@tanstack/react-router';
 import { Header, type MenuItem } from '@tfilo/tope-ui';
-import { HomeIcon, TruckIcon, UsersIcon } from '@heroicons/react/16/solid';
+import { BeakerIcon, HomeIcon, TruckIcon, UsersIcon } from '@heroicons/react/16/solid';
 import { useTranslation } from 'react-i18next';
 import { logoutFn } from '../auth/auth.functions';
 import { Role } from '../generated/prisma/enums';
@@ -11,6 +11,8 @@ export function AppHeader() {
     const router = useRouter();
     const user = useRouteContext({ from: '__root__', select: (context) => context.user });
     const pathname = useRouterState({ select: (state) => state.location.pathname });
+    // The selected Vehicle, kept when moving between the pages that share it.
+    const vehicleId = useRouterState({ select: (state) => state.location.search.vehicleId });
 
     if (!user) {
         return null;
@@ -23,7 +25,13 @@ export function AppHeader() {
             active: pathname === '/',
             onClick: () => router.navigate({ to: '/' })
         },
-        // Tankovanie, Výdavky and Štatistiky come between Nástenka and Vozidlá once they exist.
+        {
+            label: t('navigation.refuelings'),
+            icon: BeakerIcon,
+            active: pathname.startsWith('/refuelings'),
+            onClick: () => router.navigate({ to: '/refuelings', search: { vehicleId } })
+        },
+        // Výdavky and Štatistiky come between Tankovanie and Vozidlá once they exist.
         {
             label: t('navigation.vehicles'),
             icon: TruckIcon,

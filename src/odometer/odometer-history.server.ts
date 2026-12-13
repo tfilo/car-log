@@ -1,0 +1,60 @@
+// The odometer history of a Vehicle: every record that has an Odometer reading, ordered by date and time. A later record
+// never has a lower reading. Today that is the Vehicle's Refuelings; Expenses with a reading join the `history` query
+// below as another `UNION ALL` branch, with their own kind, and are then checked against Refuelings and the other way round.
+import { Prisma } from '../generated/prisma/client';
+
+/** The kinds of record in an odometer history. */
+export const OdometerRecordKind = {
+    REFUELING: 'REFUELING'
+} as const;
+
+export type OdometerRecordKind = (typeof OdometerRecordKind)[keyof typeof OdometerRecordKind];
+
+/** A record in the history, as an odometer conflict names it: what it is, when it was made, and its reading. */
+export type OdometerRecord = { kind: OdometerRecordKind; dateTime: string; odometer: number };
+
+/**
+ * Why a reading does not fit the history: it is lower than an earlier record (`TOO_LOW`, the reading must be at least
+ * the record's) or higher than a later one (`TOO_HIGH`, it must be at most the record's).
+ */
+export type OdometerConflict = { bound: 'TOO_LOW' | 'TOO_HIGH'; record: OdometerRecord };
+
+/** A record of the Vehicle's history that is being edited, so it is not compared with itself. */
+export type ExcludedRecord = { kind: OdometerRecordKind; id: string };
+
+/**
+ * Checks a reading made at a date and time against the Vehicle's odometer history: it must be at least the closest
+ * earlier record's and at most the closest later record's. A record at the same date and time counts as both, so it
+ * must have the same reading. Returns the conflict with the record that refuses it, or null when the reading fits.
+ *
+ * Run it in the transaction that writes the record, after locking the Vehicle (`lockOwnVehicle`), so two records
+ * written at once cannot together break the order. Deleting a record cannot break it, so deletes are not checked.
+ */
+export async function findOdometerConflict(
+    tx: Prisma.TransactionClient,
+    vehicleId: string,
+    reading: { dateTime: string; odometer: number },
+    exclude: ExcludedRecord | null
+): Promise<OdometerConflict | null> {
+    // Dates and times travel as wall-clock strings both ways (ADR-0001), so no `Date` and no time zone is involved.
+    const history = Prisma.sql`
+        WITH history AS (
+            SELECT ${OdometerRecordKind.REFUELING}::text AS kind, id, "dateTime", odometer FROM "Refueling" WHERE "vehicleId" = ${vehicleId}::uuid
+        )
+        SELECT kind, to_char("dateTime", 'YYYY-MM-DD"T"HH24:MI:SS') AS "dateTime", odometer FROM history
+        WHERE NOT (kind = ${exclude?.kind ?? ''}::text AND id::text = ${exclude?.id ?? ''}::text)`;
+    const dateTime = Prisma.sql`${reading.dateTime}::timestamp(0)`;
+
+    // In a consistent history the highest earlier reading is the closest earlier record's, and the lowest later one the
+    // closest later record's. Among equal readings, the record nearest in time is named.
+    const [higherEarlier] = await tx.$queryRaw<OdometerRecord[]>`${history}
+        AND "dateTime" <= ${dateTime} AND odometer > ${reading.odometer}
+        ORDER BY odometer DESC, history."dateTime" DESC LIMIT 1`;
+    if (higherEarlier) {
+        return { bound: 'TOO_LOW', record: higherEarlier };
+    }
+    const [lowerLater] = await tx.$queryRaw<OdometerRecord[]>`${history}
+        AND "dateTime" >= ${dateTime} AND odometer < ${reading.odometer}
+        ORDER BY odometer ASC, history."dateTime" ASC LIMIT 1`;
+    return lowerLater ? { bound: 'TOO_HIGH', record: lowerLater } : null;
+}

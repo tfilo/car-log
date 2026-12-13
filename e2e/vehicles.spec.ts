@@ -20,8 +20,8 @@ test('a User adds a Vehicle and sees its card, edits it from the card and delete
     await submitLogin(page, 'jana');
     await expect(page.getByTestId('dashboard_title')).toBeVisible();
 
-    await expect(page.getByTestId('header_menu_item_1')).toHaveAccessibleName('Vozidlá');
-    await page.getByTestId('header_menu_item_1').click();
+    await expect(page.getByTestId('header_menu_item_2')).toHaveAccessibleName('Vozidlá');
+    await page.getByTestId('header_menu_item_2').click();
     await expect(page.getByTestId('vehicles-empty')).toBeVisible();
 
     await page.getByTestId('vehicles-add').click();
@@ -61,7 +61,7 @@ test('a User gives a Vehicle a HEIC picture, sees it on its card, replaces it an
 }) => {
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await submitLogin(page, 'jana');
-    await page.getByTestId('header_menu_item_1').click();
+    await page.getByTestId('header_menu_item_2').click();
     await page.getByTestId('vehicles-add').click();
     await page.getByTestId('vehicle-manufacturer').fill('Škoda');
     await page.getByTestId('vehicle-model').fill('Octavia');

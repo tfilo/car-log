@@ -21,3 +21,18 @@ export function isCalendarDate(value: string): boolean {
     const [year, month, day] = match.slice(1).map(Number);
     return year >= FIRST_YEAR && year <= LAST_YEAR && month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month);
 }
+
+const WALL_CLOCK_DATE_TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})$/;
+
+/**
+ * Whether `value` is a real wall-clock date and time `YYYY-MM-DDTHH:mm:ss`, as the `dateTime` mode of `DateTimeInput`
+ * stores it: a calendar date as `isCalendarDate` checks it, and a time from 00:00:00 to 23:59:59 (ADR-0001).
+ */
+export function isWallClockDateTime(value: string): boolean {
+    const match = WALL_CLOCK_DATE_TIME.exec(value);
+    if (!match) {
+        return false;
+    }
+    const [hours, minutes, seconds] = match.slice(2).map(Number);
+    return isCalendarDate(match[1]) && hours <= 23 && minutes <= 59 && seconds <= 59;
+}
