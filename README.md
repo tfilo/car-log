@@ -10,25 +10,27 @@ Development and CI run on Linux and macOS only. Windows is not supported.
 
 Run scripts with `npm run <script>` from the repository root.
 
-| Script          | Description                                                     |
-| --------------- | --------------------------------------------------------------- |
-| `dev`           | Generate the Prisma client and start the development server     |
-| `build`         | Generate the Prisma client and build the application            |
-| `start`         | Start the production build (reads `.env` if present)            |
-| `typecheck`     | Generate the Prisma client and run the TypeScript compiler      |
-| `lint`          | Check ESLint rules across the repository                        |
-| `lint:fix`      | Fix ESLint issues across the repository                         |
-| `prettier`      | Check formatting across the repository                          |
-| `prettier:fix`  | Format every file in the repository                             |
-| `test`          | Run the Vitest unit and integration tests once                  |
-| `test:watch`    | Run the Vitest tests in watch mode                              |
-| `test:e2e`      | Build the app (unless `CI` is set) and run the Playwright tests |
-| `services:up`   | Start PostgreSQL and MailDev with Docker Compose                |
-| `services:down` | Stop the Compose services (data is kept)                        |
-| `db:generate`   | Generate the Prisma client into `src/generated/prisma`          |
-| `db:migrate`    | Create and apply a migration in development                     |
-| `db:deploy`     | Apply pending migrations (no new migrations are created)        |
-| `prepare`       | Configure Husky hooks                                           |
+| Script          | Description                                                                          |
+| --------------- | ------------------------------------------------------------------------------------ |
+| `dev`           | Generate the Prisma client and start the development server                          |
+| `build`         | Generate the Prisma client and build the application                                 |
+| `start`         | Start the production build (reads `.env` if present)                                 |
+| `typecheck`     | Generate the Prisma client and run the TypeScript compiler                           |
+| `lint`          | Check ESLint rules across the repository                                             |
+| `lint:fix`      | Fix ESLint issues across the repository                                              |
+| `prettier`      | Check formatting across the repository                                               |
+| `prettier:fix`  | Format every file in the repository                                                  |
+| `test`          | Run the Vitest unit and integration tests once                                       |
+| `test:watch`    | Run the Vitest tests in watch mode                                                   |
+| `test:e2e`      | Build the app (unless `CI` is set) and run the Playwright tests                      |
+| `services:up`   | Start PostgreSQL and MailDev with Docker Compose                                     |
+| `services:down` | Stop the Compose services (data is kept)                                             |
+| `db:generate`   | Generate the Prisma client into `src/generated/prisma`                               |
+| `db:migrate`    | Create and apply a migration with `prisma migrate dev` (interactive terminal only)   |
+| `db:migration`  | Create a migration from schema changes without prompts, then apply it in development |
+| `db:check`      | Fail, printing the missing SQL, when the migrations do not match the schema          |
+| `db:deploy`     | Apply pending migrations (no new migrations are created)                             |
+| `prepare`       | Configure Husky hooks                                                                |
 
 ### Main technologies
 
@@ -44,17 +46,18 @@ Run scripts with `npm run <script>` from the repository root.
 
 All configuration is read and validated in one place, `src/config/env.server.ts`. If a variable is missing or invalid, the server refuses to start and lists every problem. The check that `SMTP_USER` and `SMTP_PASSWORD` are set together runs only once every other variable is valid, so it can show up on a later start. For development, copy `.env.example` to `.env`; the dev server and `npm start` read it. In containers, set the variables in the environment.
 
-| Variable               | Required | Description                                                                                     | Example                                            |
-| ---------------------- | -------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `DATABASE_URL`         | yes      | PostgreSQL connection URL                                                                       | `postgresql://carlog:carlog@localhost:5432/carlog` |
-| `REGISTRATION_ENABLED` | yes      | `true` or `false`. Whether visitors can register on their own                                   | `true`                                             |
-| `APP_URL`              | yes      | Public base URL of the app, used to build links in emails                                       | `https://car-log.example.com`                      |
-| `SMTP_HOST`            | yes      | SMTP server host                                                                                | `smtp.example.com`                                 |
-| `SMTP_PORT`            | yes      | SMTP server port                                                                                | `587`                                              |
-| `SMTP_USER`            | no       | SMTP user name. Leave empty, together with `SMTP_PASSWORD`, for a server without authentication | `mailer`                                           |
-| `SMTP_PASSWORD`        | no       | SMTP password. Required when `SMTP_USER` is set                                                 | `secret`                                           |
-| `SMTP_FROM`            | yes      | Sender of all emails. Quote it in `.env` when it contains spaces or `<>`                        | `"Denník vozidla <noreply@example.com>"`           |
-| `UPLOAD_DIR`           | yes      | Directory for uploaded vehicle pictures, outside the public folder                              | `/data/uploads`                                    |
+| Variable               | Required | Description                                                                                                                                                   | Example                                                             |
+| ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `DATABASE_URL`         | yes      | PostgreSQL connection URL                                                                                                                                     | `postgresql://carlog:carlog@localhost:5432/carlog`                  |
+| `REGISTRATION_ENABLED` | yes      | `true` or `false`. Whether visitors can register on their own                                                                                                 | `true`                                                              |
+| `APP_URL`              | yes      | Public base URL of the app, used to build links in emails                                                                                                     | `https://car-log.example.com`                                       |
+| `SMTP_HOST`            | yes      | SMTP server host                                                                                                                                              | `smtp.example.com`                                                  |
+| `SMTP_PORT`            | yes      | SMTP server port                                                                                                                                              | `587`                                                               |
+| `SMTP_USER`            | no       | SMTP user name. Leave empty, together with `SMTP_PASSWORD`, for a server without authentication                                                               | `mailer`                                                            |
+| `SMTP_PASSWORD`        | no       | SMTP password. Required when `SMTP_USER` is set                                                                                                               | `secret`                                                            |
+| `SMTP_FROM`            | yes      | Sender of all emails. Quote it in `.env` when it contains spaces or `<>`                                                                                      | `"Denník vozidla <noreply@example.com>"`                            |
+| `UPLOAD_DIR`           | yes      | Directory for uploaded vehicle pictures, outside the public folder                                                                                            | `/data/uploads`                                                     |
+| `SHADOW_DATABASE_URL`  | no       | Empty database that `db:migration` and `db:check` replay migrations into. Not read by the app. Prisma empties it on every run, so never point it at real data | `postgresql://carlog:carlog@localhost:5432/carlog_shadow` (default) |
 
 > **Keep `REGISTRATION_ENABLED=true` for the first run.** The first User ever registered becomes the Admin. Once that Admin exists, you can turn Registration off and add other Users from the Používatelia page.
 
@@ -66,7 +69,7 @@ All configuration is read and validated in one place, `src/config/env.server.ts`
 
 `compose.yaml` runs the services the app needs for development and testing:
 
-- **PostgreSQL 19** on `localhost:5432` (user and password `carlog`). On first start it creates three databases: `carlog` for development, `carlog_test` for Vitest and `carlog_e2e` for Playwright.
+- **PostgreSQL 19** on `localhost:5432` (user and password `carlog`). On first start it creates four databases: `carlog` for development, `carlog_test` for Vitest, `carlog_e2e` for Playwright and `carlog_shadow`, the empty shadow database Prisma needs to compare the migrations with the schema.
 - **MailDev 2.2.1**: SMTP on `localhost:1025`, web UI and REST API on <http://localhost:1080>. Every email the app sends lands here.
 
 First run:
@@ -94,9 +97,9 @@ npm run test:e2e           # builds the app, starts it on port 3100 against carl
 
 Override the test databases with `TEST_DATABASE_URL` and `E2E_DATABASE_URL`, and MailDev with `MAILDEV_URL`. In Playwright tests, read emails with the helpers in `e2e/maildev.ts`.
 
-The databases are created only when the `postgres-data` volume is new. To start from scratch, run `docker compose down -v`.
+The databases are created only when the `postgres-data` volume is new. To start from scratch, run `docker compose down -v`. You don't need to for `carlog_shadow`: on an older volume, `db:migration` and `db:check` create it the first time they run.
 
-After changing `prisma/schema.prisma`, run `npm run db:migrate -- --name <change>` to create a migration. Every primary key uses `@default(dbgenerated("uuidv7()")) @db.Uuid`. Every date and time, system timestamps included, is `DateTime @db.Timestamp(0)` with no default, holding wall-clock time (ADR-0001); convert values with `toDbDateTime`/`fromDbDateTime` from `src/date-time.server.ts`.
+After changing `prisma/schema.prisma`, run `npm run db:migration -- <change>` to create a migration, where `<change>` is snake_case (for example `vehicle_picture`). It asks nothing, so agents can run it too. It writes Prisma's SQL to `prisma/migrations/<timestamp>_<change>/migration.sql`, refuses when the schema has nothing to migrate, and then applies the migration to the development database with `prisma migrate deploy` (with no `DATABASE_URL` it prints `npm run db:deploy` as the next step instead). Edit the SQL before committing when the change needs data moved, then check with `npm run db:check` that the migrations still build the schema. `npm run db:migrate -- --name <change>` (`prisma migrate dev`) still works, but only in an interactive terminal. Every primary key uses `@default(dbgenerated("uuidv7()")) @db.Uuid`. Every date and time, system timestamps included, is `DateTime @db.Timestamp(0)` with no default, holding wall-clock time (ADR-0001); convert values with `toDbDateTime`/`fromDbDateTime` from `src/date-time.server.ts`.
 
 ### CI/CD Pipeline
 
@@ -109,9 +112,10 @@ One job on Ubuntu with Node.js 26 runs these steps in order. Each check is its o
 3. **Format check:** `npm run prettier` over the whole repository.
 4. **Typecheck:** `npm run typecheck`.
 5. **Start services:** `npm run services:up` starts PostgreSQL and MailDev from `compose.yaml`, the same services used locally.
-6. **Unit tests:** `npm test` (Vitest against `carlog_test`).
-7. **Build:** `npm run build` with no `DATABASE_URL` and no `.env`, so a build that needs a database fails.
-8. **E2E:** `npm run test:e2e` (Playwright against `carlog_e2e` and MailDev). With `CI` set it serves the `.output` from the build step, so the tested build is the shipped build.
+6. **Migrations check:** `npm run db:check` replays `prisma/migrations` into `carlog_shadow` and fails when the result differs from `prisma/schema.prisma`, printing the SQL that is missing. It compares structure only, not data migrations.
+7. **Unit tests:** `npm test` (Vitest against `carlog_test`).
+8. **Build:** `npm run build` with no `DATABASE_URL` and no `.env`, so a build that needs a database fails.
+9. **E2E:** `npm run test:e2e` (Playwright against `carlog_e2e` and MailDev). With `CI` set it serves the `.output` from the build step, so the tested build is the shipped build.
 
 When the e2e step fails, the Playwright report and test results (traces included) are uploaded as the `playwright-report` artifact.
 
