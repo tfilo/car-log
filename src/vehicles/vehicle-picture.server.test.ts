@@ -139,6 +139,13 @@ function plainPicture(format: 'png' | 'webp' | 'gif' | 'tiff' | 'avif'): Promise
         .toBuffer();
 }
 
+/** A picture of one colour, `width` × `height` pixels. */
+function solidPicture(width: number, height: number, format: 'png' | 'jpeg' | 'webp'): Promise<Buffer> {
+    return sharp({ create: { width, height, channels: 3, background: { r: 30, g: 120, b: 200 } } })
+        .toFormat(format)
+        .toBuffer();
+}
+
 /**
  * An iPhone-style HEIC (HEVC) photo, made with libheif's `heif-enc --rotate-cw 90` from a 400 × 200 JPEG with a camera
  * make and a GPS position in its EXIF: it is stored 400 × 200 and shows as 200 × 400.
@@ -197,6 +204,35 @@ describe('accepted and refused uploads', () => {
         });
         expect((await getVehicle(jana, vehicleId)).pictureId).toBeNull();
         expect(await storedFiles()).toEqual([]);
+    });
+
+    it('accepts a picture of exactly 30 megapixels', async () => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana);
+
+        await setVehiclePicture(jana, vehicleId, asUpload(await solidPicture(6000, 5000, 'png')), NOW);
+
+        const large = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId), 'large')).metadata();
+        expect(large).toMatchObject({ width: 1200, height: 1000 });
+    });
+
+    it.each([
+        ['a PNG', () => solidPicture(6001, 5000, 'png')],
+        ['a JPEG', () => solidPicture(6001, 5000, 'jpeg')],
+        ['a WebP', () => solidPicture(5000, 6001, 'webp')],
+        // Decoding HEIC takes about 13 bytes a pixel, so it must be refused before it is decoded.
+        ['a HEIC', () => readFile(join(import.meta.dirname, '../../test/fixtures/over-30-megapixels.heic'))]
+    ])('refuses %s of just over 30 megapixels, and keeps the old picture', async (_, upload) => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana);
+        await setVehiclePicture(jana, vehicleId, asUpload(await phoneJpeg()), NOW);
+        const pictureId = await pictureOf(jana, vehicleId);
+
+        await expect(setVehiclePicture(jana, vehicleId, asUpload(await upload()), NOW)).rejects.toMatchObject({
+            code: VehiclesErrorCode.PICTURE_TOO_MANY_PIXELS
+        });
+        expect(await pictureOf(jana, vehicleId)).toBe(pictureId);
+        expect(await storedFiles()).toEqual(filesOf(pictureId));
     });
 
     it('refuses a file larger than 10 MB before reading it as a picture, and keeps the old picture', async () => {

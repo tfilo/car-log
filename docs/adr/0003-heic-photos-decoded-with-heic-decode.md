@@ -14,7 +14,7 @@ A **Vehicle's** profile picture may be a HEIC photo, the default format of iPhon
 
 ## Consequences
 
-- A HEIC photo is decoded fully into memory as RGBA, 4 bytes a pixel, before sharp sees it: about 200 MB for a 48-megapixel photo. Uploads stay limited to 10 MB, and to sharp's default limit of 0x3FFF × 0x3FFF pixels, which is checked before decoding.
+- A HEIC photo is decoded fully into memory before sharp sees it. Measured, that takes about 13 bytes a pixel: libheif's working memory plus the RGBA copy handed to sharp. A 29 KB HEIC of 121 megapixels needed 1.5 GB. So every picture, in any format, is limited to 30 megapixels as well as 10 MB. The limit is checked from the file's header before anything is decoded, and keeps one HEIC decode at about 400 MB. JPEG, PNG and WebP would cope with far more, because sharp does not hold the whole picture in memory, but one limit for every format is simpler to explain. It refuses the 48-megapixel photos that recent iPhones take in their highest-resolution mode, while their default 12 and 24 megapixel photos are accepted.
 - WebAssembly decoding is slower than native libvips. That is acceptable for one picture per **Vehicle**.
 - heic-decode uses the first top-level image libheif lists in the file. A photo that holds several images (a burst, for example) keeps only that one.
 - AVIF uploads are refused, like any other format outside JPEG, PNG, WebP and HEIC.

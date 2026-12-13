@@ -12,7 +12,11 @@ import { removeVehiclePictureFn, uploadVehiclePictureFn } from './vehicles.funct
 import { PICTURE_ACCEPT, pictureFileSchema } from './vehicles.schema';
 
 /** Refusals about the picked file itself, shown on the file field rather than below the form. */
-const FILE_REFUSALS: string[] = [VehiclesErrorCode.PICTURE_TOO_LARGE, VehiclesErrorCode.PICTURE_UNSUPPORTED];
+const FILE_REFUSALS: string[] = [
+    VehiclesErrorCode.PICTURE_TOO_LARGE,
+    VehiclesErrorCode.PICTURE_TOO_MANY_PIXELS,
+    VehiclesErrorCode.PICTURE_UNSUPPORTED
+];
 
 /**
  * The profile picture of a Vehicle on its edit page: the current picture, a form to upload a new one that replaces it,

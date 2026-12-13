@@ -20,8 +20,12 @@ function picturePath(pictureId: string, size: PictureSize): string {
     return join(pictureDir(), `${pictureId}-${WIDTH[size]}.webp`);
 }
 
-/** sharp's own default limit, also applied to HEIC photos, which are decoded before sharp sees them. */
-const MAX_PIXELS = 0x3fff * 0x3fff;
+/**
+ * The most pixels a picture may have: 30 megapixels. It is checked from the file's header, before any decoding, so a
+ * small file that claims a huge picture (a decompression bomb) costs nothing. Decoding a HEIC photo takes about
+ * 13 bytes a pixel (ADR 0003), so this keeps one at about 400 MB.
+ */
+const MAX_PIXELS = 30_000_000;
 
 /** A picture sharp can read: the uploaded bytes, or the pixels of a decoded HEIC photo. */
 type Decoded = { input: Buffer | Uint8ClampedArray; options: SharpOptions };
@@ -44,7 +48,7 @@ async function decode(upload: Buffer): Promise<Decoded> {
         throw unsupported();
     }
     if (metadata.width * metadata.height > MAX_PIXELS) {
-        throw unsupported();
+        throw new VehiclesError(VehiclesErrorCode.PICTURE_TOO_MANY_PIXELS);
     }
     if (metadata.format === 'jpeg' || metadata.format === 'png' || metadata.format === 'webp') {
         return { input: upload, options: { failOn: 'warning', limitInputPixels: MAX_PIXELS } };
@@ -77,7 +81,7 @@ async function toWebp({ input, options }: Decoded, width: number): Promise<Buffe
 
 /**
  * Processes an uploaded picture and stores both sizes under a new picture id, which it returns. Refuses a file larger
- * than 10 MB, and anything that is not a readable JPEG, PNG, WebP or HEIC picture.
+ * than 10 MB, a picture of more than 30 megapixels, and anything that is not a readable JPEG, PNG, WebP or HEIC picture.
  */
 export async function storePicture(upload: Blob): Promise<string> {
     // Checked before the file is copied into memory.
