@@ -2,6 +2,7 @@
     "appName": "Denník vozidla",
     "navigation": {
         "dashboard": "Nástenka",
+        "refuelings": "Tankovanie",
         "vehicles": "Vozidlá",
         "users": "Používatelia"
     },
@@ -65,6 +66,23 @@
                 "required": "Vyberte fotografiu.",
                 "tooLarge": "Fotografia môže mať najviac 10 MB.",
                 "unsupported": "Vyberte fotografiu vo formáte JPEG, PNG, WebP alebo HEIC."
+            }
+        },
+        "refueling": {
+            "id": {
+                "invalid": "Neplatný identifikátor tankovania."
+            },
+            "amount": {
+                "invalid": "Zadajte množstvo väčšie ako 0, najviac 99 999,999 s najviac 3 desatinnými miestami."
+            },
+            "totalCost": {
+                "invalid": "Zadajte sumu od 0 do 99 999 999,99 € s najviac 2 desatinnými miestami."
+            },
+            "odometer": {
+                "invalid": "Zadajte stav tachometra v celých km, najviac 9 999 999."
+            },
+            "dateTime": {
+                "invalid": "Zadajte platný dátum a čas v tvare DD.MM.RRRR HH:mm:ss."
             }
         }
     },
@@ -338,6 +356,72 @@
             "PICTURE_TOO_LARGE": "Fotografia môže mať najviac 10 MB.",
             "PICTURE_TOO_MANY_PIXELS": "Fotografia môže mať najviac 64 megapixelov. Zmenšite ju a skúste to znova.",
             "PICTURE_UNSUPPORTED": "Vyberte fotografiu vo formáte JPEG, PNG, WebP alebo HEIC.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        },
+        "selector": "Vozidlo"
+    },
+    "odometer": {
+        "record": {
+            "REFUELING": "tankovanie {{dateTime}}"
+        }
+    },
+    "refuelings": {
+        "title": "Tankovanie",
+        "add": "Pridať tankovanie",
+        "fuelFilter": "Palivo",
+        "allFuels": "Všetky palivá",
+        "empty": "Zatiaľ tu nie je žiadne tankovanie.",
+        "noVehicles": "Zatiaľ nemáte žiadne vozidlo. Najprv ho pridajte na stránke Vozidlá.",
+        "goToVehicles": "Prejsť na Vozidlá",
+        "columns": {
+            "dateTime": "Dátum a čas",
+            "fuel": "Palivo",
+            "amount": "Množstvo",
+            "totalCost": "Cena spolu",
+            "unitPrice": "Jednotková cena",
+            "odometer": "Stav tachometra",
+            "marks": "Označenie",
+            "actions": "Akcie"
+        },
+        "fullTank": "Plná nádrž",
+        "missed": "Vynechané tankovanie",
+        "form": {
+            "fuel": "Palivo",
+            "amount": "Množstvo ({{unit}})",
+            "totalCost": "Cena spolu (€)",
+            "odometer": "Stav tachometra (km)",
+            "dateTime": "Dátum a čas",
+            "fullTank": "Plná nádrž",
+            "missed": "Vynechané tankovanie (predchádzajúce tankovanie nie je zapísané)",
+            "unitPrice": "Jednotková cena: {{price}}",
+            "unitPriceUnknown": "Jednotková cena: –"
+        },
+        "addModal": {
+            "title": "Nové tankovanie",
+            "confirm": "Pridať"
+        },
+        "editModal": {
+            "title": "Upraviť tankovanie",
+            "confirm": "Uložiť"
+        },
+        "edit": "Upraviť tankovanie",
+        "delete": "Odstrániť tankovanie",
+        "deleteModal": {
+            "title": "Odstrániť tankovanie",
+            "body": "Naozaj chcete odstrániť tankovanie {{dateTime}}?",
+            "confirm": "Odstrániť"
+        },
+        "added": "Tankovanie bolo pridané.",
+        "updated": "Tankovanie bolo uložené.",
+        "deleted": "Tankovanie {{dateTime}} bolo odstránené.",
+        "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
+            "VEHICLE_NOT_FOUND": "Vozidlo už neexistuje.",
+            "REFUELING_NOT_FOUND": "Tankovanie už neexistuje.",
+            "FUEL_NOT_ON_VEHICLE": "Vozidlo toto palivo nepoužíva.",
+            "DUPLICATE": "Tankovanie tohto paliva s rovnakým dátumom a časom už existuje.",
+            "ODOMETER_TOO_LOW": "Musí byť ≥ {{odometer}} km ({{record}})",
+            "ODOMETER_TOO_HIGH": "Musí byť ≤ {{odometer}} km ({{record}})",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
     }

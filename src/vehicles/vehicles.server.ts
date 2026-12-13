@@ -106,16 +106,15 @@ export async function getVehicle(actor: SessionUser, vehicleId: string): Promise
 }
 
 /**
- * Locks one of the User's Vehicles for the rest of the transaction, so a change to its Fuels and a new Refueling that
- * uses one of them cannot both succeed. Someone else's Vehicle is refused as if it did not exist.
- * The Refueling services (#12) must take this lock before they add a Refueling.
+ * Locks one of the User's Vehicles for the rest of the transaction, and says whether the User has it. Every change to a
+ * Vehicle's Fuels or to its odometer history takes this lock first, so that two changes made at once cannot together
+ * break a rule that each checked on its own: a Fuel removed while a new Refueling uses it, a duplicate Refueling, or
+ * Odometer readings out of order.
  */
-async function lockVehicle(tx: Prisma.TransactionClient, actor: SessionUser, vehicleId: string): Promise<void> {
+export async function lockOwnVehicle(tx: Prisma.TransactionClient, actor: SessionUser, vehicleId: string): Promise<boolean> {
     const [vehicle] = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM "Vehicle" WHERE id = ${vehicleId}::uuid AND "userId" = ${actor.id}::uuid FOR UPDATE`;
-    if (!vehicle) {
-        throw new VehiclesError(VehiclesErrorCode.VEHICLE_NOT_FOUND);
-    }
+    return vehicle !== undefined;
 }
 
 /**
@@ -124,7 +123,10 @@ async function lockVehicle(tx: Prisma.TransactionClient, actor: SessionUser, veh
  */
 export async function updateVehicle(actor: SessionUser, vehicleId: string, input: VehicleInput, now: string): Promise<void> {
     await db.$transaction(async (tx) => {
-        await lockVehicle(tx, actor, vehicleId);
+        // Someone else's Vehicle is refused as if it did not exist.
+        if (!(await lockOwnVehicle(tx, actor, vehicleId))) {
+            throw new VehiclesError(VehiclesErrorCode.VEHICLE_NOT_FOUND);
+        }
         const removed = { vehicleId, fuel: { notIn: input.fuels } };
         if ((await tx.refueling.count({ where: removed })) > 0) {
             throw new VehiclesError(VehiclesErrorCode.FUEL_IN_USE);

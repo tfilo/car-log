@@ -27,7 +27,7 @@ test('a new person registers, waits for Approval, an Admin approves them, and th
     await expect(page.getByTestId('dashboard_title')).toBeVisible();
     await page.goto(findLink(notice, `${baseURL}/users`));
 
-    await expect(page.getByTestId('header_menu_item_2')).toHaveAccessibleName('Používatelia');
+    await expect(page.getByTestId('header_menu_item_3')).toHaveAccessibleName('Používatelia');
     await expect(page.getByTestId('users-state-peter')).toHaveText('Čaká na schválenie');
     await page.getByTestId('users-approve-peter').click();
     await expect(page.getByTestId('users-notice')).toHaveText('Účet peter bol schválený.');
@@ -45,7 +45,7 @@ test('a new person registers, waits for Approval, an Admin approves them, and th
 
     // A User who is not an Admin has no Používatelia item, and the page sends them back to Nástenka.
     await expect(page.getByTestId('dashboard_title')).toBeVisible();
-    await expect(page.getByTestId('header_menu_item_2')).toHaveCount(0);
+    await expect(page.getByTestId('header_menu_item_3')).toHaveCount(0);
     await page.goto('/users');
     await expect(page.getByTestId('dashboard_title')).toBeVisible();
 });
