@@ -319,7 +319,7 @@
             "alt": "Fotografia vozidla {{name}}",
             "none": "Vozidlo zatiaľ nemá fotografiu.",
             "file": "Nová fotografia",
-            "hint": "JPEG, PNG, WebP alebo HEIC, najviac 10 MB a 30 megapixelov.",
+            "hint": "JPEG, PNG, WebP alebo HEIC, najviac 10 MB a 64 megapixelov.",
             "upload": "Nahrať fotografiu",
             "remove": "Odstrániť fotografiu",
             "uploaded": "Fotografia bola uložená.",
@@ -336,7 +336,7 @@
             "FUEL_IN_USE": "Palivo, ktoré chcete odobrať, používajú tankovania tohto vozidla. Najprv odstráňte tieto tankovania.",
             "PICTURE_NOT_FOUND": "Fotografia už neexistuje.",
             "PICTURE_TOO_LARGE": "Fotografia môže mať najviac 10 MB.",
-            "PICTURE_TOO_MANY_PIXELS": "Fotografia môže mať najviac 30 megapixelov. Zmenšite ju a skúste to znova.",
+            "PICTURE_TOO_MANY_PIXELS": "Fotografia môže mať najviac 64 megapixelov. Zmenšite ju a skúste to znova.",
             "PICTURE_UNSUPPORTED": "Vyberte fotografiu vo formáte JPEG, PNG, WebP alebo HEIC.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }

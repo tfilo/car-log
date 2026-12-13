@@ -206,23 +206,23 @@ describe('accepted and refused uploads', () => {
         expect(await storedFiles()).toEqual([]);
     });
 
-    it('accepts a picture of exactly 30 megapixels', async () => {
+    it('accepts a picture of exactly 64 megapixels', async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
 
-        await setVehiclePicture(jana, vehicleId, asUpload(await solidPicture(6000, 5000, 'png')), NOW);
+        await setVehiclePicture(jana, vehicleId, asUpload(await solidPicture(8000, 8000, 'png')), NOW);
 
         const large = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId), 'large')).metadata();
-        expect(large).toMatchObject({ width: 1200, height: 1000 });
+        expect(large).toMatchObject({ width: 1200, height: 1200 });
     });
 
     it.each([
-        ['a PNG', () => solidPicture(6001, 5000, 'png')],
-        ['a JPEG', () => solidPicture(6001, 5000, 'jpeg')],
-        ['a WebP', () => solidPicture(5000, 6001, 'webp')],
-        // Decoding HEIC takes about 13 bytes a pixel, so it must be refused before it is decoded.
-        ['a HEIC', () => readFile(join(import.meta.dirname, '../../test/fixtures/over-30-megapixels.heic'))]
-    ])('refuses %s of just over 30 megapixels, and keeps the old picture', async (_, upload) => {
+        ['a PNG', () => solidPicture(8001, 8000, 'png')],
+        ['a JPEG', () => solidPicture(8001, 8000, 'jpeg')],
+        ['a WebP', () => solidPicture(8000, 8001, 'webp')],
+        // Decoding HEIC takes about 12 bytes a pixel, so it must be refused before it is decoded.
+        ['a HEIC', () => readFile(join(import.meta.dirname, '../../test/fixtures/over-64-megapixels.heic'))]
+    ])('refuses %s of just over 64 megapixels, and keeps the old picture', async (_, upload) => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
         await setVehiclePicture(jana, vehicleId, asUpload(await phoneJpeg()), NOW);

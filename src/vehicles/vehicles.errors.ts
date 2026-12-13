@@ -10,7 +10,7 @@ export const VehiclesErrorCode = {
     PICTURE_NOT_FOUND: 'PICTURE_NOT_FOUND',
     /** The uploaded picture is larger than 10 MB. */
     PICTURE_TOO_LARGE: 'PICTURE_TOO_LARGE',
-    /** The uploaded picture has more than 30 megapixels. */
+    /** The uploaded picture has more than 64 megapixels. */
     PICTURE_TOO_MANY_PIXELS: 'PICTURE_TOO_MANY_PIXELS',
     /** The upload is not a readable JPEG, PNG, WebP or HEIC picture. */
     PICTURE_UNSUPPORTED: 'PICTURE_UNSUPPORTED'
