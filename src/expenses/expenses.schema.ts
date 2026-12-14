@@ -34,6 +34,18 @@ export const expenseSchema = z.object({
     dateTime: dateTimeSchema
 });
 
+/**
+ * The Expense form's check: `expenseSchema`, and an Odometer reading in a Category with a distance Service interval
+ * (`categoriesWithKm`), which counts from one. The server checks the same against the stored Category.
+ */
+export function expenseFormSchema(categoriesWithKm: ReadonlySet<string>) {
+    return expenseSchema.superRefine((expense, context) => {
+        if (expense.odometer === null && categoriesWithKm.has(expense.categoryId)) {
+            context.addIssue({ code: 'custom', path: ['odometer'], message: translated('expenses.errors.ODOMETER_REQUIRED')() });
+        }
+    });
+}
+
 /** A new Expense for one of the User's Vehicles. */
 export const createExpenseSchema = vehicleIdSchema.extend(expenseSchema.shape);
 

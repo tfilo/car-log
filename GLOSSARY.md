@@ -91,7 +91,7 @@ A group for **Expenses**, defined by the **User** separately for each **Vehicle*
 _Avoid_: Expense type, tag
 
 **Service interval**:
-How often a **Category** should be recorded again, given as a distance, a length of time, or both. Whichever runs out first counts. It is measured from the latest **Expense** in that **Category**, and the time part is given in months.
+How often a **Category** should be recorded again, given as a distance, a length of time, or both. Whichever runs out first counts. It is measured from the latest **Expense** in that **Category**, and the time part is given in months. The distance part counts from the latest **Expense** in the **Category** that has an **Odometer reading**, up to the **Vehicle's** highest reading of any kind; while none has a reading, only the time part applies. Every **Expense** in a **Category** with a distance part needs an **Odometer reading**.
 _Avoid_: Maintenance schedule, reminder
 
 **Service status**:

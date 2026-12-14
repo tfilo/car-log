@@ -4,13 +4,16 @@ import { db } from '../db.server';
 import { toDbDateTime } from '../date-time.server';
 import { Fuel, Role, UserState } from '../generated/prisma/client';
 import { createExpense, deleteExpense } from '../expenses/expenses.server';
+import { createRefueling } from '../refuelings/refuelings.server';
 import { createVehicle, deleteVehicle } from '../vehicles/vehicles.server';
 import { CategoriesErrorCode } from './categories.errors';
-import { createCategory, deleteCategory, listCategories, renameCategory } from './categories.server';
+import { createCategory, deleteCategory, listCategories, updateCategory } from './categories.server';
+import { ServiceStatus } from './service-status';
 
 const NOW = '2026-12-12T10:00:00';
 const LATER = '2026-12-13T08:30:00';
 const MISSING_ID = '0193a5e2-7c1d-7000-8000-000000000000';
+const NO_INTERVAL = { serviceIntervalKm: null, serviceIntervalMonths: null };
 
 async function createUser(username: string): Promise<SessionUser> {
     return db.user.create({
@@ -60,20 +63,20 @@ describe('createCategory and listCategories', () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
 
-        expect(await listCategories(jana, vehicleId)).toEqual([]);
+        expect(await listCategories(jana, vehicleId, NOW)).toEqual([]);
     });
 
     it('adds Categories and lists them by name, ignoring letter case and accents, with how many Expenses each has', async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
-        const tyres = await createCategory(jana, vehicleId, { name: 'Pneumatiky' }, NOW);
-        const stk = await createCategory(jana, vehicleId, { name: 'STK' }, NOW);
-        const insurance = await createCategory(jana, vehicleId, { name: 'poistenie' }, NOW);
-        const service = await createCategory(jana, vehicleId, { name: 'Šerviz' }, NOW);
+        const tyres = await createCategory(jana, vehicleId, { name: 'Pneumatiky', ...NO_INTERVAL }, NOW);
+        const stk = await createCategory(jana, vehicleId, { name: 'STK', ...NO_INTERVAL }, NOW);
+        const insurance = await createCategory(jana, vehicleId, { name: 'poistenie', ...NO_INTERVAL }, NOW);
+        const service = await createCategory(jana, vehicleId, { name: 'Šerviz', ...NO_INTERVAL }, NOW);
         await addExpense(jana, vehicleId, stk.id);
         await addExpense(jana, vehicleId, stk.id);
 
-        expect(await listCategories(jana, vehicleId)).toEqual([
+        expect(await listCategories(jana, vehicleId, NOW)).toEqual([
             { id: tyres.id, name: 'Pneumatiky', expenseCount: 0 },
             { id: insurance.id, name: 'poistenie', expenseCount: 0 },
             { id: service.id, name: 'Šerviz', expenseCount: 0 },
@@ -85,7 +88,7 @@ describe('createCategory and listCategories', () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
 
-        const { id } = await createCategory(jana, vehicleId, { name: 'STK' }, NOW);
+        const { id } = await createCategory(jana, vehicleId, { name: 'STK', ...NO_INTERVAL }, NOW);
 
         expect(await db.category.findUnique({ where: { id }, select: { createdAt: true, updatedAt: true } })).toEqual({
             createdAt: toDbDateTime(NOW),
@@ -97,18 +100,18 @@ describe('createCategory and listCategories', () => {
         const jana = await createUser('jana');
         const octavia = await createOctavia(jana);
         const fabia = await createOctavia(jana);
-        await createCategory(jana, octavia, { name: 'Servis' }, NOW);
+        await createCategory(jana, octavia, { name: 'Servis', ...NO_INTERVAL }, NOW);
 
-        await expect(createCategory(jana, octavia, { name: 'SERVIS' }, NOW)).rejects.toMatchObject({
+        await expect(createCategory(jana, octavia, { name: 'SERVIS', ...NO_INTERVAL }, NOW)).rejects.toMatchObject({
             code: CategoriesErrorCode.DUPLICATE_NAME
         });
-        await createCategory(jana, fabia, { name: 'Servis' }, NOW);
+        await createCategory(jana, fabia, { name: 'Servis', ...NO_INTERVAL }, NOW);
     });
 
     it("deletes a Vehicle's Categories and Expenses with it", async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
-        const { id } = await createCategory(jana, vehicleId, { name: 'STK' }, NOW);
+        const { id } = await createCategory(jana, vehicleId, { name: 'STK', ...NO_INTERVAL }, NOW);
         await addExpense(jana, vehicleId, id);
 
         await deleteVehicle(jana, vehicleId);
@@ -118,16 +121,16 @@ describe('createCategory and listCategories', () => {
     });
 });
 
-describe('renameCategory', () => {
-    it('renames a Category at any time, also while it has Expenses, and keeps its creation time', async () => {
+describe('updateCategory', () => {
+    it('edits a Category at any time, also while it has Expenses, and keeps its creation time', async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
-        const { id } = await createCategory(jana, vehicleId, { name: 'Servs' }, NOW);
+        const { id } = await createCategory(jana, vehicleId, { name: 'Servs', ...NO_INTERVAL }, NOW);
         await addExpense(jana, vehicleId, id);
 
-        await renameCategory(jana, id, { name: 'Servis' }, LATER);
+        await updateCategory(jana, id, { name: 'Servis', ...NO_INTERVAL }, LATER);
 
-        expect(await listCategories(jana, vehicleId)).toEqual([{ id, name: 'Servis', expenseCount: 1 }]);
+        expect(await listCategories(jana, vehicleId, NOW)).toEqual([{ id, name: 'Servis', expenseCount: 1 }]);
         expect(await db.category.findUnique({ where: { id }, select: { createdAt: true, updatedAt: true } })).toEqual({
             createdAt: toDbDateTime(NOW),
             updatedAt: toDbDateTime(LATER)
@@ -137,14 +140,14 @@ describe('renameCategory', () => {
     it("lets a Category change only its own name's letter case, but refuses another Category's name", async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
-        const { id } = await createCategory(jana, vehicleId, { name: 'stk' }, NOW);
-        await createCategory(jana, vehicleId, { name: 'Servis' }, NOW);
+        const { id } = await createCategory(jana, vehicleId, { name: 'stk', ...NO_INTERVAL }, NOW);
+        await createCategory(jana, vehicleId, { name: 'Servis', ...NO_INTERVAL }, NOW);
 
-        await renameCategory(jana, id, { name: 'STK' }, LATER);
-        await expect(renameCategory(jana, id, { name: 'servis' }, LATER)).rejects.toMatchObject({
+        await updateCategory(jana, id, { name: 'STK', ...NO_INTERVAL }, LATER);
+        await expect(updateCategory(jana, id, { name: 'servis', ...NO_INTERVAL }, LATER)).rejects.toMatchObject({
             code: CategoriesErrorCode.DUPLICATE_NAME
         });
-        expect((await listCategories(jana, vehicleId)).map(({ name }) => name)).toEqual(['Servis', 'STK']);
+        expect((await listCategories(jana, vehicleId, NOW)).map(({ name }) => name)).toEqual(['Servis', 'STK']);
     });
 });
 
@@ -152,26 +155,26 @@ describe('deleteCategory', () => {
     it('deletes a Category that has no Expenses, and refuses to delete it again', async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
-        const { id } = await createCategory(jana, vehicleId, { name: 'STK' }, NOW);
+        const { id } = await createCategory(jana, vehicleId, { name: 'STK', ...NO_INTERVAL }, NOW);
 
         await deleteCategory(jana, id);
 
-        expect(await listCategories(jana, vehicleId)).toEqual([]);
+        expect(await listCategories(jana, vehicleId, NOW)).toEqual([]);
         await expect(deleteCategory(jana, id)).rejects.toMatchObject({ code: CategoriesErrorCode.CATEGORY_NOT_FOUND });
     });
 
     it('refuses to delete a Category while it has Expenses, and deletes it once they are gone', async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
-        const { id } = await createCategory(jana, vehicleId, { name: 'STK' }, NOW);
+        const { id } = await createCategory(jana, vehicleId, { name: 'STK', ...NO_INTERVAL }, NOW);
         const expense = await addExpense(jana, vehicleId, id);
 
         await expect(deleteCategory(jana, id)).rejects.toMatchObject({ code: CategoriesErrorCode.CATEGORY_IN_USE });
-        expect(await listCategories(jana, vehicleId)).toEqual([{ id, name: 'STK', expenseCount: 1 }]);
+        expect(await listCategories(jana, vehicleId, NOW)).toEqual([{ id, name: 'STK', expenseCount: 1 }]);
 
         await deleteExpense(jana, expense.id);
         await deleteCategory(jana, id);
-        expect(await listCategories(jana, vehicleId)).toEqual([]);
+        expect(await listCategories(jana, vehicleId, NOW)).toEqual([]);
     });
 });
 
@@ -180,38 +183,170 @@ describe('ownership', () => {
         const jana = await createUser('jana');
         const peter = await createUser('peter');
         const vehicleId = await createOctavia(jana);
-        await createCategory(jana, vehicleId, { name: 'STK' }, NOW);
+        await createCategory(jana, vehicleId, { name: 'STK', ...NO_INTERVAL }, NOW);
 
-        await expect(listCategories(peter, vehicleId)).rejects.toMatchObject({ code: CategoriesErrorCode.VEHICLE_NOT_FOUND });
-        await expect(createCategory(peter, vehicleId, { name: 'Servis' }, NOW)).rejects.toMatchObject({
+        await expect(listCategories(peter, vehicleId, NOW)).rejects.toMatchObject({ code: CategoriesErrorCode.VEHICLE_NOT_FOUND });
+        await expect(createCategory(peter, vehicleId, { name: 'Servis', ...NO_INTERVAL }, NOW)).rejects.toMatchObject({
             code: CategoriesErrorCode.VEHICLE_NOT_FOUND
         });
-        expect((await listCategories(jana, vehicleId)).map(({ name }) => name)).toEqual(['STK']);
+        expect((await listCategories(jana, vehicleId, NOW)).map(({ name }) => name)).toEqual(['STK']);
     });
 
     it("treats another User's Category as if it did not exist, and leaves it unchanged", async () => {
         const jana = await createUser('jana');
         const peter = await createUser('peter');
         const vehicleId = await createOctavia(jana);
-        const { id } = await createCategory(jana, vehicleId, { name: 'STK' }, NOW);
+        const { id } = await createCategory(jana, vehicleId, { name: 'STK', ...NO_INTERVAL }, NOW);
 
-        await expect(renameCategory(peter, id, { name: 'Servis' }, LATER)).rejects.toMatchObject({
+        await expect(updateCategory(peter, id, { name: 'Servis', ...NO_INTERVAL }, LATER)).rejects.toMatchObject({
             code: CategoriesErrorCode.CATEGORY_NOT_FOUND
         });
         await expect(deleteCategory(peter, id)).rejects.toMatchObject({ code: CategoriesErrorCode.CATEGORY_NOT_FOUND });
-        expect(await listCategories(jana, vehicleId)).toEqual([{ id, name: 'STK', expenseCount: 0 }]);
+        expect(await listCategories(jana, vehicleId, NOW)).toEqual([{ id, name: 'STK', expenseCount: 0 }]);
     });
 
     it('refuses a Vehicle or Category that does not exist', async () => {
         const jana = await createUser('jana');
 
-        await expect(listCategories(jana, MISSING_ID)).rejects.toMatchObject({ code: CategoriesErrorCode.VEHICLE_NOT_FOUND });
-        await expect(createCategory(jana, MISSING_ID, { name: 'STK' }, NOW)).rejects.toMatchObject({
+        await expect(listCategories(jana, MISSING_ID, NOW)).rejects.toMatchObject({ code: CategoriesErrorCode.VEHICLE_NOT_FOUND });
+        await expect(createCategory(jana, MISSING_ID, { name: 'STK', ...NO_INTERVAL }, NOW)).rejects.toMatchObject({
             code: CategoriesErrorCode.VEHICLE_NOT_FOUND
         });
-        await expect(renameCategory(jana, MISSING_ID, { name: 'STK' }, NOW)).rejects.toMatchObject({
+        await expect(updateCategory(jana, MISSING_ID, { name: 'STK', ...NO_INTERVAL }, NOW)).rejects.toMatchObject({
             code: CategoriesErrorCode.CATEGORY_NOT_FOUND
         });
         await expect(deleteCategory(jana, MISSING_ID)).rejects.toMatchObject({ code: CategoriesErrorCode.CATEGORY_NOT_FOUND });
+    });
+});
+
+describe('Service interval and Service status', () => {
+    /** An Expense in the Category at a date and time, with an Odometer reading or none. */
+    async function addExpenseAt(owner: SessionUser, vehicleId: string, categoryId: string, dateTime: string, odometer: number | null) {
+        await createExpense(owner, vehicleId, { categoryId, price: '50', description: null, odometer, dateTime }, NOW);
+    }
+
+    it('stores an interval in km, in months, both or neither, and changes it at any time', async () => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana);
+        const { id } = await createCategory(jana, vehicleId, { name: 'Olej', serviceIntervalKm: 15_000, serviceIntervalMonths: 12 }, NOW);
+        const intervalOf = async () => {
+            const [category] = await listCategories(jana, vehicleId, NOW);
+            return { km: category.serviceIntervalKm, months: category.serviceIntervalMonths };
+        };
+
+        expect(await intervalOf()).toEqual({ km: 15_000, months: 12 });
+        await updateCategory(jana, id, { name: 'Olej', serviceIntervalKm: null, serviceIntervalMonths: 24 }, LATER);
+        expect(await intervalOf()).toEqual({ km: undefined, months: 24 });
+        await updateCategory(jana, id, { name: 'Olej', serviceIntervalKm: 20_000, serviceIntervalMonths: null }, LATER);
+        expect(await intervalOf()).toEqual({ km: 20_000, months: undefined });
+        await updateCategory(jana, id, { name: 'Olej', ...NO_INTERVAL }, LATER);
+        expect(await intervalOf()).toEqual({ km: undefined, months: undefined });
+    });
+
+    it('lists each Category with its status at `now`, and none for a Category without an interval', async () => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana);
+        const { id: never } = await createCategory(
+            jana,
+            vehicleId,
+            { name: 'A nikdy', serviceIntervalKm: 10_000, serviceIntervalMonths: null },
+            NOW
+        );
+        const { id: none } = await createCategory(jana, vehicleId, { name: 'B bez intervalu', ...NO_INTERVAL }, NOW);
+        const { id: oil } = await createCategory(
+            jana,
+            vehicleId,
+            { name: 'C olej', serviceIntervalKm: 15_000, serviceIntervalMonths: 24 },
+            NOW
+        );
+        const { id: vignette } = await createCategory(
+            jana,
+            vehicleId,
+            { name: 'D známka', serviceIntervalKm: null, serviceIntervalMonths: 12 },
+            NOW
+        );
+        await addExpenseAt(jana, vehicleId, none, '2020-01-01T08:00:00', null);
+        // Oil was changed at 30 000 km and again at 44 500 km. Counted from the first, it would be Due soon (45 000 km).
+        await addExpenseAt(jana, vehicleId, oil, '2026-01-10T08:00:00', 30_000);
+        await addExpenseAt(jana, vehicleId, oil, '2026-06-10T08:00:00', 44_500);
+        // The latest Expense of the vignette is the one that counts, not the first.
+        await addExpenseAt(jana, vehicleId, vignette, '2025-11-01T08:00:00', null);
+        await addExpenseAt(jana, vehicleId, vignette, '2026-02-01T08:00:00', null);
+
+        const statuses = async (now: string) =>
+            Object.fromEntries((await listCategories(jana, vehicleId, now)).map(({ id, serviceStatus }) => [id, serviceStatus]));
+
+        expect(await statuses('2026-07-01T08:00:00')).toEqual({
+            [never]: ServiceStatus.NEVER_RECORDED,
+            [none]: undefined,
+            [oil]: ServiceStatus.OK,
+            [vignette]: ServiceStatus.OK
+        });
+        // The vignette runs out 12 months after 1.2.2026, so it is Due soon from 2.1.2027.
+        expect((await statuses('2027-01-02T08:00:00'))[vignette]).toBe(ServiceStatus.DUE_SOON);
+        expect((await statuses('2027-02-01T08:00:00'))[vignette]).toBe(ServiceStatus.OVERDUE);
+    });
+
+    it("measures the distance against the Vehicle's highest reading of any kind", async () => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana);
+        const { id: oil } = await createCategory(
+            jana,
+            vehicleId,
+            { name: 'Olej', serviceIntervalKm: 15_000, serviceIntervalMonths: null },
+            NOW
+        );
+        const { id: stk } = await createCategory(jana, vehicleId, { name: 'STK', ...NO_INTERVAL }, NOW);
+        const statusOfOil = async () => (await listCategories(jana, vehicleId, NOW)).find(({ id }) => id === oil)?.serviceStatus;
+        await addExpenseAt(jana, vehicleId, oil, '2026-01-10T08:00:00', 40_000);
+
+        expect(await statusOfOil()).toBe(ServiceStatus.OK);
+        // An Expense in another Category moves the odometer on to 54 000 km: 1 000 km before 55 000 km.
+        await addExpenseAt(jana, vehicleId, stk, '2026-03-01T08:00:00', 54_000);
+        expect(await statusOfOil()).toBe(ServiceStatus.DUE_SOON);
+        // A Refueling moves it on to 55 000 km.
+        await createRefueling(
+            jana,
+            vehicleId,
+            {
+                fuel: Fuel.PETROL,
+                amount: '40',
+                totalCost: '64',
+                odometer: 55_000,
+                dateTime: '2026-04-01T08:00:00',
+                fullTank: true,
+                missed: false
+            },
+            NOW
+        );
+        expect(await statusOfOil()).toBe(ServiceStatus.OVERDUE);
+    });
+
+    it('applies only the time part while no Expense of the Category has a reading', async () => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana);
+        // The interval was added after an Expense without a reading was recorded.
+        const { id } = await createCategory(jana, vehicleId, { name: 'Olej', ...NO_INTERVAL }, NOW);
+        await addExpenseAt(jana, vehicleId, id, '2026-06-01T08:00:00', null);
+        await updateCategory(jana, id, { name: 'Olej', serviceIntervalKm: 1_000, serviceIntervalMonths: 12 }, NOW);
+        await createRefueling(
+            jana,
+            vehicleId,
+            {
+                fuel: Fuel.PETROL,
+                amount: '40',
+                totalCost: '64',
+                odometer: 90_000,
+                dateTime: '2026-07-01T08:00:00',
+                fullTank: true,
+                missed: false
+            },
+            NOW
+        );
+
+        const [category] = await listCategories(jana, vehicleId, '2026-12-01T08:00:00');
+        expect(category.serviceStatus).toBe(ServiceStatus.OK);
+        const [later] = await listCategories(jana, vehicleId, '2027-06-01T08:00:00');
+        expect(later.serviceStatus).toBe(ServiceStatus.OVERDUE);
     });
 });

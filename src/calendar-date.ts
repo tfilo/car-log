@@ -36,3 +36,60 @@ export function isWallClockDateTime(value: string): boolean {
     const [hours, minutes, seconds] = match.slice(2).map(Number);
     return isCalendarDate(match[1]) && hours <= 23 && minutes <= 59 && seconds <= 59;
 }
+
+// Calendar arithmetic on wall-clock date and time strings, without a `Date` (ADR-0001). The time of day is kept as it is.
+
+function splitDateTime(value: string): { year: number; month: number; day: number; time: string } {
+    if (!isWallClockDateTime(value)) {
+        throw new Error(`Expected a date and time as YYYY-MM-DDTHH:mm:ss, got "${value}"`);
+    }
+    const [date, time] = value.split('T');
+    const [year, month, day] = date.split('-').map(Number);
+    return { year, month, day, time };
+}
+
+function joinDateTime(year: number, month: number, day: number, time: string): string {
+    const pad = (part: number, length: number) => String(part).padStart(length, '0');
+    return `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}T${time}`;
+}
+
+/** The wall-clock date and time `months` later, on the last day of the month when it is shorter: 31.1. + 1 month is 28.2. */
+export function addMonths(value: string, months: number): string {
+    const { year, month, day, time } = splitDateTime(value);
+    const monthIndex = year * 12 + (month - 1) + months;
+    const newYear = Math.floor(monthIndex / 12);
+    const newMonth = (monthIndex % 12) + 1;
+    return joinDateTime(newYear, newMonth, Math.min(day, daysInMonth(newYear, newMonth)), time);
+}
+
+/** Days since 1.1.1970 of a date in the proleptic Gregorian calendar (Howard Hinnant's `days_from_civil`). */
+function dayNumber(year: number, month: number, day: number): number {
+    const y = month <= 2 ? year - 1 : year;
+    const era = Math.floor(y / 400);
+    const yearOfEra = y - era * 400;
+    const dayOfYear = Math.floor((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5) + day - 1;
+    const dayOfEra = yearOfEra * 365 + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100) + dayOfYear;
+    return era * 146097 + dayOfEra - 719468;
+}
+
+/** The date of a day number from `dayNumber` (Howard Hinnant's `civil_from_days`). */
+function fromDayNumber(days: number): { year: number; month: number; day: number } {
+    const z = days + 719468;
+    const era = Math.floor(z / 146097);
+    const dayOfEra = z - era * 146097;
+    const yearOfEra = Math.floor(
+        (dayOfEra - Math.floor(dayOfEra / 1460) + Math.floor(dayOfEra / 36524) - Math.floor(dayOfEra / 146096)) / 365
+    );
+    const dayOfYear = dayOfEra - (365 * yearOfEra + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100));
+    const monthPart = Math.floor((5 * dayOfYear + 2) / 153);
+    const day = dayOfYear - Math.floor((153 * monthPart + 2) / 5) + 1;
+    const month = monthPart < 10 ? monthPart + 3 : monthPart - 9;
+    return { year: yearOfEra + era * 400 + (month <= 2 ? 1 : 0), month, day };
+}
+
+/** The wall-clock date and time `days` later, or earlier when `days` is negative. */
+export function addDays(value: string, days: number): string {
+    const { year, month, day, time } = splitDateTime(value);
+    const date = fromDayNumber(dayNumber(year, month, day) + days);
+    return joinDateTime(date.year, date.month, date.day, time);
+}

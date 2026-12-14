@@ -10,12 +10,13 @@ import { expenseFormValues, newExpenseFormValues } from './expense-form-values';
 import { expensesErrorMessage } from './expenses-error-message';
 import { ExpensesErrorCode } from './expenses.errors';
 import { createExpenseFn, updateExpenseFn } from './expenses.functions';
-import { MAX_DESCRIPTION_LENGTH, expenseSchema } from './expenses.schema';
+import { MAX_DESCRIPTION_LENGTH, expenseFormSchema } from './expenses.schema';
 import type { ExpenseListItem } from './expenses.server';
 
 /** The field a refusal is about, shown under that field; any other refusal is shown below the form. */
 const fieldOfError = {
     [ExpensesErrorCode.CATEGORY_NOT_FOUND]: 'categoryId',
+    [ExpensesErrorCode.ODOMETER_REQUIRED]: 'odometer',
     [ExpensesErrorCode.ODOMETER_TOO_LOW]: 'odometer',
     [ExpensesErrorCode.ODOMETER_TOO_HIGH]: 'odometer'
 } as const;
@@ -46,11 +47,13 @@ export function ExpenseFormModal({
     onSaved: () => Promise<void>;
 }>) {
     const { t } = useTranslation();
+    // An Expense in a Category with a distance Service interval needs an Odometer reading.
+    const categoriesWithKm = new Set(categories.filter((category) => category.serviceIntervalKm !== undefined).map(({ id }) => id));
 
     const form = useAppForm({
         defaultValues: expense === null ? newExpenseFormValues(defaultCategoryId, wallClockNow()) : expenseFormValues(expense),
         validators: {
-            onChange: expenseSchema
+            onChange: expenseFormSchema(categoriesWithKm)
         },
         onSubmit: async ({ value, formApi }) => {
             const result = await runAction<unknown, ExpensesErrorCode, OdometerRecord>(() =>
@@ -75,6 +78,7 @@ export function ExpenseFormModal({
     });
 
     const submitError = useStore(form.store, (state) => state.errorMap.onSubmit);
+    const odometerRequired = useStore(form.store, (state) => categoriesWithKm.has(state.values.categoryId));
     const modalKey = expense === null ? 'expenses.addModal' : 'expenses.editModal';
 
     return (
@@ -137,6 +141,7 @@ export function ExpenseFormModal({
                                 label={t('expenses.form.odometer')}
                                 inputMode='numeric'
                                 autoComplete='off'
+                                required={odometerRequired}
                             />
                         )}
                     </form.AppField>
