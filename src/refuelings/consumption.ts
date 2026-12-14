@@ -1,6 +1,7 @@
 // Consumption: how much of one Fuel a Vehicle used per 100 km. Never stored, always calculated here from the Refuelings.
 // Exact decimal maths on integers, as for the Unit price, so no floating point rounding creeps in.
 import { isCalendarDate } from '../calendar-date';
+import { divideHalfUp, fromScaled, toScaled } from '../decimal';
 import type { Fuel } from '../generated/prisma/enums';
 import { FUELS } from '../vehicles/fuel';
 
@@ -49,41 +50,19 @@ export type CostRefueling = { totalCost: string; dateTime: string };
 /** One record of the Vehicle's odometer history: when it was made and its Odometer reading. */
 export type OdometerReading = { dateTime: string; odometer: number };
 
-const COST = /^(\d+)(?:\.(\d{1,2}))?$/;
-const AMOUNT = /^(\d+)(?:\.(\d{1,3}))?$/;
-
 /** An amount as a whole number of thousandths of the Fuel's unit. */
 function toThousandths(amount: string): bigint {
-    const match = AMOUNT.exec(amount);
-    if (!match) {
-        throw new Error(`Expected an amount with up to 3 decimals, got "${amount}"`);
-    }
-    return BigInt(match[1] + (match[2] ?? '').padEnd(3, '0'));
-}
-
-/** A total cost as a whole number of cents. */
-function toCents(cost: string): bigint {
-    const match = COST.exec(cost);
-    if (!match) {
-        throw new Error(`Expected a total cost with up to 2 decimals, got "${cost}"`);
-    }
-    return BigInt(match[1] + (match[2] ?? '').padEnd(2, '0'));
+    return toScaled(amount, 3, 'an amount');
 }
 
 /** A whole number of thousandths as a decimal string with 3 decimals. */
 function fromThousandths(value: bigint): string {
-    return `${value / 1000n}.${String(value % 1000n).padStart(3, '0')}`;
-}
-
-/** `numerator / denominator` of whole numbers of hundredths, rounded half up, as a decimal string with 2 decimals. */
-function hundredths(numerator: bigint, denominator: bigint): string {
-    const value = ((numerator * 2n) / denominator + 1n) / 2n;
-    return `${value / 100n}.${String(value % 100n).padStart(2, '0')}`;
+    return fromScaled(value, 3);
 }
 
 /** Consumption per 100 km of `thousandths` of a unit over `km`: thousandths × 100 / km, in hundredths. */
 function per100Km(thousandths: bigint, km: number): string {
-    return hundredths(thousandths * 10n, BigInt(km));
+    return fromScaled(divideHalfUp(thousandths * 10n, BigInt(km)), 2);
 }
 
 /** Every measured stretch, for each Fuel separately, oldest first. */
@@ -92,9 +71,9 @@ export function consumptionStretches(refuelings: readonly ConsumptionRefueling[]
     const stretches: Stretch[] = [];
     // The stretch of each Fuel that is still open: where it started, the amount added since, and whether a Missed
     // refueling has voided it.
-    const open = new Map<Fuel, { start: ConsumptionRefueling; amount: bigint; voided: boolean }>();
+    const openStretches = new Map<Fuel, { start: ConsumptionRefueling; amount: bigint; voided: boolean }>();
     for (const refueling of ordered) {
-        const current = open.get(refueling.fuel);
+        const current = openStretches.get(refueling.fuel);
         const amount = (current?.amount ?? 0n) + toThousandths(refueling.amount);
         const voided = (current?.voided ?? false) || refueling.missed;
         const km = current ? refueling.odometer - current.start.odometer : 0;
@@ -110,7 +89,7 @@ export function consumptionStretches(refuelings: readonly ConsumptionRefueling[]
             });
         }
         if (refueling.fullTank) {
-            open.set(refueling.fuel, { start: refueling, amount: 0n, voided: false });
+            openStretches.set(refueling.fuel, { start: refueling, amount: 0n, voided: false });
         } else if (current) {
             current.amount = amount;
             current.voided = voided;
@@ -160,7 +139,8 @@ export function rangeConsumption(stretches: readonly Stretch[], range: DateRange
  * The km driven in a date range: from the last reading before it, or the first one in it when there is none before, to
  * the last reading in it. Null when the range has no reading.
  */
-function kmDriven(readings: readonly OdometerReading[], range: DateRange, inRange: (dateTime: string) => boolean): number | null {
+function kmDriven(readings: readonly OdometerReading[], range: DateRange): number | null {
+    const inRange = inDateRange(range);
     // Readings never go down in the history, so the last reading is the highest and the first the lowest.
     const inside = readings.filter(({ dateTime }) => inRange(dateTime)).map(({ odometer }) => odometer);
     if (inside.length === 0) {
@@ -178,10 +158,13 @@ function kmDriven(readings: readonly OdometerReading[], range: DateRange, inRang
  */
 export function costPer100Km(refuelings: readonly CostRefueling[], readings: readonly OdometerReading[], range: DateRange): string | null {
     const inRange = inDateRange(range);
-    const km = kmDriven(readings, range, inRange);
+    const km = kmDriven(readings, range);
     if (km === null || km <= 0) {
         return null;
     }
-    const cents = refuelings.filter(({ dateTime }) => inRange(dateTime)).reduce((total, { totalCost }) => total + toCents(totalCost), 0n);
-    return hundredths(cents * 100n, BigInt(km));
+    const cents = refuelings
+        .filter(({ dateTime }) => inRange(dateTime))
+        .reduce((total, { totalCost }) => total + toScaled(totalCost, 2, 'a total cost'), 0n);
+    // Cents × 100 / km is the cost per 100 km in cents.
+    return fromScaled(divideHalfUp(cents * 100n, BigInt(km)), 2);
 }

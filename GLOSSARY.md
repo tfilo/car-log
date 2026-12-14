@@ -73,6 +73,10 @@ _Avoid_: Price per liter
 How much of one **Fuel** a **Vehicle** used per 100 km. For a **Vehicle** with more than one **Fuel** it is only an estimate.
 _Avoid_: Fuel economy, efficiency, mileage
 
+**Stretch**:
+The distance between two **Full tank** **Refuelings** of the same **Vehicle** and **Fuel**, over which **Consumption** is measured. A **Missed refueling** on the **Refueling** that ends it, or on one inside it, voids it. A **Stretch** belongs to the date of the **Refueling** that ends it.
+_Avoid_: Interval, segment
+
 **Cost per 100 km**:
 What a **Vehicle** cost to run per 100 km, counting all of its **Fuels**. Over a period, it is the cost of the period's **Refuelings** divided by the km driven, which run from the last **Odometer reading** before the period (or its first one, when there is none before) to its last one.
 

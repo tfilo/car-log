@@ -44,7 +44,7 @@ export async function listRefuelings(actor: SessionUser, request: RefuelingsPage
         throw new RefuelingsError(RefuelingsErrorCode.VEHICLE_NOT_FOUND);
     }
     const where: Prisma.RefuelingWhereInput = { vehicleId, ...(fuel === null ? {} : { fuel }) };
-    const [total, rows, history] = await db.$transaction([
+    const [total, rows, stretchRefuelings] = await db.$transaction([
         db.refueling.count({ where }),
         db.refueling.findMany({
             where,
@@ -70,9 +70,9 @@ export async function listRefuelings(actor: SessionUser, request: RefuelingsPage
         })
     ]);
     const consumption = new Map(
-        consumptionStretches(history.map((row) => ({ ...row, amount: row.amount.toFixed(3), dateTime: fromDbDateTime(row.dateTime) }))).map(
-            (stretch) => [stretch.endId, stretch.consumption]
-        )
+        consumptionStretches(
+            stretchRefuelings.map((row) => ({ ...row, amount: row.amount.toFixed(3), dateTime: fromDbDateTime(row.dateTime) }))
+        ).map((stretch) => [stretch.endId, stretch.consumption])
     );
     const items = rows.map((row) => {
         const amount = row.amount.toFixed(3);
@@ -105,17 +105,20 @@ export type VehicleFigures = {
 
 /** The Consumption of each Fuel and the Cost per 100 km of one of the User's Vehicles over a date range. */
 export async function vehicleFigures(actor: SessionUser, vehicleId: string, range: DateRange): Promise<VehicleFigures> {
-    const [vehicle, rows, readings] = await db.$transaction(async (tx) => [
-        await tx.vehicle.findFirst({ where: { id: vehicleId, userId: actor.id }, select: { _count: { select: { fuels: true } } } }),
+    const vehicle = await db.vehicle.findFirst({
+        where: { id: vehicleId, userId: actor.id },
+        select: { _count: { select: { fuels: true } } }
+    });
+    if (!vehicle) {
+        throw new RefuelingsError(RefuelingsErrorCode.VEHICLE_NOT_FOUND);
+    }
+    const [rows, readings] = await db.$transaction(async (tx) => [
         await tx.refueling.findMany({
-            where: { vehicleId, vehicle: { userId: actor.id } },
+            where: { vehicleId },
             select: { id: true, fuel: true, amount: true, totalCost: true, odometer: true, dateTime: true, fullTank: true, missed: true }
         }),
         await odometerHistory(tx, vehicleId)
     ]);
-    if (!vehicle) {
-        throw new RefuelingsError(RefuelingsErrorCode.VEHICLE_NOT_FOUND);
-    }
     const refuelings = rows.map((row) => ({
         ...row,
         amount: row.amount.toFixed(3),

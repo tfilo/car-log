@@ -142,9 +142,13 @@ describe('rangeConsumption', () => {
         ['February 30', { from: '2026-02-30', to: null }],
         ['month 13', { from: null, to: '2026-13-01' }],
         ['a date and time', { from: '2026-03-01T00:00:00', to: null }],
+        ['a date without its day', { from: '2026-03', to: null }],
+        ['a date in another format', { from: null, to: '01.03.2026' }],
         ['a range that ends before it starts', { from: '2026-03-02', to: '2026-03-01' }]
     ])('refuses %s', (_, range) => {
-        expect(() => rangeConsumption(stretches, range)).toThrow(/Expected/);
+        expect(() => rangeConsumption(stretches, range)).toThrow(
+            /^Expected a (date as YYYY-MM-DD|range that starts on or before its end), got/
+        );
     });
 });
 
