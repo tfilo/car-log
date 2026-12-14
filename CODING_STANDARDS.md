@@ -20,8 +20,12 @@ Rules applied when reviewing a change.
 ## Forms
 
 - **Form validators are pure checks.** Code under `validators` (`onChange`, `onBlur`, `onSubmit` and their `…Async` forms) only reads input and returns errors. Every mutation (a server function that creates a session, registers a user, sends an email or writes data) runs in the form's `onSubmit` handler, which reports a failure with `formApi.setErrorMap` (form-level) or `formApi.setFieldMeta` (one field).
+- **A form's buttons (such as Save and Cancel) are wrapped in a `Flex`.**
 
 ## User interface
 
-- **A Table's row actions sit in a last column that is pinned to the right edge.** The column's `header` is the translated "actions" title and its `additionalClassName` is `'w-none whitespace-nowrap border-l text-right sticky right-none bg-white'`. The column then only takes the buttons' width, stays visible while the Table scrolls sideways, and its white background hides the cells that scroll beneath it. When a row has several actions, wrap them in a `Flex`.
+- **A Table's row actions sit in a last column that is pinned to the right edge.** The column's `header` is the translated "actions" title and its `additionalClassName` is `'w-none whitespace-nowrap border-l text-right sticky right-none bg-white'`. The column then only takes the buttons' width, stays visible while the Table scrolls sideways, and its white background hides the cells that scroll beneath it.
+- **Clicking a Table row opens that row's detail, or its edit `Modal`.** Use the Table's `onRowClick` for this, not an edit or detail button in the actions column.
+- **A Table with more than 3 columns, or with long content that does not wrap, provides `renderMobileRow`.** It lays the row out for phones and other narrow screens.
+- **When a row has more than 3 actions at a time, the actions column shows a `Dropdown` instead of separate buttons.** Its trigger is icon-only, three vertical dots (`EllipsisVerticalIcon` with `showChevron={false}`), and each action is one of its options.
 - **Action buttons on a row or an item are icon-only.** These are the buttons in a Table's actions column, and any `Button` that acts on one row or item. Each one gets an `icon`, `variant='transparent'` and `showChildren={false}`, with the translated label as its children: tope-ui then uses that label as the icon's accessible name and tooltip. Destructive actions (delete, reject) use `transparent` too, not `danger`: the confirmation `Modal` carries the danger styling. A `Card`'s action button is already icon-only (`actionIcon` with `actionLabel`). Page-level buttons (such as Add) and form buttons keep their text.
