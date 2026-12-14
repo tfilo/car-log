@@ -44,7 +44,7 @@ Run scripts with `npm run <script>` from the repository root.
 
 ### Environment variables
 
-All configuration is read and validated in one place, `src/config/env.server.ts`. If a variable is missing or invalid, the server refuses to start and lists every problem. The checks that `SMTP_USER` and `SMTP_PASSWORD` are set together, and that `VEHICLE_PICTURE_SMALL_SIZE` is not larger than `VEHICLE_PICTURE_LARGE_SIZE`, run only once every other variable is valid, so it can show up on a later start. For development, copy `.env.example` to `.env`; the dev server and `npm start` read it. In containers, set the variables in the environment.
+All configuration is read and validated in one place, `src/config/env.server.ts`. If a variable is missing or invalid, the server refuses to start and lists every problem. The checks that `SMTP_USER` and `SMTP_PASSWORD` are set together, and that `VEHICLE_PICTURE_SMALL_SIZE` is not larger than `VEHICLE_PICTURE_LARGE_SIZE`, run only once every other variable is valid, so they can show up on a later start. For development, copy `.env.example` to `.env`; the dev server and `npm start` read it. In containers, set the variables in the environment.
 
 | Variable                     | Required | Description                                                                                                                                                                     | Example                                                             |
 | ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
