@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Fuel } from '../generated/prisma/enums';
-import { consumptionStretches, costPer100Km, rangeConsumption, type ConsumptionRefueling } from './consumption';
+import {
+    consumptionStretches,
+    costPer100Km,
+    inDateRange,
+    rangeConsumption,
+    type ConsumptionRefueling,
+    type DateRange
+} from './consumption';
 
 /** A full tank of petrol, with any of its values changed. */
 function refueling(id: string, change: Partial<ConsumptionRefueling>): ConsumptionRefueling {
@@ -88,6 +95,54 @@ describe('consumptionStretches', () => {
 
         expect(stretches[0].consumption).toBe('0.01');
     });
+
+    it.each([
+        ['4 decimals', '1.2345'],
+        ['a comma', '1,5'],
+        ['a negative amount', '-1'],
+        ['an empty amount', '']
+    ])('refuses an amount with %s', (_, amount) => {
+        expect(() => consumptionStretches([refueling('a', { amount })])).toThrow(/^Expected an amount with up to 3 decimals, got/);
+    });
+});
+
+/** The ranges that are not one: impossible dates, malformed dates and a range that ends before it starts. */
+const INVALID_RANGES: [string, DateRange][] = [
+    ['February 30', { from: '2026-02-30', to: null }],
+    ['February 29 outside a leap year', { from: '2026-02-29', to: null }],
+    ['month 13', { from: null, to: '2026-13-01' }],
+    ['day 0', { from: '2026-03-00', to: null }],
+    ['a year after 2100', { from: null, to: '2101-01-01' }],
+    ['a date and time', { from: '2026-03-01T00:00:00', to: null }],
+    ['a date and time without seconds', { from: null, to: '2026-01-05T00:00' }],
+    ['a date without its day', { from: '2026-03', to: null }],
+    ['a month and day without leading zeros', { from: '2026-1-5', to: null }],
+    ['a date in another format', { from: null, to: '01.03.2026' }],
+    ['a date with spaces around it', { from: ' 2026-03-01', to: null }],
+    ['an empty date', { from: '', to: null }],
+    ['a range that ends before it starts', { from: '2026-03-02', to: '2026-03-01' }]
+];
+
+describe('inDateRange', () => {
+    it('includes both edge days, from their first to their last second', () => {
+        const inRange = inDateRange({ from: '2026-03-01', to: '2026-03-31' });
+
+        expect(inRange('2026-02-28T23:59:59')).toBe(false);
+        expect(inRange('2026-03-01T00:00:00')).toBe(true);
+        expect(inRange('2026-03-31T23:59:59')).toBe(true);
+        expect(inRange('2026-04-01T00:00:00')).toBe(false);
+    });
+
+    it('takes a range of one day, and an open end as no limit', () => {
+        expect(inDateRange({ from: '2026-03-01', to: '2026-03-01' })('2026-03-01T12:00:00')).toBe(true);
+        expect(inDateRange({ from: '2026-03-01', to: null })('2100-12-31T23:59:59')).toBe(true);
+        expect(inDateRange({ from: null, to: '2026-03-01' })('1900-01-01T00:00:00')).toBe(true);
+        expect(inDateRange({ from: null, to: null })('2026-03-01T12:00:00')).toBe(true);
+    });
+
+    it.each(INVALID_RANGES)('refuses %s', (_, range) => {
+        expect(() => inDateRange(range)).toThrow(/^Expected a (date as YYYY-MM-DD|range that starts on or before its end), got/);
+    });
 });
 
 describe('rangeConsumption', () => {
@@ -138,14 +193,7 @@ describe('rangeConsumption', () => {
         ]);
     });
 
-    it.each([
-        ['February 30', { from: '2026-02-30', to: null }],
-        ['month 13', { from: null, to: '2026-13-01' }],
-        ['a date and time', { from: '2026-03-01T00:00:00', to: null }],
-        ['a date without its day', { from: '2026-03', to: null }],
-        ['a date in another format', { from: null, to: '01.03.2026' }],
-        ['a range that ends before it starts', { from: '2026-03-02', to: '2026-03-01' }]
-    ])('refuses %s', (_, range) => {
+    it.each(INVALID_RANGES)('refuses %s', (_, range) => {
         expect(() => rangeConsumption(stretches, range)).toThrow(
             /^Expected a (date as YYYY-MM-DD|range that starts on or before its end), got/
         );
@@ -154,10 +202,10 @@ describe('rangeConsumption', () => {
 
 describe('costPer100Km', () => {
     const refuelings = [
-        { totalCost: '50.00', dateTime: '2026-02-25T08:00:00' },
-        { totalCost: '60.00', dateTime: '2026-03-10T08:00:00' },
-        { totalCost: '15.50', dateTime: '2026-03-20T08:00:00' },
-        { totalCost: '70.00', dateTime: '2026-04-05T08:00:00' }
+        { totalCost: '50.00', dateTime: '2026-02-25T08:00:00', odometer: 10_000 },
+        { totalCost: '60.00', dateTime: '2026-03-10T08:00:00', odometer: 10_600 },
+        { totalCost: '15.50', dateTime: '2026-03-20T08:00:00', odometer: 11_000 },
+        { totalCost: '70.00', dateTime: '2026-04-05T08:00:00', odometer: 11_500 }
     ];
     // Readings of every record in the odometer history, whatever its Fuel.
     const readings = [
@@ -172,11 +220,20 @@ describe('costPer100Km', () => {
         expect(costPer100Km(refuelings, readings, { from: '2026-03-01', to: '2026-03-31' })).toBe('7.55');
     });
 
-    it('measures from the first reading in the range when there is none before it', () => {
-        // (50 + 60 + 15.50 + 70) / (11 500 − 10 000) × 100
-        expect(costPer100Km(refuelings, readings, { from: null, to: null })).toBe('13.03');
-        // (50 + 60) / (10 600 − 10 000) × 100
-        expect(costPer100Km(refuelings, readings, { from: '2026-01-01', to: '2026-03-15' })).toBe('18.33');
+    it('measures from the first reading in the range when there is none before it, leaving out the cost of a Refueling at that reading', () => {
+        // The 50 on 25 February paid for km driven before 10 000, which are not counted: (60 + 15.50 + 70) / (11 500 − 10 000) × 100
+        expect(costPer100Km(refuelings, readings, { from: null, to: null })).toBe('9.70');
+        // 60 / (10 600 − 10 000) × 100
+        expect(costPer100Km(refuelings, readings, { from: '2026-01-01', to: '2026-03-15' })).toBe('10.00');
+    });
+
+    it('leaves out a Refueling in the range at the reading before it, as no km were driven since', () => {
+        // An Expense records 10 000 on 28 February; a top-up on 1 March at the same reading paid for km before it.
+        const withExpense = [{ dateTime: '2026-02-28T08:00:00', odometer: 10_000 }, ...readings];
+        const withTopUp = [...refuelings, { totalCost: '5.00', dateTime: '2026-03-01T08:00:00', odometer: 10_000 }];
+
+        // (60 + 15.50) / (11 000 − 10 000) × 100, without the 5
+        expect(costPer100Km(withTopUp, withExpense, { from: '2026-03-01', to: '2026-03-31' })).toBe('7.55');
     });
 
     it('has no Cost per 100 km without any distance in the range', () => {
@@ -185,7 +242,20 @@ describe('costPer100Km', () => {
         expect(costPer100Km([], [], { from: null, to: null })).toBeNull();
     });
 
-    it('refuses a range that is not one', () => {
-        expect(() => costPer100Km(refuelings, readings, { from: '2026-02-29', to: null })).toThrow(/Expected/);
+    it.each(INVALID_RANGES)('refuses %s', (_, range) => {
+        expect(() => costPer100Km(refuelings, readings, range)).toThrow(
+            /^Expected a (date as YYYY-MM-DD|range that starts on or before its end), got/
+        );
+    });
+
+    it.each([
+        ['3 decimals', '15.505'],
+        ['a comma', '15,50'],
+        ['a negative cost', '-15.50'],
+        ['an empty cost', '']
+    ])('refuses a total cost with %s', (_, totalCost) => {
+        expect(() =>
+            costPer100Km([{ totalCost, dateTime: '2026-03-10T08:00:00', odometer: 10_600 }], readings, { from: null, to: null })
+        ).toThrow(/^Expected a total cost with up to 2 decimals, got/);
     });
 });

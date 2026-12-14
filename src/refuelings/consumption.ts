@@ -44,8 +44,8 @@ export type RangeConsumption = {
 /** Calendar dates `YYYY-MM-DD`, both days included. A null end has no limit, so `{ from: null, to: null }` is all time. */
 export type DateRange = { from: string | null; to: string | null };
 
-/** What a Refueling contributes to the Cost per 100 km: its total cost in EUR, as stored, and when it was made. */
-export type CostRefueling = { totalCost: string; dateTime: string };
+/** What a Refueling contributes to the Cost per 100 km: its total cost in EUR, as stored, when it was made and its reading. */
+export type CostRefueling = { totalCost: string; dateTime: string; odometer: number };
 
 /** One record of the Vehicle's odometer history: when it was made and its Odometer reading. */
 export type OdometerReading = { dateTime: string; odometer: number };
@@ -136,10 +136,10 @@ export function rangeConsumption(stretches: readonly Stretch[], range: DateRange
 }
 
 /**
- * The km driven in a date range: from the last reading before it, or the first one in it when there is none before, to
- * the last reading in it. Null when the range has no reading.
+ * The Odometer readings the km driven in a date range run between: from the last reading before it, or the first one in
+ * it when there is none before, to the last reading in it. Null when the range has no reading.
  */
-function kmDriven(readings: readonly OdometerReading[], range: DateRange): number | null {
+function kmDrivenSpan(readings: readonly OdometerReading[], range: DateRange): { start: number; end: number } | null {
     const inRange = inDateRange(range);
     // Readings never go down in the history, so the last reading is the highest and the first the lowest.
     const inside = readings.filter(({ dateTime }) => inRange(dateTime)).map(({ odometer }) => odometer);
@@ -148,22 +148,24 @@ function kmDriven(readings: readonly OdometerReading[], range: DateRange): numbe
     }
     const { from } = range;
     const before = from === null ? [] : readings.filter(({ dateTime }) => dateTime.slice(0, 10) < from).map(({ odometer }) => odometer);
-    return Math.max(...inside) - (before.length > 0 ? Math.max(...before) : Math.min(...inside));
+    return { start: before.length > 0 ? Math.max(...before) : Math.min(...inside), end: Math.max(...inside) };
 }
 
 /**
- * What a Vehicle cost to run per 100 km over a date range: the total cost of all its Refuelings in the range, of every
- * Fuel, ÷ the km driven in the range (see `kmDriven`) × 100, in EUR rounded half up to 2 decimals. `readings` is the
- * Vehicle's whole odometer history. Null when no km were driven in the range.
+ * What a Vehicle cost to run per 100 km over a date range: the total cost of its Refuelings in the range, of every Fuel,
+ * ÷ the km driven in the range (see `kmDrivenSpan`) × 100, in EUR rounded half up to 2 decimals. A Refueling pays for the
+ * km driven before it, so one made at the reading the km start from is left out: those km are not counted. `readings`
+ * is the Vehicle's whole odometer history. Null when no km were driven in the range.
  */
 export function costPer100Km(refuelings: readonly CostRefueling[], readings: readonly OdometerReading[], range: DateRange): string | null {
     const inRange = inDateRange(range);
-    const km = kmDriven(readings, range);
-    if (km === null || km <= 0) {
+    const span = kmDrivenSpan(readings, range);
+    const km = span ? span.end - span.start : 0;
+    if (!span || km <= 0) {
         return null;
     }
     const cents = refuelings
-        .filter(({ dateTime }) => inRange(dateTime))
+        .filter(({ dateTime, odometer }) => inRange(dateTime) && odometer > span.start)
         .reduce((total, { totalCost }) => total + toScaled(totalCost, 2, 'a total cost'), 0n);
     // Cents × 100 / km is the cost per 100 km in cents.
     return fromScaled(divideHalfUp(cents * 100n, BigInt(km)), 2);

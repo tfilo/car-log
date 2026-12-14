@@ -78,7 +78,7 @@ The distance between two **Full tank** **Refuelings** of the same **Vehicle** an
 _Avoid_: Interval, segment
 
 **Cost per 100 km**:
-What a **Vehicle** cost to run per 100 km, counting all of its **Fuels**. Over a period, it is the cost of the period's **Refuelings** divided by the km driven, which run from the last **Odometer reading** before the period (or its first one, when there is none before) to its last one.
+What a **Vehicle** cost to run per 100 km, counting all of its **Fuels**. Over a period, it is the cost of the period's **Refuelings** divided by the km driven, which run from the last **Odometer reading** before the period (or its first one, when there is none before) to its last one. A **Refueling** pays for the km driven before it, so one made at the reading the km start from is left out.
 
 ## Expenses and servicing
 
