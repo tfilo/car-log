@@ -54,6 +54,18 @@ test('a User adds a Refueling, sees its Unit price while typing, and finds it in
     await expect(row).toContainText('50 120 km');
     await expect(row).toContainText('Plná nádrž');
     await expect(page.getByTestId('refuelings-empty')).toHaveCount(0);
+
+    // A second Full tank ends a stretch, so its row shows the stretch's Consumption: 30 l over 500 km.
+    await page.getByTestId('refuelings-add').click();
+    await page.getByTestId('refueling-amount').fill('30');
+    await page.getByTestId('refueling-total-cost').fill('48,30');
+    await page.getByTestId('refueling-odometer').fill('50620');
+    await page.getByTestId('refueling-date-time').fill('08.03.2026 09:00:00');
+    await page.getByTestId('refueling-modal_confirm').click();
+    await expect(page.getByTestId('refuelings-notice')).toHaveText('Tankovanie bolo pridané.');
+    await expect(page.getByTestId('refuelings-table').locator('thead')).toContainText('Spotreba');
+    await expect(row).toContainText('8.3.2026 09:00');
+    await expect(row).toContainText('6,00 l/100 km');
 });
 
 test('on a phone, a User sees a Refueling as a compact row, edits it by tapping the row and deletes it', async ({ page, baseURL }) => {

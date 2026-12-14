@@ -11,7 +11,14 @@ import { MobileRow } from '../../components/mobile-row';
 import type { Fuel } from '../../generated/prisma/enums';
 import { RefuelingFormModal } from '../../refuelings/refueling-form-modal';
 import { refuelingsErrorMessage } from '../../refuelings/refuelings-error-message';
-import { formatAmount, formatCost, formatDateTime, formatOdometer, formatUnitPrice } from '../../refuelings/refuelings-format';
+import {
+    formatAmount,
+    formatConsumption,
+    formatCost,
+    formatDateTime,
+    formatOdometer,
+    formatUnitPrice
+} from '../../refuelings/refuelings-format';
 import { deleteRefuelingFn, listRefuelingsFn } from '../../refuelings/refuelings.functions';
 import { refuelingsSearchSchema } from '../../refuelings/refuelings.schema';
 import type { RefuelingListItem } from '../../refuelings/refuelings.server';
@@ -143,6 +150,8 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
     };
 
     const hasSeveralFuels = vehicle.fuels.length > 1;
+    // On a Vehicle with several Fuels, Consumption is only an estimate.
+    const consumptionTitle = t(hasSeveralFuels ? 'refuelings.columns.consumptionEstimate' : 'refuelings.columns.consumption');
     const columns = createColumns<RefuelingListItem>([
         { header: t('refuelings.columns.dateTime'), accessor: 'dateTime', formatter: formatDateTime },
         ...(hasSeveralFuels
@@ -165,6 +174,12 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
             accessor: 'unitPrice',
             additionalClassName: NUMBER_COLUMN,
             cell: (row) => formatUnitPrice(row.unitPrice, row.fuel)
+        },
+        {
+            header: consumptionTitle,
+            accessor: 'consumption',
+            additionalClassName: NUMBER_COLUMN,
+            cell: (row) => (row.consumption === undefined ? '' : formatConsumption(row.consumption, row.fuel))
         },
         {
             header: t('refuelings.columns.odometer'),
@@ -291,6 +306,11 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                         <p>
                             {t('refuelings.columns.unitPrice')}: {formatUnitPrice(row.unitPrice, row.fuel)}
                         </p>
+                        {row.consumption !== undefined && (
+                            <p>
+                                {consumptionTitle}: {formatConsumption(row.consumption, row.fuel)}
+                            </p>
+                        )}
                     </MobileRow>
                 )}
             />

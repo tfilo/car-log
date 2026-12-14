@@ -2,11 +2,12 @@ import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import type { Fuel, Prisma } from '../generated/prisma/client';
-import { findOdometerConflict } from '../odometer/odometer-history.server';
+import { findOdometerConflict, odometerHistory } from '../odometer/odometer-history.server';
 import { OdometerRecordKind } from '../odometer/odometer-record';
 import { lockOwnVehicle } from '../vehicles/vehicles.server';
 import { RefuelingsError, RefuelingsErrorCode } from './refuelings.errors';
 import type { RefuelingInput, RefuelingsPageRequest } from './refuelings.schema';
+import { consumptionStretches, costPer100Km, rangeConsumption, type DateRange, type RangeConsumption } from './consumption';
 import { unitPrice } from './unit-price';
 
 // Every query here is limited to the acting User's own Vehicles. Nobody else, an Admin included, can see or change them.
@@ -26,6 +27,11 @@ export type RefuelingListItem = {
     dateTime: string;
     fullTank: boolean;
     missed: boolean;
+    /**
+     * The Consumption of the stretch this Refueling ends, per 100 km in the Fuel's unit with 2 decimals, or undefined
+     * when it ends no measured stretch (the Table's rows cannot hold null). Calculated, never stored.
+     */
+    consumption: string | undefined;
 };
 
 /** One page of a Vehicle's Refuelings, and how many there are on all pages. */
@@ -38,7 +44,7 @@ export async function listRefuelings(actor: SessionUser, request: RefuelingsPage
         throw new RefuelingsError(RefuelingsErrorCode.VEHICLE_NOT_FOUND);
     }
     const where: Prisma.RefuelingWhereInput = { vehicleId, ...(fuel === null ? {} : { fuel }) };
-    const [total, rows] = await db.$transaction([
+    const [total, rows, history] = await db.$transaction([
         db.refueling.count({ where }),
         db.refueling.findMany({
             where,
@@ -56,8 +62,18 @@ export async function listRefuelings(actor: SessionUser, request: RefuelingsPage
                 fullTank: true,
                 missed: true
             }
+        }),
+        // A stretch can start on an earlier page, so its Consumption needs every Refueling of the listed Fuels.
+        db.refueling.findMany({
+            where,
+            select: { id: true, fuel: true, amount: true, odometer: true, dateTime: true, fullTank: true, missed: true }
         })
     ]);
+    const consumption = new Map(
+        consumptionStretches(history.map((row) => ({ ...row, amount: row.amount.toFixed(3), dateTime: fromDbDateTime(row.dateTime) }))).map(
+            (stretch) => [stretch.endId, stretch.consumption]
+        )
+    );
     const items = rows.map((row) => {
         const amount = row.amount.toFixed(3);
         const totalCost = row.totalCost.toFixed(2);
@@ -65,9 +81,52 @@ export async function listRefuelings(actor: SessionUser, request: RefuelingsPage
         if (price === null) {
             throw new Error(`Refueling ${row.id} has an amount of 0, which the schema never lets through`);
         }
-        return { ...row, amount, totalCost, unitPrice: price, dateTime: fromDbDateTime(row.dateTime) };
+        return {
+            ...row,
+            amount,
+            totalCost,
+            unitPrice: price,
+            dateTime: fromDbDateTime(row.dateTime),
+            consumption: consumption.get(row.id)
+        };
     });
     return { items, total };
+}
+
+/** A Vehicle's figures over a date range, for the Dashboard and Statistics. Calculated, never stored. */
+export type VehicleFigures = {
+    /** Whether Consumption is only an estimate, as on a Vehicle with more than one Fuel. */
+    estimate: boolean;
+    /** The Consumption of each Fuel with a stretch that ends inside the range, in the order of the fixed list. */
+    consumption: RangeConsumption[];
+    /** In EUR with 2 decimals, over all of the Vehicle's Fuels; null when no km were driven in the range. */
+    costPer100Km: string | null;
+};
+
+/** The Consumption of each Fuel and the Cost per 100 km of one of the User's Vehicles over a date range. */
+export async function vehicleFigures(actor: SessionUser, vehicleId: string, range: DateRange): Promise<VehicleFigures> {
+    const [vehicle, rows, readings] = await db.$transaction(async (tx) => [
+        await tx.vehicle.findFirst({ where: { id: vehicleId, userId: actor.id }, select: { _count: { select: { fuels: true } } } }),
+        await tx.refueling.findMany({
+            where: { vehicleId, vehicle: { userId: actor.id } },
+            select: { id: true, fuel: true, amount: true, totalCost: true, odometer: true, dateTime: true, fullTank: true, missed: true }
+        }),
+        await odometerHistory(tx, vehicleId)
+    ]);
+    if (!vehicle) {
+        throw new RefuelingsError(RefuelingsErrorCode.VEHICLE_NOT_FOUND);
+    }
+    const refuelings = rows.map((row) => ({
+        ...row,
+        amount: row.amount.toFixed(3),
+        totalCost: row.totalCost.toFixed(2),
+        dateTime: fromDbDateTime(row.dateTime)
+    }));
+    return {
+        estimate: vehicle._count.fuels > 1,
+        consumption: rangeConsumption(consumptionStretches(refuelings), range),
+        costPer100Km: costPer100Km(refuelings, readings, range)
+    };
 }
 
 /** The stored form of a Refueling's values: the same, with the date and time as Prisma writes it. */

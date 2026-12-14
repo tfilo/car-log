@@ -379,6 +379,8 @@
             "amount": "Množstvo",
             "totalCost": "Cena spolu",
             "unitPrice": "Jednotková cena",
+            "consumption": "Spotreba",
+            "consumptionEstimate": "Spotreba (odhad)",
             "odometer": "Stav tachometra",
             "marks": "Označenie",
             "actions": "Akcie"

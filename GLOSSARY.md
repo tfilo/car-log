@@ -74,7 +74,7 @@ How much of one **Fuel** a **Vehicle** used per 100 km. For a **Vehicle** with m
 _Avoid_: Fuel economy, efficiency, mileage
 
 **Cost per 100 km**:
-What a **Vehicle** cost to run per 100 km, counting all of its **Fuels**.
+What a **Vehicle** cost to run per 100 km, counting all of its **Fuels**. Over a period, it is the cost of the period's **Refuelings** divided by the km driven, which run from the last **Odometer reading** before the period (or its first one, when there is none before) to its last one.
 
 ## Expenses and servicing
 
