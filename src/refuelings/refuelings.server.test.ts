@@ -6,7 +6,7 @@ import { Fuel, Role, UserState } from '../generated/prisma/client';
 import { createVehicle } from '../vehicles/vehicles.server';
 import { RefuelingsErrorCode } from './refuelings.errors';
 import type { RefuelingInput } from './refuelings.schema';
-import { createRefueling, deleteRefueling, listRefuelings, updateRefueling } from './refuelings.server';
+import { createRefueling, deleteRefueling, listRefuelings, updateRefueling, vehicleFigures } from './refuelings.server';
 
 const NOW = '2026-12-12T10:00:00';
 const LATER = '2026-12-13T08:30:00';
@@ -74,7 +74,8 @@ describe('createRefueling and listRefuelings', () => {
                     odometer: 50120,
                     dateTime: '2026-03-01T14:05:00',
                     fullTank: true,
-                    missed: false
+                    missed: false,
+                    consumption: undefined
                 }
             ]
         });
@@ -131,6 +132,92 @@ describe('createRefueling and listRefuelings', () => {
 
         await expect(createRefueling(jana, vehicleId, refueling({ fuel: Fuel.PETROL }), NOW)).rejects.toMatchObject({
             code: RefuelingsErrorCode.FUEL_NOT_ON_VEHICLE
+        });
+    });
+});
+
+describe('Consumption in the list', () => {
+    it('gives each Refueling that ends a measured stretch its Consumption, also when the stretch starts on another page', async () => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana);
+        for (const change of [
+            { dateTime: '2026-03-01T08:00:00', odometer: 10_000 },
+            { dateTime: '2026-03-02T08:00:00', odometer: 10_100, fuel: Fuel.LPG },
+            { dateTime: '2026-03-05T08:00:00', odometer: 10_300, amount: '15.5', fullTank: false },
+            { dateTime: '2026-03-10T08:00:00', odometer: 10_800, amount: '24.5' },
+            { dateTime: '2026-03-15T08:00:00', odometer: 11_000, fuel: Fuel.LPG, amount: '18' },
+            { dateTime: '2026-03-20T08:00:00', odometer: 11_400, amount: '30', missed: true }
+        ]) {
+            await createRefueling(jana, vehicleId, refueling(change), NOW);
+        }
+
+        const first = await listRefuelings(jana, { vehicleId, page: 0, pageSize: 3, fuel: null });
+        const petrol = await listRefuelings(jana, { vehicleId, page: 1, pageSize: 1, fuel: Fuel.PETROL });
+
+        // Newest first: a voided stretch (Missed refueling), then LPG's 18 l over 900 km, then petrol's 40 l over 800 km.
+        expect(first.items.map(({ odometer, consumption }) => ({ odometer, consumption }))).toEqual([
+            { odometer: 11_400, consumption: undefined },
+            { odometer: 11_000, consumption: '2.00' },
+            { odometer: 10_800, consumption: '5.00' }
+        ]);
+        expect(petrol.items.map(({ odometer, consumption }) => ({ odometer, consumption }))).toEqual([
+            { odometer: 10_800, consumption: '5.00' }
+        ]);
+    });
+});
+
+describe('vehicleFigures', () => {
+    async function recordMarch(owner: SessionUser, vehicleId: string) {
+        for (const change of [
+            { dateTime: '2026-02-25T08:00:00', odometer: 10_000, totalCost: '50' },
+            { dateTime: '2026-03-02T08:00:00', odometer: 10_100, fuel: Fuel.LPG, totalCost: '20' },
+            { dateTime: '2026-03-10T08:00:00', odometer: 10_600, amount: '30', totalCost: '45.50' },
+            { dateTime: '2026-03-20T08:00:00', odometer: 11_000, fuel: Fuel.LPG, amount: '36', totalCost: '30' },
+            { dateTime: '2026-04-05T08:00:00', odometer: 11_500, amount: '30', totalCost: '48' }
+        ]) {
+            await createRefueling(owner, vehicleId, refueling(change), NOW);
+        }
+    }
+
+    it("gives a range's Consumption of each Fuel, labelled an estimate, and its Cost per 100 km over all Fuels", async () => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana);
+        await recordMarch(jana, vehicleId);
+
+        expect(await vehicleFigures(jana, vehicleId, { from: '2026-03-01', to: '2026-03-31' })).toEqual({
+            estimate: true,
+            consumption: [
+                // Petrol's stretch from 25 February ends inside March, and LPG's 36 l over 900 km too.
+                { fuel: Fuel.PETROL, amount: '30.000', km: 600, consumption: '5.00' },
+                { fuel: Fuel.LPG, amount: '36.000', km: 900, consumption: '4.00' }
+            ],
+            // (20 + 45.50 + 30) / (11 000 − 10 000) × 100
+            costPer100Km: '9.55'
+        });
+    });
+
+    it('is no estimate on a Vehicle with one Fuel, and has no figures without any Refuelings', async () => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana, [Fuel.DIESEL]);
+
+        expect(await vehicleFigures(jana, vehicleId, { from: null, to: null })).toEqual({
+            estimate: false,
+            consumption: [],
+            costPer100Km: null
+        });
+    });
+
+    it("treats another User's Vehicle as if it did not exist", async () => {
+        const jana = await createUser('jana');
+        const peter = await createUser('peter');
+        const vehicleId = await createOctavia(jana);
+        await recordMarch(jana, vehicleId);
+
+        await expect(vehicleFigures(peter, vehicleId, { from: null, to: null })).rejects.toMatchObject({
+            code: RefuelingsErrorCode.VEHICLE_NOT_FOUND
+        });
+        await expect(vehicleFigures(jana, MISSING_ID, { from: null, to: null })).rejects.toMatchObject({
+            code: RefuelingsErrorCode.VEHICLE_NOT_FOUND
         });
     });
 });

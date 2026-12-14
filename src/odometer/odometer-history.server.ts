@@ -1,8 +1,27 @@
 // The odometer history of a Vehicle: every record that has an Odometer reading, ordered by date and time. A later record
-// never has a lower reading. Today that is the Vehicle's Refuelings; Expenses with a reading join the `history` query
-// below as another `UNION ALL` branch, with their own kind, and are then checked against Refuelings and the other way round.
+// never has a lower reading. Today that is the Vehicle's Refuelings; Expenses with a reading join the `historySql` query
+// below as another `UNION ALL` branch, with their own kind, and are then checked against Refuelings and the other way
+// round, and count towards the km driven.
 import { Prisma } from '../generated/prisma/client';
 import { OdometerRecordKind, type OdometerRecord } from './odometer-record';
+
+/**
+ * Every record of the Vehicle's odometer history, as rows of `kind`, `id`, `dateTime` (wall-clock text, ADR-0001) and
+ * `odometer`, apart from the excluded one.
+ */
+function historySql(vehicleId: string, exclude: ExcludedRecord | null): Prisma.Sql {
+    return Prisma.sql`
+        WITH history AS (
+            SELECT ${OdometerRecordKind.REFUELING}::text AS kind, id, "dateTime", odometer FROM "Refueling" WHERE "vehicleId" = ${vehicleId}::uuid
+        )
+        SELECT kind, to_char("dateTime", 'YYYY-MM-DD"T"HH24:MI:SS') AS "dateTime", odometer FROM history
+        WHERE NOT (kind = ${exclude?.kind ?? ''}::text AND id::text = ${exclude?.id ?? ''}::text)`;
+}
+
+/** Every record of the Vehicle's odometer history, oldest first. */
+export async function odometerHistory(client: Prisma.TransactionClient, vehicleId: string): Promise<OdometerRecord[]> {
+    return client.$queryRaw<OdometerRecord[]>`${historySql(vehicleId, null)} ORDER BY history."dateTime", odometer`;
+}
 
 /**
  * Why a reading does not fit the history: it is lower than an earlier record (`TOO_LOW`, the reading must be at least
@@ -28,12 +47,7 @@ export async function findOdometerConflict(
     exclude: ExcludedRecord | null
 ): Promise<OdometerConflict | null> {
     // Dates and times travel as wall-clock strings both ways (ADR-0001), so no `Date` and no time zone is involved.
-    const history = Prisma.sql`
-        WITH history AS (
-            SELECT ${OdometerRecordKind.REFUELING}::text AS kind, id, "dateTime", odometer FROM "Refueling" WHERE "vehicleId" = ${vehicleId}::uuid
-        )
-        SELECT kind, to_char("dateTime", 'YYYY-MM-DD"T"HH24:MI:SS') AS "dateTime", odometer FROM history
-        WHERE NOT (kind = ${exclude?.kind ?? ''}::text AND id::text = ${exclude?.id ?? ''}::text)`;
+    const history = historySql(vehicleId, exclude);
     const dateTime = Prisma.sql`${reading.dateTime}::timestamp(0)`;
 
     // In a consistent history the highest earlier reading is the closest earlier record's, and the lowest later one the

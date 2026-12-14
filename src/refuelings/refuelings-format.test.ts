@@ -3,7 +3,15 @@ import { Fuel } from '../generated/prisma/enums';
 import { i18n } from '../i18n';
 import { RefuelingsErrorCode } from './refuelings.errors';
 import { refuelingsErrorMessage } from './refuelings-error-message';
-import { formatAmount, formatCost, formatDateTime, formatOdometer, formatUnitPrice, toTypedDecimal } from './refuelings-format';
+import {
+    formatAmount,
+    formatConsumption,
+    formatCost,
+    formatDateTime,
+    formatOdometer,
+    formatUnitPrice,
+    toTypedDecimal
+} from './refuelings-format';
 
 // sk-SK separates thousands with a no-break space.
 const NBSP = ' ';
@@ -33,6 +41,9 @@ describe('Slovak formatting', () => {
         expect(formatCost('1065.20')).toBe(`1${NBSP}065,20${NBSP}€`);
         expect(formatUnitPrice('1.610', Fuel.PETROL)).toBe(`1,610${NBSP}€/l`);
         expect(formatUnitPrice('0.950', Fuel.CNG)).toBe(`0,950${NBSP}€/kg`);
+        expect(formatConsumption('5.60', Fuel.PETROL)).toBe(`5,60${NBSP}l/100${NBSP}km`);
+        expect(formatConsumption('16.25', Fuel.ELECTRICITY)).toBe(`16,25${NBSP}kWh/100${NBSP}km`);
+        expect(formatConsumption('4.00', Fuel.HYDROGEN)).toBe(`4,00${NBSP}kg/100${NBSP}km`);
     });
 
     it('turns a stored decimal back into what the User would type', () => {
