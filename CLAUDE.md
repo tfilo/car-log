@@ -1,6 +1,6 @@
 ## Branches and pull requests
 
-Before the first commit for an issue, create a branch from an up-to-date `main` named `<type>/<issue-number>-<short-slug>` (`<type>` is `feature`, `fix`, `chore` or `docs`; for example `feature/5-first-account-login-sessions`) and commit there. Commit directly to `main` only when the maintainer explicitly asks for it in the conversation. Open a pull request only when the maintainer asks; write its body with the `pr` skill and include `Closes #<issue>`. This rule takes precedence over skill instructions such as the `implement` skill's "commit your work to the current branch".
+Before the first commit for an issue, create a branch from an up-to-date `main` named `<type>/<issue-number>-<short-slug>` (`<type>` is `feature`, `fix`, `chore` or `docs`; for example `feature/5-first-account-login-sessions`) and commit there. Commit directly to `main` only when the maintainer explicitly asks for it in the conversation. Open a pull request only when the maintainer asks; write its body with the `pr` skill and include `Closes #<issue>`. This rule takes precedence over skill instructions such as the `implement` skill's "commit your work to the current branch". In all your responses be concise.
 
 ## Agent skills
 
