@@ -30,7 +30,8 @@ export function serviceStatus(interval: ServiceInterval, history: ServiceHistory
     if (interval.km === null && interval.months === null) {
         return null;
     }
-    if (history.latestDateTime === null) {
+    // Without an Expense, or with only a distance part and no Expense with a reading to count it from, nothing is measured.
+    if (history.latestDateTime === null || (interval.months === null && history.latestReading === null)) {
         return ServiceStatus.NEVER_RECORDED;
     }
     // Whichever part runs out first counts, so the worse of the two statuses wins.
@@ -52,7 +53,7 @@ function worse(a: MeasuredStatus, b: MeasuredStatus): MeasuredStatus {
 
 /**
  * The distance part: due once the Vehicle's current odometer reaches the latest reading in the Category plus the
- * interval. Without an interval, or without a reading to count from, it does not apply and counts as OK.
+ * interval. Without an interval, or without a reading to count from (when a time part still applies), it counts as OK.
  */
 function distanceStatus(km: number | null, { latestReading, currentOdometer }: ServiceHistory): MeasuredStatus {
     if (km === null || latestReading === null || currentOdometer === null) {

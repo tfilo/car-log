@@ -12,13 +12,22 @@ import { categoriesErrorKey } from './categories-error-key';
 import { deleteCategoryFn } from './categories.functions';
 import type { CategoryListItem } from './categories.server';
 import { CategoryFormModal } from './category-form-modal';
-import { ServiceStatus } from './service-status';
+import { ServiceStatus, type ServiceInterval } from './service-status';
 
 /** What the section tells the User after an action: a confirmation, or why it failed. */
 type Notice = { kind: 'success' | 'error'; message: string };
 
 /** The open Category form: adding a new Category, or editing a stored one. */
 type OpenForm = { kind: 'add' } | { kind: 'edit'; category: CategoryListItem };
+
+/**
+ * A Category as one row of the Table, whose cells hold only plain values: its Service interval as text, empty without
+ * one, and no Service status without one.
+ */
+type CategoryRow = Pick<CategoryListItem, 'id' | 'name' | 'expenseCount'> & {
+    serviceInterval: string;
+    serviceStatus: ServiceStatus | undefined;
+};
 
 /** How each Service status looks: every status but OK needs attention, and Overdue most. */
 const statusTagVariant = {
@@ -29,16 +38,16 @@ const statusTagVariant = {
 } as const;
 
 /** A Category's Service status as a Tag, or nothing without a Service interval. */
-function StatusTag({ category, testId }: Readonly<{ category: CategoryListItem; testId: string }>) {
+function StatusTag({ status, testId }: Readonly<{ status: ServiceStatus | undefined; testId: string }>) {
     const { t } = useTranslation();
-    if (category.serviceStatus === undefined) {
+    if (status === undefined) {
         return null;
     }
     return (
         <Tag
             data-testid={testId}
-            label={t(`categories.serviceStatus.${category.serviceStatus}`)}
-            variant={statusTagVariant[category.serviceStatus]}
+            label={t(`categories.serviceStatus.${status}`)}
+            variant={statusTagVariant[status]}
         />
     );
 }
@@ -52,19 +61,24 @@ export function CategoriesSection({ vehicleId, categories }: Readonly<{ vehicleI
     const { t } = useTranslation();
     const router = useRouter();
     const [openForm, setOpenForm] = useState<OpenForm | null>(null);
-    const [deleting, setDeleting] = useState<CategoryListItem | null>(null);
+    const [deleting, setDeleting] = useState<CategoryRow | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
 
-    /** A Category's Service interval, such as `15 000 km · 12 mes.`, or nothing without one. */
-    const intervalText = ({ serviceIntervalKm, serviceIntervalMonths }: CategoryListItem): string =>
-        [
-            serviceIntervalKm === undefined ? null : `${formatKm(serviceIntervalKm)}${NBSP}km`,
-            serviceIntervalMonths === undefined ? null : t('categories.months', { count: serviceIntervalMonths })
-        ]
+    /** A Service interval, such as `15 000 km · 12 mesiacov`, or `''` without one. */
+    const intervalText = ({ km, months }: ServiceInterval): string =>
+        [km === null ? null : `${formatKm(km)}${NBSP}km`, months === null ? null : t('categories.months', { count: months })]
             .filter((part) => part !== null)
             .join(' · ');
 
-    const deleteButton = (row: CategoryListItem, testId: string) => (
+    const rows: CategoryRow[] = categories.map(({ id, name, expenseCount, serviceInterval, serviceStatus }) => ({
+        id,
+        name,
+        expenseCount,
+        serviceInterval: intervalText(serviceInterval),
+        serviceStatus: serviceStatus ?? undefined
+    }));
+
+    const deleteButton = (row: CategoryRow, testId: string) => (
         <DeleteButton
             data-testid={testId}
             // A Category with Expenses cannot be deleted; the label, the button's tooltip, says why.
@@ -74,12 +88,15 @@ export function CategoriesSection({ vehicleId, categories }: Readonly<{ vehicleI
         />
     );
 
-    const openEdit = (category: CategoryListItem) => {
-        setNotice(null);
-        setOpenForm({ kind: 'edit', category });
+    const openEdit = (row: CategoryRow) => {
+        const category = categories.find(({ id }) => id === row.id);
+        if (category) {
+            setNotice(null);
+            setOpenForm({ kind: 'edit', category });
+        }
     };
 
-    const remove = async (category: CategoryListItem) => {
+    const remove = async (category: CategoryRow) => {
         setNotice(null);
         const outcome = await runAction(() => deleteCategoryFn({ data: { categoryId: category.id } }));
         setNotice(
@@ -91,21 +108,20 @@ export function CategoriesSection({ vehicleId, categories }: Readonly<{ vehicleI
         await router.invalidate();
     };
 
-    const columns = createColumns<CategoryListItem>([
+    const columns = createColumns<CategoryRow>([
         { header: t('categories.columns.name'), accessor: 'name' },
         { header: t('categories.columns.expenses'), accessor: 'expenseCount', additionalClassName: 'text-right' },
         {
             header: t('categories.columns.serviceInterval'),
-            accessor: 'serviceIntervalKm',
-            additionalClassName: 'whitespace-nowrap',
-            cell: (row) => intervalText(row)
+            accessor: 'serviceInterval',
+            additionalClassName: 'whitespace-nowrap'
         },
         {
             header: t('categories.columns.serviceStatus'),
             accessor: 'serviceStatus',
             cell: (row) => (
                 <StatusTag
-                    category={row}
+                    status={row.serviceStatus}
                     testId={`categories-status-${row.id}`}
                 />
             )
@@ -126,7 +142,7 @@ export function CategoriesSection({ vehicleId, categories }: Readonly<{ vehicleI
                 <Table
                     data-testid='categories-table'
                     columns={columns}
-                    data={categories}
+                    data={rows}
                     onRowClick={openEdit}
                     renderMobileRow={(row) => (
                         <MobileRow
@@ -134,15 +150,15 @@ export function CategoriesSection({ vehicleId, categories }: Readonly<{ vehicleI
                             // Both layouts are in the page at once, so these need their own test ids.
                             aside={
                                 <StatusTag
-                                    category={row}
+                                    status={row.serviceStatus}
                                     testId={`categories-status-mobile-${row.id}`}
                                 />
                             }
                             actions={deleteButton(row, `categories-delete-mobile-${row.id}`)}
                         >
-                            {row.serviceStatus !== undefined && (
+                            {row.serviceInterval !== '' && (
                                 <p>
-                                    {t('categories.columns.serviceInterval')}: {intervalText(row)}
+                                    {t('categories.columns.serviceInterval')}: {row.serviceInterval}
                                 </p>
                             )}
                             <p>

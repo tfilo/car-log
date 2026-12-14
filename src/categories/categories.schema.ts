@@ -8,9 +8,9 @@ import { vehicleIdSchema } from '../vehicles/vehicles.schema';
 export const categoryIdSchema = z.object({ categoryId: z.uuid({ error: translated('validation.category.id.invalid') }) });
 
 /** The longest Service interval distance, in km. */
-export const MAX_SERVICE_INTERVAL_KM = 999_999;
-/** The longest Service interval time, in months: 20 years. */
-export const MAX_SERVICE_INTERVAL_MONTHS = 240;
+export const MAX_SERVICE_INTERVAL_KM = 120_000;
+/** The longest Service interval time, in months: 10 years. */
+export const MAX_SERVICE_INTERVAL_MONTHS = 120;
 
 /**
  * A whole number from 1 to `max` that the User may leave empty, which gives null. Spaces (such as those between

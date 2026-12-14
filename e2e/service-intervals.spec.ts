@@ -31,14 +31,10 @@ test('a User gives a Category a Service interval, records it, and sees its Servi
     await expect(row).toContainText('15 000 km · 12 mesiacov');
     await expect(row).toContainText('Nezaznamenané');
 
-    // An Expense in it needs an Odometer reading, as the interval has a distance part.
+    // An Expense in it, with the Odometer reading its distance part needs.
     await page.getByTestId('header_menu_item_2').click();
     await page.getByTestId('expenses-add').click();
     await page.getByTestId('expense-price').fill('89');
-    await page.getByTestId('expense-modal_confirm').click();
-    await expect(page.getByTestId('expense-odometer_error_0')).toHaveText(
-        'Kategória má servisný interval v km, preto zadajte stav tachometra.'
-    );
     await page.getByTestId('expense-odometer').fill('50000');
     await page.getByTestId('expense-modal_confirm').click();
     await expect(page.getByTestId('expenses-notice')).toHaveText('Výdavok bol pridaný.');

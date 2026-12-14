@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, addMonths } from './calendar-date';
+import { addDays, addHours, addMonths } from './calendar-date';
 
 describe('addMonths', () => {
     it('adds months across the end of a year, keeping the day and the time', () => {
@@ -31,9 +31,24 @@ describe('addDays', () => {
     });
 });
 
+describe('addHours', () => {
+    it('adds and subtracts hours across midnight, month and year ends', () => {
+        expect(addHours('2026-12-31T23:30:00', 24)).toBe('2027-01-01T23:30:00');
+        expect(addHours('2026-02-28T12:00:00', 13)).toBe('2026-03-01T01:00:00');
+        expect(addHours('2026-01-01T01:15:30', -2)).toBe('2025-12-31T23:15:30');
+        expect(addHours('2026-01-03T05:00:00', -54)).toBe('2025-12-31T23:00:00');
+    });
+
+    // ADR-0001: wall-clock time ignores daylight saving, so 24 hours is always the next day at the same time.
+    it('ignores daylight saving changes', () => {
+        expect(addHours('2026-03-28T02:30:00', 24)).toBe('2026-03-29T02:30:00');
+    });
+});
+
 describe.each([
     ['addMonths', (value: string) => addMonths(value, 1)],
-    ['addDays', (value: string) => addDays(value, 1)]
+    ['addDays', (value: string) => addDays(value, 1)],
+    ['addHours', (value: string) => addHours(value, 1)]
 ])('%s', (_, add) => {
     it.each([
         '2026-02-30T10:00:00',

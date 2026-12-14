@@ -39,14 +39,14 @@ describe('serviceStatus', () => {
             expect(atOdometer(currentOdometer)).toBe(status);
         });
 
-        it('is OK when no Expense of the Category has a reading yet, as only the time part could apply', () => {
+        it('is Never recorded when no Expense of the Category has a reading yet, as nothing counts the distance from', () => {
             expect(
                 serviceStatus(
                     { km: 15_000, months: null },
                     { latestDateTime: '2020-01-01T08:00:00', latestReading: null, currentOdometer: 90_000 },
                     NOW
                 )
-            ).toBe(ServiceStatus.OK);
+            ).toBe(ServiceStatus.NEVER_RECORDED);
         });
     });
 

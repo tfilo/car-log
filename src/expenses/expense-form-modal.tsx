@@ -48,7 +48,7 @@ export function ExpenseFormModal({
 }>) {
     const { t } = useTranslation();
     // An Expense in a Category with a distance Service interval needs an Odometer reading.
-    const categoriesWithKm = new Set(categories.filter((category) => category.serviceIntervalKm !== undefined).map(({ id }) => id));
+    const categoriesWithKm = new Set(categories.filter((category) => category.serviceInterval.km !== null).map(({ id }) => id));
 
     const form = useAppForm({
         defaultValues: expense === null ? newExpenseFormValues(defaultCategoryId, wallClockNow()) : expenseFormValues(expense),

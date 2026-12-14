@@ -14,6 +14,8 @@ const NOW = '2026-12-12T10:00:00';
 const LATER = '2026-12-13T08:30:00';
 const MISSING_ID = '0193a5e2-7c1d-7000-8000-000000000000';
 const NO_INTERVAL = { serviceIntervalKm: null, serviceIntervalMonths: null };
+/** How `listCategories` shows a Category without a Service interval. */
+const LISTED_WITHOUT_INTERVAL = { serviceInterval: { km: null, months: null }, serviceStatus: null };
 
 async function createUser(username: string): Promise<SessionUser> {
     return db.user.create({
@@ -77,10 +79,10 @@ describe('createCategory and listCategories', () => {
         await addExpense(jana, vehicleId, stk.id);
 
         expect(await listCategories(jana, vehicleId, NOW)).toEqual([
-            { id: tyres.id, name: 'Pneumatiky', expenseCount: 0 },
-            { id: insurance.id, name: 'poistenie', expenseCount: 0 },
-            { id: service.id, name: 'Šerviz', expenseCount: 0 },
-            { id: stk.id, name: 'STK', expenseCount: 2 }
+            { id: tyres.id, name: 'Pneumatiky', expenseCount: 0, ...LISTED_WITHOUT_INTERVAL },
+            { id: insurance.id, name: 'poistenie', expenseCount: 0, ...LISTED_WITHOUT_INTERVAL },
+            { id: service.id, name: 'Šerviz', expenseCount: 0, ...LISTED_WITHOUT_INTERVAL },
+            { id: stk.id, name: 'STK', expenseCount: 2, ...LISTED_WITHOUT_INTERVAL }
         ]);
     });
 
@@ -130,7 +132,7 @@ describe('updateCategory', () => {
 
         await updateCategory(jana, id, { name: 'Servis', ...NO_INTERVAL }, LATER);
 
-        expect(await listCategories(jana, vehicleId, NOW)).toEqual([{ id, name: 'Servis', expenseCount: 1 }]);
+        expect(await listCategories(jana, vehicleId, NOW)).toEqual([{ id, name: 'Servis', expenseCount: 1, ...LISTED_WITHOUT_INTERVAL }]);
         expect(await db.category.findUnique({ where: { id }, select: { createdAt: true, updatedAt: true } })).toEqual({
             createdAt: toDbDateTime(NOW),
             updatedAt: toDbDateTime(LATER)
@@ -170,7 +172,7 @@ describe('deleteCategory', () => {
         const expense = await addExpense(jana, vehicleId, id);
 
         await expect(deleteCategory(jana, id)).rejects.toMatchObject({ code: CategoriesErrorCode.CATEGORY_IN_USE });
-        expect(await listCategories(jana, vehicleId, NOW)).toEqual([{ id, name: 'STK', expenseCount: 1 }]);
+        expect(await listCategories(jana, vehicleId, NOW)).toEqual([{ id, name: 'STK', expenseCount: 1, ...LISTED_WITHOUT_INTERVAL }]);
 
         await deleteExpense(jana, expense.id);
         await deleteCategory(jana, id);
@@ -202,7 +204,7 @@ describe('ownership', () => {
             code: CategoriesErrorCode.CATEGORY_NOT_FOUND
         });
         await expect(deleteCategory(peter, id)).rejects.toMatchObject({ code: CategoriesErrorCode.CATEGORY_NOT_FOUND });
-        expect(await listCategories(jana, vehicleId, NOW)).toEqual([{ id, name: 'STK', expenseCount: 0 }]);
+        expect(await listCategories(jana, vehicleId, NOW)).toEqual([{ id, name: 'STK', expenseCount: 0, ...LISTED_WITHOUT_INTERVAL }]);
     });
 
     it('refuses a Vehicle or Category that does not exist', async () => {
@@ -231,16 +233,16 @@ describe('Service interval and Service status', () => {
         const { id } = await createCategory(jana, vehicleId, { name: 'Olej', serviceIntervalKm: 15_000, serviceIntervalMonths: 12 }, NOW);
         const intervalOf = async () => {
             const [category] = await listCategories(jana, vehicleId, NOW);
-            return { km: category.serviceIntervalKm, months: category.serviceIntervalMonths };
+            return category.serviceInterval;
         };
 
         expect(await intervalOf()).toEqual({ km: 15_000, months: 12 });
         await updateCategory(jana, id, { name: 'Olej', serviceIntervalKm: null, serviceIntervalMonths: 24 }, LATER);
-        expect(await intervalOf()).toEqual({ km: undefined, months: 24 });
+        expect(await intervalOf()).toEqual({ km: null, months: 24 });
         await updateCategory(jana, id, { name: 'Olej', serviceIntervalKm: 20_000, serviceIntervalMonths: null }, LATER);
-        expect(await intervalOf()).toEqual({ km: 20_000, months: undefined });
+        expect(await intervalOf()).toEqual({ km: 20_000, months: null });
         await updateCategory(jana, id, { name: 'Olej', ...NO_INTERVAL }, LATER);
-        expect(await intervalOf()).toEqual({ km: undefined, months: undefined });
+        expect(await intervalOf()).toEqual({ km: null, months: null });
     });
 
     it('lists each Category with its status at `now`, and none for a Category without an interval', async () => {
@@ -278,7 +280,7 @@ describe('Service interval and Service status', () => {
 
         expect(await statuses('2026-07-01T08:00:00')).toEqual({
             [never]: ServiceStatus.NEVER_RECORDED,
-            [none]: undefined,
+            [none]: null,
             [oil]: ServiceStatus.OK,
             [vignette]: ServiceStatus.OK
         });

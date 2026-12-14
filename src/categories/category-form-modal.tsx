@@ -13,8 +13,8 @@ import type { CategoryListItem } from './categories.server';
 function categoryFormValues(category: CategoryListItem | null): CategoryFormValues {
     return {
         name: category?.name ?? '',
-        serviceIntervalKm: category?.serviceIntervalKm === undefined ? '' : String(category.serviceIntervalKm),
-        serviceIntervalMonths: category?.serviceIntervalMonths === undefined ? '' : String(category.serviceIntervalMonths)
+        serviceIntervalKm: String(category?.serviceInterval.km ?? ''),
+        serviceIntervalMonths: String(category?.serviceInterval.months ?? '')
     };
 }
 

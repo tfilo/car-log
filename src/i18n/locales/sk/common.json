@@ -94,10 +94,10 @@
                 "tooLong": "Názov kategórie môže mať najviac 64 znakov."
             },
             "serviceIntervalKm": {
-                "invalid": "Zadajte vzdialenosť v celých km od 1 do 999 999, alebo pole nechajte prázdne."
+                "invalid": "Zadajte vzdialenosť v celých km od 1 do 120 000, alebo pole nechajte prázdne."
             },
             "serviceIntervalMonths": {
-                "invalid": "Zadajte počet mesiacov od 1 do 240, alebo pole nechajte prázdne."
+                "invalid": "Zadajte počet mesiacov od 1 do 120, alebo pole nechajte prázdne."
             }
         },
         "expense": {

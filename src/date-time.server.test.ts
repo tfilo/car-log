@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addHours, fromDbDate, fromDbDateTime, isReached, toDbDate, toDbDateTime } from './date-time.server';
+import { fromDbDate, fromDbDateTime, isReached, toDbDate, toDbDateTime } from './date-time.server';
 
 describe('toDbDateTime', () => {
     it('round-trips a wall-clock date and time unchanged', () => {
@@ -24,30 +24,6 @@ describe('toDbDateTime', () => {
             expect(() => toDbDateTime(value)).toThrow('Expected a valid date and time');
         }
     );
-});
-
-describe('addHours', () => {
-    it('adds hours across midnight, month and year ends', () => {
-        expect(addHours('2026-12-31T23:30:00', 24)).toBe('2027-01-01T23:30:00');
-        expect(addHours('2026-02-28T12:00:00', 13)).toBe('2026-03-01T01:00:00');
-    });
-
-    // ADR-0001: wall-clock time ignores daylight saving, so 24 hours is always the next day at the same time.
-    it('ignores daylight saving changes', () => {
-        expect(addHours('2026-03-28T02:30:00', 24)).toBe('2026-03-29T02:30:00');
-    });
-
-    it.each([
-        '2026-02-30T10:00:00',
-        '2026-13-01T10:00:00',
-        '2026-01-01T25:00:00',
-        '2026-01-01',
-        '2026-01-01T10:00:00:00',
-        '2026-01-01T10:00:00Z',
-        'yesterday'
-    ])('rejects the invalid date and time %s', (value) => {
-        expect(() => addHours(value, 1)).toThrow(`Expected a valid date and time as YYYY-MM-DDTHH:mm:ss, got "${value}"`);
-    });
 });
 
 describe('isReached', () => {

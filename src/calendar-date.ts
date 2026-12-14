@@ -93,3 +93,11 @@ export function addDays(value: string, days: number): string {
     const date = fromDayNumber(dayNumber(year, month, day) + days);
     return joinDateTime(date.year, date.month, date.day, time);
 }
+
+/** The wall-clock date and time `hours` later, or earlier when `hours` is negative. Daylight saving is ignored (ADR-0001). */
+export function addHours(value: string, hours: number): string {
+    const { year, month, day, time } = splitDateTime(value);
+    const total = Number(time.slice(0, 2)) + hours;
+    const hour = ((total % 24) + 24) % 24;
+    return addDays(joinDateTime(year, month, day, `${String(hour).padStart(2, '0')}${time.slice(2)}`), Math.floor(total / 24));
+}

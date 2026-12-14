@@ -6,27 +6,22 @@ import type { Prisma } from '../generated/prisma/client';
 import { lockOwnVehicle } from '../vehicles/vehicles.server';
 import { CategoriesError, CategoriesErrorCode } from './categories.errors';
 import type { CategoryInput } from './categories.schema';
-import { serviceStatus, type ServiceStatus } from './service-status';
+import { serviceStatus, type ServiceInterval, type ServiceStatus } from './service-status';
 
 // Every query here is limited to the acting User's own Vehicles. Nobody else, an Admin included, can see or change them.
 // Every change takes the Vehicle's lock (`lockOwnVehicle`), as Expenses do, so a Category cannot be deleted while an
 // Expense is being added to it, and two Categories of the same name cannot be added at once.
 
-/**
- * One Category of a Vehicle, as its edit page and the Výdavky page show it. Optional values are undefined when missing,
- * as the Table's rows cannot hold null.
- */
+/** One Category of a Vehicle, as its edit page and the Výdavky page show it. */
 export type CategoryListItem = {
     id: string;
     name: string;
     /** How many Expenses it has: it can be deleted only when it has none. */
     expenseCount: number;
-    /** The distance part of its Service interval, in km. Its Expenses must then have an Odometer reading. */
-    serviceIntervalKm: number | undefined;
-    /** The time part of its Service interval, in months. */
-    serviceIntervalMonths: number | undefined;
-    /** Its Service status at the `now` it was listed at, or undefined without a Service interval. */
-    serviceStatus: ServiceStatus | undefined;
+    /** Its Service interval. With a distance part, its Expenses must have an Odometer reading. */
+    serviceInterval: ServiceInterval;
+    /** Its Service status at the `now` it was listed at, or null without a Service interval. */
+    serviceStatus: ServiceStatus | null;
 };
 
 /** A Vehicle's Categories, by name, each with its Service status at the wall-clock `now`. */
@@ -50,7 +45,7 @@ export async function listCategories(actor: SessionUser, vehicleId: string, now:
     }
     // A later record never has a lower Odometer reading, so the highest reading in a Category is that of its latest
     // Expense with one, and the Vehicle's current odometer is its highest reading of any kind.
-    const [latest, refuelings] = await db.$transaction([
+    const [expenseMaxByCategory, refuelingMax] = await db.$transaction([
         db.expense.groupBy({
             by: ['categoryId'],
             where: { vehicleId },
@@ -59,15 +54,18 @@ export async function listCategories(actor: SessionUser, vehicleId: string, now:
         }),
         db.refueling.aggregate({ where: { vehicleId }, _max: { odometer: true } })
     ]);
-    const latestOf = new Map(latest.map(({ categoryId, _max }) => [categoryId, _max]));
-    const readings = [refuelings._max.odometer, ...latest.map(({ _max }) => _max?.odometer)].filter((reading) => reading != null);
+    const latestOf = new Map(expenseMaxByCategory.map(({ categoryId, _max }) => [categoryId, _max]));
+    const readings = [refuelingMax._max.odometer, ...expenseMaxByCategory.map(({ _max }) => _max?.odometer)].filter(
+        (reading) => reading != null
+    );
     const currentOdometer = readings.length > 0 ? Math.max(...readings) : null;
 
     return vehicle.categories
         .map(({ id, name, serviceIntervalKm, serviceIntervalMonths, _count }) => {
             const latestExpense = latestOf.get(id);
+            const serviceInterval = { km: serviceIntervalKm, months: serviceIntervalMonths };
             const status = serviceStatus(
-                { km: serviceIntervalKm, months: serviceIntervalMonths },
+                serviceInterval,
                 {
                     latestDateTime: latestExpense?.dateTime ? fromDbDateTime(latestExpense.dateTime) : null,
                     latestReading: latestExpense?.odometer ?? null,
@@ -79,9 +77,8 @@ export async function listCategories(actor: SessionUser, vehicleId: string, now:
                 id,
                 name,
                 expenseCount: _count.expenses,
-                serviceIntervalKm: serviceIntervalKm ?? undefined,
-                serviceIntervalMonths: serviceIntervalMonths ?? undefined,
-                serviceStatus: status ?? undefined
+                serviceInterval,
+                serviceStatus: status
             };
         })
         .sort((a, b) => byName.compare(a.name, b.name) || a.id.localeCompare(b.id));
