@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { PencilIcon, PlusIcon, TrashIcon } from '@heroicons/react/16/solid';
+import { PlusIcon, TrashIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { Button, Flex, Modal, Page, Table, Tag, createColumns } from '@tfilo/tope-ui';
 import { useCallback, useState } from 'react';
@@ -174,7 +174,7 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
             header: t('refuelings.columns.marks'),
             accessor: 'fullTank',
             cell: (row) => (
-                <Flex>
+                <div className='flex flex-row whitespace-nowrap'>
                     {row.fullTank && (
                         <Tag
                             label={t('refuelings.fullTank')}
@@ -187,7 +187,7 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                             variant='secondary'
                         />
                     )}
-                </Flex>
+                </div>
             )
         },
         {
@@ -195,19 +195,7 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
             accessor: 'id',
             additionalClassName: 'w-none whitespace-nowrap border-l text-right sticky right-none bg-white',
             cell: (row) => (
-                <Flex>
-                    <Button
-                        data-testid={`refuelings-edit-${row.id}`}
-                        icon={PencilIcon}
-                        variant='transparent'
-                        showChildren={false}
-                        onClick={() => {
-                            setNotice(null);
-                            setOpenForm({ kind: 'edit', refueling: row });
-                        }}
-                    >
-                        {t('refuelings.edit')}
-                    </Button>
+                <div className='flex flex-row'>
                     <Button
                         data-testid={`refuelings-delete-${row.id}`}
                         icon={TrashIcon}
@@ -217,14 +205,14 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                     >
                         {t('refuelings.delete')}
                     </Button>
-                </Flex>
+                </div>
             )
         }
     ]);
 
     return (
         <>
-            <Flex justify='between'>
+            <Flex direction='column'>
                 <Flex>
                     <VehicleSelector
                         vehicles={vehicles}
@@ -232,22 +220,30 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                         onSelect={(selected) => void navigate({ search: { vehicleId: selected } })}
                     />
                     {hasSeveralFuels && (
-                        <FuelFilter
-                            fuels={vehicle.fuels}
-                            onSelect={setFuel}
+                        <ChoiceSelect
+                            data-testid='refuelings-fuel-filter'
+                            label={t('refuelings.fuelFilter')}
+                            value={ALL_FUELS}
+                            onChange={(value) => setFuel(vehicle.fuels.find((fuel) => fuel === value) ?? null)}
+                            options={[
+                                { value: ALL_FUELS, label: t('refuelings.allFuels') },
+                                ...vehicle.fuels.map((fuel) => ({ value: fuel, label: t(`vehicles.fuel.${fuel}`) }))
+                            ]}
                         />
                     )}
                 </Flex>
-                <Button
-                    data-testid='refuelings-add'
-                    icon={PlusIcon}
-                    onClick={() => {
-                        setNotice(null);
-                        setOpenForm({ kind: 'add' });
-                    }}
-                >
-                    {t('refuelings.add')}
-                </Button>
+                <Flex justify='end'>
+                    <Button
+                        data-testid='refuelings-add'
+                        icon={PlusIcon}
+                        onClick={() => {
+                            setNotice(null);
+                            setOpenForm({ kind: 'add' });
+                        }}
+                    >
+                        {t('refuelings.add')}
+                    </Button>
+                </Flex>
             </Flex>
             {notice?.kind === 'success' && (
                 <p
@@ -263,11 +259,53 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                     message={notice.message}
                 />
             )}
+
             <Table
                 data-testid='refuelings-table'
                 columns={columns}
                 onFetch={fetchPage}
                 pageSize={PAGE_SIZE}
+                onRowClick={(row) => {
+                    setNotice(null);
+                    setOpenForm({ kind: 'edit', refueling: row });
+                }}
+                renderMobileRow={(row) => {
+                    return (
+                        <div className='flex items-start justify-between gap-md'>
+                            <div className='min-w-none flex-1 wrap-anywhere'>
+                                <div className='flex flex-wrap justify-between gap-md font-bold'>
+                                    <span>
+                                        {hasSeveralFuels && t(`vehicles.fuel.${row.fuel}`) + ' · '}
+                                        {formatAmount(row.amount, row.fuel)}
+                                    </span>
+                                    {<span className='whitespace-nowrap'>{formatCost(row.totalCost)}</span>}
+                                </div>
+                                <div className='mt-sm flex flex-col gap-sm *:text-sm'>
+                                    <p className='text-secondary'>{formatDateTime(row.dateTime)}</p>
+                                    <p className='text-secondary'>
+                                        {t('refuelings.columns.odometer')}: {formatOdometer(row.odometer)}
+                                        {row.fullTank && ` · ${t('refuelings.fullTank')}`}
+                                        {row.missed && ` · ${t('refuelings.missed')}`}
+                                    </p>
+                                    <p className='text-secondary'>
+                                        {t('refuelings.columns.unitPrice')}: {formatUnitPrice(row.unitPrice, row.fuel)}
+                                    </p>
+                                </div>
+                            </div>
+                            <div className='mt-[-6px] shrink-0'>
+                                <Button
+                                    data-testid={`refuelings-delete-${row.id}`}
+                                    icon={TrashIcon}
+                                    variant='transparent'
+                                    showChildren={false}
+                                    onClick={() => setDeleting(row)}
+                                >
+                                    {t('refuelings.delete')}
+                                </Button>
+                            </div>
+                        </div>
+                    );
+                }}
             />
             {total === 0 && <p data-testid='refuelings-empty'>{t('refuelings.empty')}</p>}
             {openForm && (
@@ -299,22 +337,5 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                 }}
             />
         </>
-    );
-}
-
-/** Shows the Refuelings of every Fuel, or of one. Only for a Vehicle with several Fuels. */
-function FuelFilter({ fuels, onSelect }: Readonly<{ fuels: Fuel[]; onSelect: (fuel: Fuel | null) => void }>) {
-    const { t } = useTranslation();
-    return (
-        <ChoiceSelect
-            data-testid='refuelings-fuel-filter'
-            label={t('refuelings.fuelFilter')}
-            value={ALL_FUELS}
-            onChange={(value) => onSelect(fuels.find((fuel) => fuel === value) ?? null)}
-            options={[
-                { value: ALL_FUELS, label: t('refuelings.allFuels') },
-                ...fuels.map((fuel) => ({ value: fuel, label: t(`vehicles.fuel.${fuel}`) }))
-            ]}
-        />
     );
 }

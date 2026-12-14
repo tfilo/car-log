@@ -109,7 +109,7 @@ function UsersPage() {
 
     /** The buttons for a User who is not Pending: disable or enable, change the Role, and delete a Disabled User. */
     const manageButtons = (user: UserListItem) => (
-        <Flex>
+        <div className='flex flex-row'>
             {user.state === UserState.ACTIVE ? (
                 <Button
                     data-testid={`users-disable-${user.username}`}
@@ -155,7 +155,7 @@ function UsersPage() {
                     {t('users.delete')}
                 </Button>
             )}
-        </Flex>
+        </div>
     );
 
     const columns = createColumns<UserListItem>([
@@ -166,11 +166,13 @@ function UsersPage() {
             header: t('users.columns.state'),
             accessor: 'state',
             cell: (user) => (
-                <Tag
-                    data-testid={`users-state-${user.username}`}
-                    label={t(`users.state.${user.state}`)}
-                    variant={stateTagVariant[user.state]}
-                />
+                <div className='whitespace-nowrap'>
+                    <Tag
+                        data-testid={`users-state-${user.username}`}
+                        label={t(`users.state.${user.state}`)}
+                        variant={stateTagVariant[user.state]}
+                    />
+                </div>
             )
         },
         {
@@ -179,7 +181,7 @@ function UsersPage() {
             additionalClassName: 'w-none whitespace-nowrap border-l text-right sticky right-none bg-white ',
             cell: (user) =>
                 user.state === UserState.PENDING ? (
-                    <Flex>
+                    <div className='flex flex-row'>
                         <Button
                             data-testid={`users-approve-${user.username}`}
                             icon={CheckIcon}
@@ -200,7 +202,7 @@ function UsersPage() {
                         >
                             {t('users.reject')}
                         </Button>
-                    </Flex>
+                    </div>
                 ) : (
                     manageButtons(user)
                 )

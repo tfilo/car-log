@@ -132,7 +132,6 @@ function VerifyPage() {
                                     />
                                 )}
                             </form.AppField>
-                            <p>{t('auth.verify.passwordHint')}</p>
                         </Column>
                         <Column>
                             <form.AppField name='password'>
@@ -146,6 +145,7 @@ function VerifyPage() {
                                     />
                                 )}
                             </form.AppField>
+                            <p className='pt-sm text-sm text-secondary'>{t('auth.verify.passwordHint')}</p>
                         </Column>
                         <Column>
                             <form.AppField name='passwordConfirmation'>
