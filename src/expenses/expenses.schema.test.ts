@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expenseSchema, listExpensesSchema } from './expenses.schema';
+import { createExpenseSchema, expenseIdSchema, expenseSchema, listExpensesSchema, updateExpenseSchema } from './expenses.schema';
 
 const REQUIRED = 'Toto pole je povinné.';
 const INVALID_CATEGORY = 'Vyberte kategóriu zo zoznamu.';
@@ -93,6 +93,25 @@ describe('expenseSchema', () => {
         expect(expenseSchema.safeParse({ ...valid, description: undefined }).success).toBe(false);
         expect(expenseSchema.safeParse({ ...valid, odometer: undefined }).success).toBe(false);
         expect(expenseSchema.safeParse({ ...valid, odometer: 120000 }).success).toBe(false);
+        expect(expenseSchema.safeParse({ ...valid, description: 42 }).success).toBe(false);
+    });
+});
+
+describe('the ids that name a Vehicle or an Expense', () => {
+    const EXPENSE_ID = '0193a5e2-7c1d-7000-8000-000000000002';
+
+    it('accepts a new Expense for a Vehicle and new values for an Expense', () => {
+        expect(createExpenseSchema.safeParse({ ...valid, vehicleId: VEHICLE_ID }).success).toBe(true);
+        expect(updateExpenseSchema.safeParse({ ...valid, expenseId: EXPENSE_ID }).success).toBe(true);
+        expect(expenseIdSchema.parse({ expenseId: EXPENSE_ID })).toEqual({ expenseId: EXPENSE_ID });
+    });
+
+    it.each([['not-a-uuid'], [''], [`${VEHICLE_ID}0`], [42], [undefined]])('rejects the id %j', (id) => {
+        expect(createExpenseSchema.safeParse({ ...valid, vehicleId: id }).success).toBe(false);
+        expect(updateExpenseSchema.safeParse({ ...valid, expenseId: id }).success).toBe(false);
+        expect(expenseIdSchema.safeParse({ expenseId: id }).error?.issues.map(({ message }) => message)).toEqual([
+            'Neplatný identifikátor výdavku.'
+        ]);
     });
 });
 

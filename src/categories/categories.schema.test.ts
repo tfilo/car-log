@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { categorySchema, createCategorySchema, renameCategorySchema } from './categories.schema';
+import { categoryIdSchema, categorySchema, createCategorySchema, renameCategorySchema } from './categories.schema';
 
 const REQUIRED = 'Toto pole je povinné.';
 const TOO_LONG = 'Názov kategórie môže mať najviac 64 znakov.';
@@ -29,5 +29,21 @@ describe('categorySchema', () => {
         expect(createCategorySchema.safeParse({ vehicleId: 'abc', name: 'STK' }).success).toBe(false);
         expect(renameCategorySchema.safeParse({ categoryId: ID, name: 'STK' }).success).toBe(true);
         expect(renameCategorySchema.safeParse({ categoryId: 'abc', name: 'STK' }).success).toBe(false);
+    });
+});
+
+describe('categoryIdSchema', () => {
+    it('accepts a UUID', () => {
+        expect(categoryIdSchema.parse({ categoryId: ID })).toEqual({ categoryId: ID });
+    });
+
+    it.each([['not-a-uuid'], [''], [`${ID}0`], [42], [undefined]])('rejects %j with a clear message', (categoryId) => {
+        expect(categoryIdSchema.safeParse({ categoryId }).error?.issues.map(({ message }) => message)).toEqual([
+            'Neplatný identifikátor kategórie.'
+        ]);
+    });
+
+    it('rejects a name that is not text', () => {
+        expect(categorySchema.safeParse({ name: 42 }).error?.issues.map(({ message }) => message)).toEqual([REQUIRED]);
     });
 });
