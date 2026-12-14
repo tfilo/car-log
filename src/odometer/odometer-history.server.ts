@@ -1,7 +1,6 @@
 // The odometer history of a Vehicle: every record that has an Odometer reading, ordered by date and time. A later record
-// never has a lower reading. Today that is the Vehicle's Refuelings; Expenses with a reading join the `historySql` query
-// below as another `UNION ALL` branch, with their own kind, and are then checked against Refuelings and the other way
-// round, and count towards the km driven.
+// never has a lower reading. It holds all of the Vehicle's Refuelings and those of its Expenses that have a reading, so
+// each kind is checked against the other, and both count towards the km driven. Expenses without a reading are left out.
 import { Prisma } from '../generated/prisma/client';
 import { OdometerRecordKind, type OdometerRecord } from './odometer-record';
 
@@ -13,6 +12,9 @@ function historySql(vehicleId: string, exclude: ExcludedRecord | null): Prisma.S
     return Prisma.sql`
         WITH history AS (
             SELECT ${OdometerRecordKind.REFUELING}::text AS kind, id, "dateTime", odometer FROM "Refueling" WHERE "vehicleId" = ${vehicleId}::uuid
+            UNION ALL
+            SELECT ${OdometerRecordKind.EXPENSE}::text AS kind, id, "dateTime", odometer FROM "Expense"
+            WHERE "vehicleId" = ${vehicleId}::uuid AND odometer IS NOT NULL
         )
         SELECT kind, to_char("dateTime", 'YYYY-MM-DD"T"HH24:MI:SS') AS "dateTime", odometer FROM history
         WHERE NOT (kind = ${exclude?.kind ?? ''}::text AND id::text = ${exclude?.id ?? ''}::text)`;

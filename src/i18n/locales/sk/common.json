@@ -3,6 +3,7 @@
     "navigation": {
         "dashboard": "Nástenka",
         "refuelings": "Tankovanie",
+        "expenses": "Výdavky",
         "vehicles": "Vozidlá",
         "users": "Používatelia"
     },
@@ -84,6 +85,25 @@
         },
         "dateTime": {
             "invalid": "Zadajte platný dátum a čas v tvare DD.MM.RRRR HH:mm:ss."
+        },
+        "category": {
+            "id": {
+                "invalid": "Neplatný identifikátor kategórie."
+            },
+            "name": {
+                "tooLong": "Názov kategórie môže mať najviac 64 znakov."
+            }
+        },
+        "expense": {
+            "id": {
+                "invalid": "Neplatný identifikátor výdavku."
+            },
+            "category": {
+                "invalid": "Vyberte kategóriu zo zoznamu."
+            },
+            "description": {
+                "tooLong": "Popis môže mať najviac 500 znakov."
+            }
         }
     },
     "auth": {
@@ -364,7 +384,8 @@
     },
     "odometer": {
         "record": {
-            "REFUELING": "tankovanie {{dateTime}}"
+            "REFUELING": "tankovanie {{dateTime}}",
+            "EXPENSE": "výdavok {{dateTime}}"
         }
     },
     "refuelings": {
@@ -422,6 +443,95 @@
             "REFUELING_NOT_FOUND": "Tankovanie už neexistuje.",
             "FUEL_NOT_ON_VEHICLE": "Vozidlo toto palivo nepoužíva.",
             "DUPLICATE": "Tankovanie tohto paliva s rovnakým dátumom a časom už existuje.",
+            "ODOMETER_TOO_LOW": "Musí byť ≥ {{odometer}} km ({{record}})",
+            "ODOMETER_TOO_HIGH": "Musí byť ≤ {{odometer}} km ({{record}})",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        }
+    },
+    "categories": {
+        "title": "Kategórie",
+        "add": "Pridať kategóriu",
+        "empty": "Vozidlo zatiaľ nemá žiadne kategórie. Výdavky sa zapisujú do kategórií, preto najprv pridajte aspoň jednu.",
+        "columns": {
+            "name": "Názov",
+            "expenses": "Počet výdavkov",
+            "actions": "Akcie"
+        },
+        "form": {
+            "name": "Názov"
+        },
+        "addModal": {
+            "title": "Nová kategória",
+            "confirm": "Pridať"
+        },
+        "renameModal": {
+            "title": "Premenovať kategóriu",
+            "confirm": "Uložiť"
+        },
+        "delete": "Odstrániť kategóriu",
+        "deleteInUse": "Kategóriu s výdavkami nie je možné odstrániť",
+        "deleteModal": {
+            "title": "Odstrániť kategóriu",
+            "body": "Naozaj chcete odstrániť kategóriu {{name}}?",
+            "confirm": "Odstrániť"
+        },
+        "added": "Kategória {{name}} bola pridaná.",
+        "renamed": "Kategória bola premenovaná na {{name}}.",
+        "deleted": "Kategória {{name}} bola odstránená.",
+        "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
+            "VEHICLE_NOT_FOUND": "Vozidlo už neexistuje.",
+            "CATEGORY_NOT_FOUND": "Kategória už neexistuje.",
+            "DUPLICATE_NAME": "Vozidlo už má kategóriu s týmto názvom.",
+            "CATEGORY_IN_USE": "Kategóriu nie je možné odstrániť, kým má výdavky. Najprv odstráňte alebo presuňte jej výdavky.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        }
+    },
+    "expenses": {
+        "title": "Výdavky",
+        "add": "Pridať výdavok",
+        "categoryFilter": "Kategória",
+        "allCategories": "Všetky kategórie",
+        "empty": "Zatiaľ tu nie je žiadny výdavok.",
+        "noCategories": "Vozidlo zatiaľ nemá žiadne kategórie. Výdavky sa zapisujú do kategórií, ktoré pridáte na stránke vozidla.",
+        "goToCategories": "Pridať kategórie",
+        "columns": {
+            "dateTime": "Dátum a čas",
+            "category": "Kategória",
+            "price": "Cena",
+            "description": "Popis",
+            "odometer": "Stav tachometra",
+            "actions": "Akcie"
+        },
+        "form": {
+            "category": "Kategória",
+            "price": "Cena (€)",
+            "description": "Popis",
+            "odometer": "Stav tachometra (km)",
+            "dateTime": "Dátum a čas"
+        },
+        "addModal": {
+            "title": "Nový výdavok",
+            "confirm": "Pridať"
+        },
+        "editModal": {
+            "title": "Upraviť výdavok",
+            "confirm": "Uložiť"
+        },
+        "delete": "Odstrániť výdavok",
+        "deleteModal": {
+            "title": "Odstrániť výdavok",
+            "body": "Naozaj chcete odstrániť výdavok {{dateTime}}?",
+            "confirm": "Odstrániť"
+        },
+        "added": "Výdavok bol pridaný.",
+        "updated": "Výdavok bol uložený.",
+        "deleted": "Výdavok {{dateTime}} bol odstránený.",
+        "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
+            "VEHICLE_NOT_FOUND": "Vozidlo už neexistuje.",
+            "EXPENSE_NOT_FOUND": "Výdavok už neexistuje.",
+            "CATEGORY_NOT_FOUND": "Kategória už neexistuje alebo patrí inému vozidlu.",
             "ODOMETER_TOO_LOW": "Musí byť ≥ {{odometer}} km ({{record}})",
             "ODOMETER_TOO_HIGH": "Musí byť ≤ {{odometer}} km ({{record}})",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."

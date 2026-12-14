@@ -87,7 +87,7 @@ A cost for a **Vehicle** other than a **Refueling**, such as insurance, tyres or
 _Avoid_: Cost, payment
 
 **Category**:
-A group for **Expenses**, defined by the **User** separately for each **Vehicle**. A new **Vehicle** has no **Categories**. A **Category** can only be deleted when it has no **Expenses**.
+A group for **Expenses**, defined by the **User** separately for each **Vehicle**. A new **Vehicle** has no **Categories**. No two **Categories** of a **Vehicle** share a name, whatever its letter case. A **Category** can be renamed at any time, but only deleted when it has no **Expenses**.
 _Avoid_: Expense type, tag
 
 **Service interval**:

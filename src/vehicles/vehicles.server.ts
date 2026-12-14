@@ -1,4 +1,5 @@
 import type { SessionUser } from '../auth/auth.types';
+import { byName } from '../by-name';
 import { db } from '../db.server';
 import { fromDbDate, toDbDate, toDbDateTime } from '../date-time.server';
 import { Prisma, type Fuel } from '../generated/prisma/client';
@@ -29,12 +30,6 @@ function asPictureId(pictureId: string | null): PictureId | null {
 function sortFuels(fuels: { fuel: Fuel }[]): Fuel[] {
     return fuels.map(({ fuel }) => fuel).sort((a, b) => FUELS.indexOf(a) - FUELS.indexOf(b));
 }
-
-/**
- * Alphabetical order ignoring letter case and accents, so S and Š count as the same letter: Seat, Škoda, Subaru.
- * Not the Slovak collation, which sorts Š as its own letter after S. A fixed locale keeps the order the same on any server.
- */
-const byName = new Intl.Collator('en', { sensitivity: 'base' });
 
 /** The User's Vehicles, by manufacturer and then model name, oldest first among equal names. */
 export async function listVehicles(actor: SessionUser): Promise<VehicleListItem[]> {

@@ -2,6 +2,9 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { Page } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
+import { CategoriesSection } from '../../../categories/categories-section';
+import { categoriesErrorKey } from '../../../categories/categories-error-key';
+import { listCategoriesFn } from '../../../categories/categories.functions';
 import { FormError } from '../../../components/form-error';
 import { runAction } from '../../../run-action';
 import { VehicleForm } from '../../../vehicles/vehicle-form';
@@ -12,20 +15,28 @@ import { VehiclesErrorCode } from '../../../vehicles/vehicles.errors';
 import { getVehicleFn, updateVehicleFn } from '../../../vehicles/vehicles.functions';
 import { vehicleIdSchema } from '../../../vehicles/vehicles.schema';
 
-// Editing one of the User's Vehicles, opened by clicking its card on the Vozidlá page.
+// Editing one of the User's Vehicles, opened by clicking its card on the Vozidlá page: its details, its picture and its
+// Categories.
 export const Route = createFileRoute('/_authenticated/vehicles/$vehicleId')({
-    loader: ({ params }) =>
+    loader: async ({ params }) => {
         // An id that is not a UUID cannot name a Vehicle, so the page says so rather than failing.
-        vehicleIdSchema.safeParse(params).success
-            ? runAction(() => getVehicleFn({ data: { vehicleId: params.vehicleId } }))
-            : ({ ok: false, error: VehiclesErrorCode.VEHICLE_NOT_FOUND } as const),
+        if (!vehicleIdSchema.safeParse(params).success) {
+            return { result: { ok: false, error: VehiclesErrorCode.VEHICLE_NOT_FOUND } as const, categories: null };
+        }
+        const data = { vehicleId: params.vehicleId };
+        const [result, categories] = await Promise.all([
+            runAction(() => getVehicleFn({ data })),
+            runAction(() => listCategoriesFn({ data }))
+        ]);
+        return { result, categories };
+    },
     component: EditVehiclePage
 });
 
 function EditVehiclePage() {
     const { t } = useTranslation();
     const router = useRouter();
-    const result = Route.useLoaderData();
+    const { result, categories } = Route.useLoaderData();
     const { vehicleId } = Route.useParams();
     const backToList = () => router.navigate({ to: '/vehicles' });
 
@@ -51,6 +62,18 @@ function EditVehiclePage() {
                         vehicleName={`${result.value.manufacturer} ${result.value.model}`}
                         pictureId={result.value.pictureId}
                     />
+                    {categories?.ok ? (
+                        <CategoriesSection
+                            key={`categories-${vehicleId}`}
+                            vehicleId={vehicleId}
+                            categories={categories.value}
+                        />
+                    ) : (
+                        <FormError
+                            data-testid='categories-error'
+                            message={categories ? t(categoriesErrorKey(categories.error)) : null}
+                        />
+                    )}
                 </>
             ) : (
                 <FormError
