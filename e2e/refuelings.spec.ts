@@ -22,7 +22,7 @@ async function addDieselVehicle(page: Page) {
 test('a User adds a Refueling, sees its Unit price while typing, and finds it in the list', async ({ page, baseURL }) => {
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await submitLogin(page, 'jana');
-    await page.getByTestId('header_menu_item_2').click();
+    await page.getByTestId('header_menu_item_3').click();
     await addDieselVehicle(page);
 
     await expect(page.getByTestId('header_menu_item_1')).toHaveAccessibleName('Tankovanie');

@@ -47,8 +47,8 @@ export type DateRange = { from: string | null; to: string | null };
 /** What a Refueling contributes to the Cost per 100 km: its total cost in EUR, as stored, when it was made and its reading. */
 export type CostRefueling = { totalCost: string; dateTime: string; odometer: number };
 
-/** One record of the Vehicle's odometer history: when it was made and its Odometer reading. */
-export type OdometerReading = { dateTime: string; odometer: number };
+/** When a record was made and its Odometer reading. */
+type OdometerReading = { dateTime: string; odometer: number };
 
 /** An amount as a whole number of thousandths of the Fuel's unit. */
 function toThousandths(amount: string): bigint {
@@ -153,13 +153,15 @@ function kmDrivenSpan(readings: readonly OdometerReading[], range: DateRange): {
 
 /**
  * What a Vehicle cost to run per 100 km over a date range: the total cost of its Refuelings in the range, of every Fuel,
- * ÷ the km driven in the range (see `kmDrivenSpan`) × 100, in EUR rounded half up to 2 decimals. A Refueling pays for the
- * km driven before it, so one made at the reading the km start from is left out: those km are not counted. `readings`
- * is the Vehicle's whole odometer history. Null when no km were driven in the range.
+ * ÷ the km driven in the range (see `kmDrivenSpan`) × 100, in EUR rounded half up to 2 decimals. `refuelings` are all of
+ * the Vehicle's Refuelings. A Refueling pays for the km driven since the one before it, so the km run between Refuelings'
+ * readings only, never an Expense's: an Expense reading at either end of the range would count km whose fuel is paid
+ * outside it, or leave out km paid inside it. A Refueling made at the reading the km start from is left out, as those km
+ * are not counted. Null when no km were driven in the range.
  */
-export function costPer100Km(refuelings: readonly CostRefueling[], readings: readonly OdometerReading[], range: DateRange): string | null {
+export function costPer100Km(refuelings: readonly CostRefueling[], range: DateRange): string | null {
     const inRange = inDateRange(range);
-    const span = kmDrivenSpan(readings, range);
+    const span = kmDrivenSpan(refuelings, range);
     const km = span ? span.end - span.start : 0;
     if (!span || km <= 0) {
         return null;

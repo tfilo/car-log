@@ -78,7 +78,7 @@ The distance between two **Full tank** **Refuelings** of the same **Vehicle** an
 _Avoid_: Interval, segment
 
 **Cost per 100 km**:
-What a **Vehicle** cost to run per 100 km, counting all of its **Fuels**. Over a period, it is the cost of the period's **Refuelings** divided by the km driven, which run from the last **Odometer reading** before the period (or its first one, when there is none before) to its last one. A **Refueling** pays for the km driven before it, so one made at the reading the km start from is left out.
+What a **Vehicle** cost to run per 100 km, counting all of its **Fuels**. Over a period, it is the cost of the period's **Refuelings** divided by the km driven, which run from the **Odometer reading** of the last **Refueling** before the period (or of its first one, when there is none before) to that of its last one. A **Refueling** pays for the km driven since the one before it, so **Expense** readings do not count towards the km, and a **Refueling** made at the reading the km start from is left out. **Expense** prices are not part of it.
 
 ## Expenses and servicing
 
@@ -87,7 +87,7 @@ A cost for a **Vehicle** other than a **Refueling**, such as insurance, tyres or
 _Avoid_: Cost, payment
 
 **Category**:
-A group for **Expenses**, defined by the **User** separately for each **Vehicle**. A new **Vehicle** has no **Categories**. A **Category** can only be deleted when it has no **Expenses**.
+A group for **Expenses**, defined by the **User** separately for each **Vehicle**. A new **Vehicle** has no **Categories**. No two **Categories** of a **Vehicle** share a name, whatever its letter case. A **Category** can be renamed at any time, but only deleted when it has no **Expenses**.
 _Avoid_: Expense type, tag
 
 **Service interval**:

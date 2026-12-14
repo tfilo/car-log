@@ -1,5 +1,5 @@
 import type { Fuel } from '../generated/prisma/enums';
-import { toTypedDecimal } from './refuelings-format';
+import { toTypedDecimal } from '../format';
 import type { RefuelingFormValues } from './refuelings.schema';
 import type { RefuelingListItem } from './refuelings.server';
 

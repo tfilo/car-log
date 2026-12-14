@@ -1,0 +1,307 @@
+/* eslint-disable react-refresh/only-export-components */
+import { PlusIcon } from '@heroicons/react/16/solid';
+import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
+import { Button, Flex, Modal, Page, Table, createColumns } from '@tfilo/tope-ui';
+import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { categoriesErrorKey } from '../../categories/categories-error-key';
+import { listCategoriesFn } from '../../categories/categories.functions';
+import type { CategoryListItem } from '../../categories/categories.server';
+import { ChoiceSelect } from '../../components/choice-select';
+import { DeleteButton } from '../../components/delete-button';
+import { FormError } from '../../components/form-error';
+import { MobileRow } from '../../components/mobile-row';
+import { ExpenseFormModal } from '../../expenses/expense-form-modal';
+import { expensesErrorMessage } from '../../expenses/expenses-error-message';
+import { deleteExpenseFn, listExpensesFn } from '../../expenses/expenses.functions';
+import type { ExpenseListItem } from '../../expenses/expenses.server';
+import { formatCost, formatDateTime, formatOdometer } from '../../format';
+import { runAction } from '../../run-action';
+import { NoVehicles } from '../../vehicles/no-vehicles';
+import { loadSelectableVehicles } from '../../vehicles/selected-vehicle';
+import { VehicleSelector } from '../../vehicles/vehicle-selector';
+import { vehiclesErrorKey } from '../../vehicles/vehicles-error-key';
+import { selectedVehicleSearchSchema } from '../../vehicles/vehicles.schema';
+import type { VehicleListItem } from '../../vehicles/vehicles.server';
+
+// Výdavky: the Expenses of the selected Vehicle, newest first, a page at a time, optionally of one Category. The User
+// adds, edits and deletes them here; the Categories themselves are managed on the Vehicle's edit page. The selected
+// Vehicle lives in the URL (`vehicleId`), shared with Tankovanie. Without one, or with one that is gone or someone
+// else's, the page moves to the User's first Vehicle, so the URL always names the Vehicle shown.
+export const Route = createFileRoute('/_authenticated/expenses')({
+    validateSearch: selectedVehicleSearchSchema,
+    loaderDeps: ({ search }) => ({ vehicleId: search.vehicleId }),
+    loader: async ({ deps }) => {
+        const { result, redirectTo } = await loadSelectableVehicles(deps.vehicleId);
+        if (redirectTo !== null) {
+            throw redirect({ to: '/expenses', search: { vehicleId: redirectTo }, replace: true });
+        }
+        const vehicleId = deps.vehicleId;
+        const categories =
+            result.ok && vehicleId !== undefined && result.value.length > 0
+                ? await runAction(() => listCategoriesFn({ data: { vehicleId } }))
+                : null;
+        return { result, categories };
+    },
+    component: ExpensesPage
+});
+
+/** Rows on one page of the list. */
+const PAGE_SIZE = 20;
+
+/** Columns of numbers align to the right and keep each value, with its unit, on one line. */
+const NUMBER_COLUMN = 'text-right whitespace-nowrap';
+
+/** The Category filter's value for Expenses of every Category. */
+const ALL_CATEGORIES = 'ALL';
+
+/** What the page tells the User after an action: a confirmation, or why it failed. */
+type Notice = { kind: 'success' | 'error'; message: string };
+
+/** The open Expense form: adding a new Expense, or editing a stored one. */
+type OpenForm = { kind: 'add' } | { kind: 'edit'; expense: ExpenseListItem };
+
+function ExpensesPage() {
+    const { t } = useTranslation();
+    const { result, categories } = Route.useLoaderData();
+    const { vehicleId } = Route.useSearch();
+    // The loader has made sure the URL names one of the User's Vehicles, if they have any.
+    const vehicle = result.ok ? result.value.find(({ id }) => id === vehicleId) : undefined;
+
+    return (
+        <Page
+            data-testid='expenses'
+            title={t('expenses.title')}
+        >
+            {!result.ok ? (
+                <FormError
+                    data-testid='expenses-error'
+                    message={t(vehiclesErrorKey(result.error))}
+                />
+            ) : vehicle === undefined ? (
+                <NoVehicles testIdPrefix='expenses' />
+            ) : categories?.ok ? (
+                <VehicleExpenses
+                    // Mounted afresh for each Vehicle, so its Category filter and messages start over.
+                    key={vehicle.id}
+                    vehicles={result.value}
+                    vehicle={vehicle}
+                    categories={categories.value}
+                />
+            ) : (
+                <FormError
+                    data-testid='expenses-error'
+                    message={categories ? t(categoriesErrorKey(categories.error)) : null}
+                />
+            )}
+        </Page>
+    );
+}
+
+function VehicleExpenses({
+    vehicles,
+    vehicle,
+    categories
+}: Readonly<{ vehicles: VehicleListItem[]; vehicle: VehicleListItem; categories: CategoryListItem[] }>) {
+    const { t } = useTranslation();
+    const router = useRouter();
+    const navigate = Route.useNavigate();
+    const [categoryId, setCategoryId] = useState<string | null>(null);
+    const [openForm, setOpenForm] = useState<OpenForm | null>(null);
+    const [deleting, setDeleting] = useState<ExpenseListItem | null>(null);
+    const [notice, setNotice] = useState<Notice | null>(null);
+    const [total, setTotal] = useState<number | null>(null);
+    // Raised after every change, so the list loads again from its first page.
+    const [listReloads, setListReloads] = useState(0);
+    const reloadList = () => setListReloads((count) => count + 1);
+
+    const fetchPage = useCallback(
+        async (page: number, pageSize: number) => {
+            const outcome = await runAction(() => listExpensesFn({ data: { vehicleId: vehicle.id, page, pageSize, categoryId } }));
+            if (!outcome.ok) {
+                setNotice({ kind: 'error', message: expensesErrorMessage(t, outcome.error) });
+                // The Table then offers to try again.
+                throw new Error(outcome.error);
+            }
+            setTotal(outcome.value.total);
+            return { data: outcome.value.items, page, pageSize, totalRecords: outcome.value.total };
+        },
+        // `listReloads` is read only to load the list again after a change.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [vehicle.id, categoryId, listReloads, t]
+    );
+
+    const remove = async (expense: ExpenseListItem) => {
+        setNotice(null);
+        const outcome = await runAction(() => deleteExpenseFn({ data: { expenseId: expense.id } }));
+        setNotice(
+            outcome.ok
+                ? { kind: 'success', message: t('expenses.deleted', { dateTime: formatDateTime(expense.dateTime) }) }
+                : { kind: 'error', message: expensesErrorMessage(t, outcome.error) }
+        );
+        // Also after a refusal: the Expense was most likely deleted elsewhere.
+        reloadList();
+    };
+
+    const hasCategories = categories.length > 0;
+    const hasSeveralCategories = categories.length > 1;
+    const columns = createColumns<ExpenseListItem>([
+        {
+            header: t('expenses.columns.dateTime'),
+            accessor: 'dateTime',
+            formatter: formatDateTime,
+            additionalClassName: 'whitespace-nowrap'
+        },
+        { header: t('expenses.columns.category'), accessor: 'categoryName' },
+        { header: t('expenses.columns.price'), accessor: 'price', additionalClassName: NUMBER_COLUMN, formatter: formatCost },
+        {
+            header: t('expenses.columns.odometer'),
+            accessor: 'odometer',
+            additionalClassName: NUMBER_COLUMN,
+            formatter: (odometer) => (odometer === undefined ? '' : formatOdometer(odometer))
+        },
+        { header: t('expenses.columns.description'), accessor: 'description', formatter: (description) => description ?? '' },
+        {
+            header: t('expenses.columns.actions'),
+            accessor: 'id',
+            additionalClassName: 'w-none whitespace-nowrap border-l text-right sticky right-none bg-white',
+            cell: (row) => (
+                <DeleteButton
+                    data-testid={`expenses-delete-${row.id}`}
+                    label={t('expenses.delete')}
+                    onClick={() => setDeleting(row)}
+                />
+            )
+        }
+    ]);
+
+    return (
+        <>
+            <Flex direction='column'>
+                <Flex>
+                    <VehicleSelector
+                        vehicles={vehicles}
+                        selectedId={vehicle.id}
+                        onSelect={(selected) => void navigate({ search: { vehicleId: selected } })}
+                    />
+                    {hasSeveralCategories && (
+                        <ChoiceSelect
+                            data-testid='expenses-category-filter'
+                            label={t('expenses.categoryFilter')}
+                            value={ALL_CATEGORIES}
+                            onChange={(value) => setCategoryId(categories.find(({ id }) => id === value)?.id ?? null)}
+                            options={[
+                                { value: ALL_CATEGORIES, label: t('expenses.allCategories') },
+                                ...categories.map((category) => ({ value: category.id, label: category.name }))
+                            ]}
+                        />
+                    )}
+                </Flex>
+                {hasCategories ? (
+                    <Flex justify='end'>
+                        <Button
+                            data-testid='expenses-add'
+                            icon={PlusIcon}
+                            onClick={() => {
+                                setNotice(null);
+                                setOpenForm({ kind: 'add' });
+                            }}
+                        >
+                            {t('expenses.add')}
+                        </Button>
+                    </Flex>
+                ) : (
+                    <>
+                        <p data-testid='expenses-no-categories'>{t('expenses.noCategories')}</p>
+                        <Flex>
+                            <Button
+                                data-testid='expenses-go-to-categories'
+                                onClick={() => router.navigate({ to: '/vehicles/$vehicleId', params: { vehicleId: vehicle.id } })}
+                            >
+                                {t('expenses.goToCategories')}
+                            </Button>
+                        </Flex>
+                    </>
+                )}
+            </Flex>
+            {notice?.kind === 'success' && (
+                <p
+                    role='status'
+                    data-testid='expenses-notice'
+                >
+                    {notice.message}
+                </p>
+            )}
+            {notice?.kind === 'error' && (
+                <FormError
+                    data-testid='expenses-error'
+                    message={notice.message}
+                />
+            )}
+
+            <Table
+                data-testid='expenses-table'
+                columns={columns}
+                onFetch={fetchPage}
+                pageSize={PAGE_SIZE}
+                onRowClick={(row) => {
+                    setNotice(null);
+                    setOpenForm({ kind: 'edit', expense: row });
+                }}
+                renderMobileRow={(row) => (
+                    <MobileRow
+                        title={row.categoryName}
+                        aside={formatCost(row.price)}
+                        actions={
+                            <DeleteButton
+                                // Both layouts are in the page at once, so this button needs its own test id.
+                                data-testid={`expenses-delete-mobile-${row.id}`}
+                                label={t('expenses.delete')}
+                                onClick={() => setDeleting(row)}
+                            />
+                        }
+                    >
+                        <p>{formatDateTime(row.dateTime)}</p>
+                        {row.odometer !== undefined && (
+                            <p>
+                                {t('expenses.columns.odometer')}: {formatOdometer(row.odometer)}
+                            </p>
+                        )}
+                        {row.description !== undefined && <p>{row.description}</p>}
+                    </MobileRow>
+                )}
+            />
+            {total === 0 && <p data-testid='expenses-empty'>{t('expenses.empty')}</p>}
+            {openForm && (
+                <ExpenseFormModal
+                    vehicleId={vehicle.id}
+                    categories={categories}
+                    // A new Expense starts in the Category the list is filtered by, if any.
+                    defaultCategoryId={categoryId ?? categories[0].id}
+                    expense={openForm.kind === 'edit' ? openForm.expense : null}
+                    onCancel={() => setOpenForm(null)}
+                    onSaved={async () => {
+                        setOpenForm(null);
+                        setNotice({ kind: 'success', message: t(openForm.kind === 'add' ? 'expenses.added' : 'expenses.updated') });
+                        reloadList();
+                    }}
+                />
+            )}
+            <Modal
+                data-testid='expenses-delete-modal'
+                openModal={deleting !== null}
+                variant='danger'
+                title={t('expenses.deleteModal.title')}
+                body={t('expenses.deleteModal.body', { dateTime: deleting ? formatDateTime(deleting.dateTime) : '' })}
+                confirmLabel={t('expenses.deleteModal.confirm')}
+                onClose={async (confirm) => {
+                    const expense = deleting;
+                    setDeleting(null);
+                    if (confirm && expense) {
+                        await remove(expense);
+                    }
+                }}
+            />
+        </>
+    );
+}

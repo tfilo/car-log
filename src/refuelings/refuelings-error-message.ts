@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
+import { odometerConflictValues } from '../odometer/odometer-conflict-message';
 import type { OdometerRecord } from '../odometer/odometer-record';
 import type { UNEXPECTED } from '../run-action';
-import { formatDateTime, formatKm } from './refuelings-format';
 import type { RefuelingsErrorCode } from './refuelings.errors';
 
 /**
@@ -10,11 +10,5 @@ import type { RefuelingsErrorCode } from './refuelings.errors';
  */
 export function refuelingsErrorMessage(t: TFunction, error: RefuelingsErrorCode | typeof UNEXPECTED, conflict?: OdometerRecord): string {
     // Only an odometer refusal names a record.
-    if (conflict) {
-        return t(`refuelings.errors.${error}`, {
-            odometer: formatKm(conflict.odometer),
-            record: t(`odometer.record.${conflict.kind}`, { dateTime: formatDateTime(conflict.dateTime) })
-        });
-    }
-    return t(`refuelings.errors.${error}`);
+    return conflict ? t(`refuelings.errors.${error}`, odometerConflictValues(t, conflict)) : t(`refuelings.errors.${error}`);
 }

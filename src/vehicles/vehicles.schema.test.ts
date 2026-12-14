@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    selectedVehicleSearchSchema,
     parseVehiclePictureUpload,
     pictureFileSchema,
     vehicleIdSchema,
@@ -277,5 +278,19 @@ describe('vehiclePictureParamsSchema', () => {
         ['no picture id', { size: 'small' }]
     ])('refuses %s', (_, params) => {
         expect(vehiclePictureParamsSchema.safeParse(params).success).toBe(false);
+    });
+});
+
+const SELECTED_ID = '0193a5e2-7c1d-7000-8000-000000000000';
+
+describe('selectedVehicleSearchSchema', () => {
+    it('keeps a Vehicle id in the URL', () => {
+        expect(selectedVehicleSearchSchema.parse({ vehicleId: SELECTED_ID })).toEqual({ vehicleId: SELECTED_ID });
+    });
+
+    it('drops a missing or malformed Vehicle id, so the page falls back to the first Vehicle', () => {
+        expect(selectedVehicleSearchSchema.parse({})).toEqual({});
+        expect(selectedVehicleSearchSchema.parse({ vehicleId: 'not-a-uuid' })).toEqual({});
+        expect(selectedVehicleSearchSchema.parse({ vehicleId: 42 })).toEqual({});
     });
 });
