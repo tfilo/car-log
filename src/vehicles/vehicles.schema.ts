@@ -112,7 +112,10 @@ export type PictureId = z.output<typeof pictureIdSchema>;
 /** One size of a Vehicle's picture, as the picture route names it: for the edit page, or for the Vozidlá cards. */
 export const vehiclePictureParamsSchema = z.object({ pictureId: pictureIdSchema, size: z.enum(['large', 'small']) });
 
-/** The two stored sizes of a picture: 1200 px wide for the edit page, and 300 px wide for the Vozidlá cards. */
+/**
+ * The two stored sizes of a picture: large for the edit page, and small for the Vozidlá cards. The configuration sets
+ * the most pixels each size's longer side may have, 1200 and 640 by default.
+ */
 export type PictureSize = z.output<typeof vehiclePictureParamsSchema>['size'];
 
 /** A Vehicle's details as the form holds them and the server functions receive them. */
