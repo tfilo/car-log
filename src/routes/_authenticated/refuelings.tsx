@@ -195,17 +195,15 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
             accessor: 'id',
             additionalClassName: 'w-none whitespace-nowrap border-l text-right sticky right-none bg-white',
             cell: (row) => (
-                <div className='flex flex-row'>
-                    <Button
-                        data-testid={`refuelings-delete-${row.id}`}
-                        icon={TrashIcon}
-                        variant='transparent'
-                        showChildren={false}
-                        onClick={() => setDeleting(row)}
-                    >
-                        {t('refuelings.delete')}
-                    </Button>
-                </div>
+                <Button
+                    data-testid={`refuelings-delete-${row.id}`}
+                    icon={TrashIcon}
+                    variant='transparent'
+                    showChildren={false}
+                    onClick={() => setDeleting(row)}
+                >
+                    {t('refuelings.delete')}
+                </Button>
             )
         }
     ]);
@@ -278,7 +276,7 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                                         {hasSeveralFuels && t(`vehicles.fuel.${row.fuel}`) + ' · '}
                                         {formatAmount(row.amount, row.fuel)}
                                     </span>
-                                    {<span className='whitespace-nowrap'>{formatCost(row.totalCost)}</span>}
+                                    <span className='whitespace-nowrap'>{formatCost(row.totalCost)}</span>
                                 </div>
                                 <div className='mt-sm flex flex-col gap-sm *:text-sm'>
                                     <p className='text-secondary'>{formatDateTime(row.dateTime)}</p>
@@ -294,7 +292,7 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                             </div>
                             <div className='mt-[-6px] shrink-0'>
                                 <Button
-                                    data-testid={`refuelings-delete-${row.id}`}
+                                    data-testid={`refuelings-delete-mobile-${row.id}`}
                                     icon={TrashIcon}
                                     variant='transparent'
                                     showChildren={false}
