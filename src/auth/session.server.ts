@@ -1,5 +1,6 @@
 import { db } from '../db.server';
-import { addDays, isReached, toDbDateTime } from '../date-time.server';
+import { addDays } from '../calendar-date';
+import { isReached, toDbDateTime } from '../date-time.server';
 import { UserState } from '../generated/prisma/client';
 import type { LoginInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';

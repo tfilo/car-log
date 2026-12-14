@@ -87,7 +87,7 @@ function fromDayNumber(days: number): { year: number; month: number; day: number
     return { year: yearOfEra + era * 400 + (month <= 2 ? 1 : 0), month, day };
 }
 
-/** The wall-clock date and time `days` later, or earlier when `days` is negative. */
+/** The wall-clock date and time `days` later, or earlier when `days` is negative. Daylight saving is ignored (ADR-0001). */
 export function addDays(value: string, days: number): string {
     const { year, month, day, time } = splitDateTime(value);
     const date = fromDayNumber(dayNumber(year, month, day) + days);

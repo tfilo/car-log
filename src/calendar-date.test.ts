@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { addDays, addMonths } from './calendar-date';
+
+describe('addMonths', () => {
+    it('adds months across the end of a year, keeping the day and the time', () => {
+        expect(addMonths('2026-11-15T10:30:00', 3)).toBe('2027-02-15T10:30:00');
+        expect(addMonths('2026-03-15T10:00:00', 12)).toBe('2027-03-15T10:00:00');
+        expect(addMonths('2026-03-15T10:00:00', 240)).toBe('2046-03-15T10:00:00');
+    });
+
+    it('moves to the last day of a shorter month', () => {
+        expect(addMonths('2026-01-31T08:00:00', 1)).toBe('2026-02-28T08:00:00');
+        expect(addMonths('2028-01-31T08:00:00', 1)).toBe('2028-02-29T08:00:00');
+        expect(addMonths('2026-05-31T08:00:00', 1)).toBe('2026-06-30T08:00:00');
+        expect(addMonths('2028-02-29T08:00:00', 12)).toBe('2029-02-28T08:00:00');
+    });
+});
+
+describe('addDays', () => {
+    it('adds and subtracts days across a leap day and the end of a year', () => {
+        expect(addDays('2028-02-15T08:00:00', 30)).toBe('2028-03-16T08:00:00');
+        expect(addDays('2027-01-20T10:00:00', -30)).toBe('2026-12-21T10:00:00');
+        expect(addDays('2028-03-01T00:00:00', -1)).toBe('2028-02-29T00:00:00');
+        expect(addDays('2100-03-01T00:00:00', -1)).toBe('2100-02-28T00:00:00');
+        expect(addDays('2026-12-31T23:30:00', 1)).toBe('2027-01-01T23:30:00');
+    });
+
+    // ADR-0001: wall-clock time ignores daylight saving, so the next day is always at the same time.
+    it('ignores daylight saving changes', () => {
+        expect(addDays('2026-03-28T02:30:00', 1)).toBe('2026-03-29T02:30:00');
+    });
+});
+
+describe.each([
+    ['addMonths', (value: string) => addMonths(value, 1)],
+    ['addDays', (value: string) => addDays(value, 1)]
+])('%s', (_, add) => {
+    it.each([
+        '2026-02-30T10:00:00',
+        '2026-13-01T10:00:00',
+        '2026-01-01T25:00:00',
+        '2026-01-01',
+        '2026-01-01T10:00:00:00',
+        '2026-01-01T10:00:00Z',
+        'yesterday'
+    ])('rejects the invalid date and time %s', (value) => {
+        expect(() => add(value)).toThrow(`Expected a date and time as YYYY-MM-DDTHH:mm:ss, got "${value}"`);
+    });
+});
