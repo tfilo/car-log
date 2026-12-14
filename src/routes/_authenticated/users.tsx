@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { ArrowDownIcon, ArrowUpIcon, CheckIcon, NoSymbolIcon, PlayIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/16/solid';
+import { ArrowDownIcon, ArrowUpIcon, CheckIcon, NoSymbolIcon, PlayIcon, PlusIcon, XMarkIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { Button, Flex, Modal, Page, Table, Tag, createColumns } from '@tfilo/tope-ui';
 import { useState } from 'react';
@@ -17,7 +17,9 @@ import {
     type UsersResult
 } from '../../users/users.functions';
 import type { NotifiedOutcome, UserListItem } from '../../users/users.server';
+import { DeleteButton } from '../../components/delete-button';
 import { FormError } from '../../components/form-error';
+import { MobileRow } from '../../components/mobile-row';
 import { Role, UserState } from '../../generated/prisma/enums';
 import { runAction, type ActionOutcome } from '../../run-action';
 import type { UsersErrorCode } from '../../users/users.errors';
@@ -57,6 +59,13 @@ const roleChanges = {
     [Role.ADMIN]: { role: Role.USER, icon: ArrowDownIcon, labelKey: 'users.makeUser' },
     [Role.USER]: { role: Role.ADMIN, icon: ArrowUpIcon, labelKey: 'users.makeAdmin' }
 } as const;
+
+/** Where a User's action buttons are: in the Table's actions column, or in the row laid out for narrow screens. */
+type Layout = 'table' | 'mobile';
+
+/** Both layouts are in the page at once, so each button needs its own test id in each of them. */
+const actionTestId = (action: string, user: UserListItem, layout: Layout) =>
+    layout === 'mobile' ? `users-${action}-mobile-${user.username}` : `users-${action}-${user.username}`;
 
 /** What the page tells the Admin after an action: a confirmation, a warning that the person was not emailed, or why it failed. */
 type Notice = { kind: 'success' | 'warning' | 'error'; message: string };
@@ -107,55 +116,87 @@ function UsersPage() {
 
     const busy = busyUserId !== null;
 
-    /** The buttons for a User who is not Pending: disable or enable, change the Role, and delete a Disabled User. */
-    const manageButtons = (user: UserListItem) => (
-        <Flex>
-            {user.state === UserState.ACTIVE ? (
+    /**
+     * A User's action buttons: approve and reject a Pending User; otherwise disable or enable, change the Role, and delete
+     * a Disabled User.
+     */
+    const actionButtons = (user: UserListItem, layout: Layout) =>
+        user.state === UserState.PENDING ? (
+            <div className='flex flex-row'>
                 <Button
-                    data-testid={`users-disable-${user.username}`}
-                    icon={NoSymbolIcon}
+                    data-testid={actionTestId('approve', user, layout)}
+                    icon={CheckIcon}
+                    showChildren={false}
                     variant='transparent'
                     disabled={busy}
-                    onClick={() => disable(user)}
-                    showChildren={false}
+                    onClick={() => decide(user, 'approve')}
                 >
-                    {t('users.disable')}
+                    {t('users.approve')}
                 </Button>
-            ) : (
                 <Button
-                    data-testid={`users-enable-${user.username}`}
-                    icon={PlayIcon}
+                    data-testid={actionTestId('reject', user, layout)}
+                    icon={XMarkIcon}
+                    showChildren={false}
                     variant='transparent'
                     disabled={busy}
-                    onClick={() => enable(user)}
-                    showChildren={false}
+                    onClick={() => setRejecting(user)}
                 >
-                    {t('users.enable')}
+                    {t('users.reject')}
                 </Button>
-            )}
-            <Button
-                data-testid={`users-role-${user.username}`}
-                icon={roleChanges[user.role].icon}
-                variant='transparent'
-                disabled={busy}
-                onClick={() => changeRole(user)}
-                showChildren={false}
-            >
-                {t(roleChanges[user.role].labelKey)}
-            </Button>
-            {user.state === UserState.DISABLED && (
+            </div>
+        ) : (
+            <div className='flex flex-row'>
+                {user.state === UserState.ACTIVE ? (
+                    <Button
+                        data-testid={actionTestId('disable', user, layout)}
+                        icon={NoSymbolIcon}
+                        variant='transparent'
+                        disabled={busy}
+                        onClick={() => disable(user)}
+                        showChildren={false}
+                    >
+                        {t('users.disable')}
+                    </Button>
+                ) : (
+                    <Button
+                        data-testid={actionTestId('enable', user, layout)}
+                        icon={PlayIcon}
+                        variant='transparent'
+                        disabled={busy}
+                        onClick={() => enable(user)}
+                        showChildren={false}
+                    >
+                        {t('users.enable')}
+                    </Button>
+                )}
                 <Button
-                    data-testid={`users-delete-${user.username}`}
-                    icon={TrashIcon}
+                    data-testid={actionTestId('role', user, layout)}
+                    icon={roleChanges[user.role].icon}
                     variant='transparent'
                     disabled={busy}
-                    onClick={() => setDeleting(user)}
+                    onClick={() => changeRole(user)}
                     showChildren={false}
                 >
-                    {t('users.delete')}
+                    {t(roleChanges[user.role].labelKey)}
                 </Button>
-            )}
-        </Flex>
+                {user.state === UserState.DISABLED && (
+                    <DeleteButton
+                        data-testid={actionTestId('delete', user, layout)}
+                        label={t('users.delete')}
+                        disabled={busy}
+                        onClick={() => setDeleting(user)}
+                    />
+                )}
+            </div>
+        );
+
+    /** The User's State, as a coloured Tag. */
+    const stateTag = (user: UserListItem, testId: string) => (
+        <Tag
+            data-testid={testId}
+            label={t(`users.state.${user.state}`)}
+            variant={stateTagVariant[user.state]}
+        />
     );
 
     const columns = createColumns<UserListItem>([
@@ -165,45 +206,13 @@ function UsersPage() {
         {
             header: t('users.columns.state'),
             accessor: 'state',
-            cell: (user) => (
-                <Tag
-                    data-testid={`users-state-${user.username}`}
-                    label={t(`users.state.${user.state}`)}
-                    variant={stateTagVariant[user.state]}
-                />
-            )
+            cell: (user) => <div className='whitespace-nowrap'>{stateTag(user, `users-state-${user.username}`)}</div>
         },
         {
             header: t('users.columns.actions'),
             accessor: 'id',
-            additionalClassName: 'w-none whitespace-nowrap border-l text-right sticky right-none bg-white ',
-            cell: (user) =>
-                user.state === UserState.PENDING ? (
-                    <Flex>
-                        <Button
-                            data-testid={`users-approve-${user.username}`}
-                            icon={CheckIcon}
-                            showChildren={false}
-                            variant='transparent'
-                            disabled={busy}
-                            onClick={() => decide(user, 'approve')}
-                        >
-                            {t('users.approve')}
-                        </Button>
-                        <Button
-                            data-testid={`users-reject-${user.username}`}
-                            icon={XMarkIcon}
-                            showChildren={false}
-                            variant='transparent'
-                            disabled={busy}
-                            onClick={() => setRejecting(user)}
-                        >
-                            {t('users.reject')}
-                        </Button>
-                    </Flex>
-                ) : (
-                    manageButtons(user)
-                )
+            additionalClassName: 'w-none whitespace-nowrap border-l text-right sticky right-none bg-white',
+            cell: (user) => actionButtons(user, 'table')
         }
     ]);
 
@@ -255,6 +264,18 @@ function UsersPage() {
                             data-testid='users-table'
                             columns={columns}
                             data={result.value}
+                            renderMobileRow={(user) => (
+                                <MobileRow
+                                    title={user.username}
+                                    aside={stateTag(user, `users-state-mobile-${user.username}`)}
+                                    actions={actionButtons(user, 'mobile')}
+                                >
+                                    <p>{user.email}</p>
+                                    <p>
+                                        {t('users.columns.role')}: {t(`users.role.${user.role}`)}
+                                    </p>
+                                </MobileRow>
+                            )}
                         />
                     ) : (
                         <p>{t('users.empty')}</p>

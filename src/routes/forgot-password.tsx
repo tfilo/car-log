@@ -96,11 +96,11 @@ function ForgotPasswordPage() {
                                     />
                                 )}
                             </form.AppField>
-                            <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                                {(error) => <FormError message={error} />}
-                            </form.Subscribe>
                         </Column>
                     </Grid>
+                    <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
+                        {(error) => <FormError message={error} />}
+                    </form.Subscribe>
                     <Flex justify='between'>
                         {backToLogin}
                         <form.AppForm>

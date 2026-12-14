@@ -183,15 +183,15 @@ export function RefuelingFormModal({
                         )}
                     </form.AppField>
                 </Column>
+                <p
+                    data-testid='refueling-unit-price'
+                    aria-live='polite'
+                >
+                    {price === null
+                        ? t('refuelings.form.unitPriceUnknown')
+                        : t('refuelings.form.unitPrice', { price: formatUnitPrice(price, fuel) })}
+                </p>
             </Grid>
-            <p
-                data-testid='refueling-unit-price'
-                aria-live='polite'
-            >
-                {price === null
-                    ? t('refuelings.form.unitPriceUnknown')
-                    : t('refuelings.form.unitPrice', { price: formatUnitPrice(price, fuel) })}
-            </p>
         </FormModal>
     );
 }

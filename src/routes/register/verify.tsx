@@ -132,7 +132,6 @@ function VerifyPage() {
                                     />
                                 )}
                             </form.AppField>
-                            <p>{t('auth.verify.passwordHint')}</p>
                         </Column>
                         <Column>
                             <form.AppField name='password'>
@@ -146,6 +145,7 @@ function VerifyPage() {
                                     />
                                 )}
                             </form.AppField>
+                            <p className='pt-sm text-sm text-secondary'>{t('auth.verify.passwordHint')}</p>
                         </Column>
                         <Column>
                             <form.AppField name='passwordConfirmation'>
@@ -160,12 +160,10 @@ function VerifyPage() {
                                 )}
                             </form.AppField>
                         </Column>
-                        <Column>
-                            <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                                {(error) => <FormError message={error} />}
-                            </form.Subscribe>
-                        </Column>
                     </Grid>
+                    <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
+                        {(error) => <FormError message={error} />}
+                    </form.Subscribe>
 
                     <Flex>
                         <form.AppForm>

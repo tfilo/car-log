@@ -86,3 +86,40 @@ test('an Admin creates a User, who sets their password by email; the Admin disab
     await expect(page.getByTestId('users-notice')).toHaveText('Používateľ peter bol natrvalo odstránený spolu so všetkými svojimi údajmi.');
     await expect(page.getByTestId('users-state-peter')).toHaveCount(0);
 });
+
+test('on a phone, an Admin sees each User as a compact row and disables and deletes a User from it', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
+    await submitLogin(page, 'jana');
+    await expect(page.getByTestId('dashboard_title')).toBeVisible();
+    await page.goto('/users');
+
+    // A narrow screen shows the rows laid out for it, not the wide Table.
+    await expect(page.getByTestId('users-table')).toBeHidden();
+    const jana = page.getByTestId('users-table_mobile_row_0');
+    await expect(jana).toContainText('jana');
+    await expect(jana).toContainText('jana@example.com');
+    await expect(jana).toContainText('Rola: Správca');
+    await expect(page.getByTestId('users-state-mobile-jana')).toHaveText('Aktívny');
+
+    await page.getByTestId('users-create').click();
+    await page.getByTestId('users-create-email').fill('peter@example.com');
+    await page.getByTestId('users-create-username').fill('peter');
+    await page.getByTestId('users-create-modal_confirm').click();
+    await expect(page.getByTestId('users-create-modal')).toBeHidden();
+    // Rows are ordered by username.
+    const peter = page.getByTestId('users-table_mobile_row_1');
+    await expect(peter).toContainText('peter@example.com');
+    await expect(peter).toContainText('Rola: Používateľ');
+    await expect(page.getByTestId('users-state-mobile-peter')).toHaveText('Aktívny');
+
+    await page.getByTestId('users-disable-mobile-peter').click();
+    await expect(page.getByTestId('users-notice')).toHaveText('Používateľ peter bol deaktivovaný a odhlásený.');
+    await expect(page.getByTestId('users-state-mobile-peter')).toHaveText('Deaktivovaný');
+
+    await page.getByTestId('users-delete-mobile-peter').click();
+    await page.getByTestId('users-delete-username').fill('peter');
+    await page.getByTestId('users-delete-modal_confirm').click();
+    await expect(page.getByTestId('users-notice')).toHaveText('Používateľ peter bol natrvalo odstránený spolu so všetkými svojimi údajmi.');
+    await expect(page.getByTestId('users-state-mobile-peter')).toHaveCount(0);
+});
