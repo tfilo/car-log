@@ -14,16 +14,16 @@ type MobileRowProps = Readonly<{
 /** One row of a Table laid out for phones and other narrow screens: for the Table's `renderMobileRow`. */
 export function MobileRow({ title, aside, actions, children }: MobileRowProps) {
     return (
-        <div className='flex items-start justify-between gap-md'>
-            <div className='min-w-none flex-1 wrap-anywhere'>
-                <div className='flex flex-wrap justify-between gap-md font-bold'>
-                    <span>{title}</span>
-                    {aside !== undefined && <span className='whitespace-nowrap'>{aside}</span>}
-                </div>
-                {children !== undefined && <div className='mt-sm flex flex-col gap-sm *:text-sm *:text-secondary'>{children}</div>}
+        // Two columns: the first line and the actions share the grid's first row and are centred on it, however tall the
+        // first line is (a Tag makes it taller than text); the details go below the first line only.
+        <div className='grid grid-cols-[1fr_auto] items-center gap-x-md'>
+            <div className='flex min-w-none flex-wrap items-center justify-between gap-md font-bold wrap-anywhere'>
+                <span>{title}</span>
+                {aside !== undefined && <span className='whitespace-nowrap'>{aside}</span>}
             </div>
-            {/* Pulled up so the icon buttons line up with the bold first line rather than hang below it. */}
-            {actions !== undefined && <div className='mt-[-6px] flex shrink-0 flex-row'>{actions}</div>}
+            {/* Takes no height, so the buttons centre on the first line without making it taller: they stick out evenly. */}
+            {actions !== undefined && <div className='flex h-none flex-row items-center'>{actions}</div>}
+            {children !== undefined && <div className='col-start-1 mt-sm flex flex-col gap-sm *:text-sm *:text-secondary'>{children}</div>}
         </div>
     );
 }
