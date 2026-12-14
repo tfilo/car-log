@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listRefuelingsSchema, refuelingSchema, refuelingsSearchSchema, typedUnitPrice } from './refuelings.schema';
+import { listRefuelingsSchema, refuelingSchema, typedUnitPrice } from './refuelings.schema';
 
 const REQUIRED = 'Toto pole je povinné.';
 const INVALID_FUEL = 'Vyberte palivo zo zoznamu.';
@@ -122,18 +122,6 @@ describe('listRefuelingsSchema', () => {
         ['a Vehicle id that is not a UUID', { vehicleId: 'abc' }]
     ])('rejects %s', (_, change) => {
         expect(listRefuelingsSchema.safeParse({ ...page, ...change }).success).toBe(false);
-    });
-});
-
-describe('refuelingsSearchSchema', () => {
-    it('keeps a Vehicle id in the URL', () => {
-        expect(refuelingsSearchSchema.parse({ vehicleId: VEHICLE_ID })).toEqual({ vehicleId: VEHICLE_ID });
-    });
-
-    it('drops a missing or malformed Vehicle id, so the page falls back to the first Vehicle', () => {
-        expect(refuelingsSearchSchema.parse({})).toEqual({});
-        expect(refuelingsSearchSchema.parse({ vehicleId: 'not-a-uuid' })).toEqual({});
-        expect(refuelingsSearchSchema.parse({ vehicleId: 42 })).toEqual({});
     });
 });
 

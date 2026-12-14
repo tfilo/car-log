@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { PlusIcon } from '@heroicons/react/16/solid';
-import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { Button, Flex, Modal, Page, Table, Tag, createColumns } from '@tfilo/tope-ui';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,34 +11,28 @@ import { MobileRow } from '../../components/mobile-row';
 import type { Fuel } from '../../generated/prisma/enums';
 import { RefuelingFormModal } from '../../refuelings/refueling-form-modal';
 import { refuelingsErrorMessage } from '../../refuelings/refuelings-error-message';
-import {
-    formatAmount,
-    formatConsumption,
-    formatCost,
-    formatDateTime,
-    formatOdometer,
-    formatUnitPrice
-} from '../../refuelings/refuelings-format';
+import { formatCost, formatDateTime, formatOdometer } from '../../format';
+import { formatAmount, formatConsumption, formatUnitPrice } from '../../refuelings/refuelings-format';
 import { deleteRefuelingFn, listRefuelingsFn } from '../../refuelings/refuelings.functions';
-import { refuelingsSearchSchema } from '../../refuelings/refuelings.schema';
 import type { RefuelingListItem } from '../../refuelings/refuelings.server';
 import { runAction } from '../../run-action';
+import { NoVehicles } from '../../vehicles/no-vehicles';
+import { loadSelectableVehicles } from '../../vehicles/selected-vehicle';
 import { VehicleSelector } from '../../vehicles/vehicle-selector';
 import { vehiclesErrorKey } from '../../vehicles/vehicles-error-key';
-import { listVehiclesFn } from '../../vehicles/vehicles.functions';
+import { selectedVehicleSearchSchema } from '../../vehicles/vehicles.schema';
 import type { VehicleListItem } from '../../vehicles/vehicles.server';
 
 // Tankovanie: the Refuelings of the selected Vehicle, newest first, a page at a time, optionally of one Fuel. The User
 // adds, edits and deletes them here. The selected Vehicle lives in the URL (`vehicleId`). Without one, or with one that
 // is gone or someone else's, the page moves to the User's first Vehicle, so the URL always names the Vehicle shown.
 export const Route = createFileRoute('/_authenticated/refuelings')({
-    validateSearch: refuelingsSearchSchema,
+    validateSearch: selectedVehicleSearchSchema,
     loaderDeps: ({ search }) => ({ vehicleId: search.vehicleId }),
     loader: async ({ deps }) => {
-        const result = await runAction(() => listVehiclesFn());
-        const first = result.ok ? result.value.at(0) : undefined;
-        if (result.ok && first && !result.value.some(({ id }) => id === deps.vehicleId)) {
-            throw redirect({ to: '/refuelings', search: { vehicleId: first.id }, replace: true });
+        const { result, redirectTo } = await loadSelectableVehicles(deps.vehicleId);
+        if (redirectTo !== null) {
+            throw redirect({ to: '/refuelings', search: { vehicleId: redirectTo }, replace: true });
         }
         return result;
     },
@@ -78,7 +72,7 @@ function RefuelingsPage() {
                     message={t(vehiclesErrorKey(result.error))}
                 />
             ) : vehicle === undefined ? (
-                <NoVehicles />
+                <NoVehicles testIdPrefix='refuelings' />
             ) : (
                 <VehicleRefuelings
                     // Mounted afresh for each Vehicle, so its Fuel filter and messages start over.
@@ -88,24 +82,6 @@ function RefuelingsPage() {
                 />
             )}
         </Page>
-    );
-}
-
-function NoVehicles() {
-    const { t } = useTranslation();
-    const router = useRouter();
-    return (
-        <>
-            <p data-testid='refuelings-no-vehicles'>{t('refuelings.noVehicles')}</p>
-            <Flex>
-                <Button
-                    data-testid='refuelings-go-to-vehicles'
-                    onClick={() => router.navigate({ to: '/vehicles' })}
-                >
-                    {t('refuelings.goToVehicles')}
-                </Button>
-            </Flex>
-        </>
     );
 }
 

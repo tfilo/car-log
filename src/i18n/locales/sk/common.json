@@ -74,16 +74,16 @@
             },
             "amount": {
                 "invalid": "Zadajte množstvo väčšie ako 0, najviac 99 999,999 s najviac 3 desatinnými miestami."
-            },
-            "totalCost": {
-                "invalid": "Zadajte sumu od 0 do 99 999 999,99 € s najviac 2 desatinnými miestami."
-            },
-            "odometer": {
-                "invalid": "Zadajte stav tachometra v celých km, najviac 9 999 999."
-            },
-            "dateTime": {
-                "invalid": "Zadajte platný dátum a čas v tvare DD.MM.RRRR HH:mm:ss."
             }
+        },
+        "cost": {
+            "invalid": "Zadajte sumu od 0 do 99 999 999,99 € s najviac 2 desatinnými miestami."
+        },
+        "odometer": {
+            "invalid": "Zadajte stav tachometra v celých km, najviac 9 999 999."
+        },
+        "dateTime": {
+            "invalid": "Zadajte platný dátum a čas v tvare DD.MM.RRRR HH:mm:ss."
         }
     },
     "auth": {
@@ -358,7 +358,9 @@
             "PICTURE_UNSUPPORTED": "Vyberte fotografiu vo formáte JPEG, PNG, WebP alebo HEIC.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         },
-        "selector": "Vozidlo"
+        "selector": "Vozidlo",
+        "noneToSelect": "Zatiaľ nemáte žiadne vozidlo. Najprv ho pridajte na stránke Vozidlá.",
+        "goToVehicles": "Prejsť na Vozidlá"
     },
     "odometer": {
         "record": {
@@ -371,8 +373,6 @@
         "fuelFilter": "Palivo",
         "allFuels": "Všetky palivá",
         "empty": "Zatiaľ tu nie je žiadne tankovanie.",
-        "noVehicles": "Zatiaľ nemáte žiadne vozidlo. Najprv ho pridajte na stránke Vozidlá.",
-        "goToVehicles": "Prejsť na Vozidlá",
         "columns": {
             "dateTime": "Dátum a čas",
             "fuel": "Palivo",

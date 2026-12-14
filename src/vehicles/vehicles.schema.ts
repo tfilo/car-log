@@ -8,6 +8,12 @@ import { Fuel } from '../generated/prisma/enums';
 /** Names one of the User's Vehicles. */
 export const vehicleIdSchema = z.object({ vehicleId: z.uuid({ error: translated('validation.vehicleId.invalid') }) });
 
+/**
+ * The URL of a page that shows one Vehicle at a time (Tankovanie, Výdavky and later Štatistiky): the selected Vehicle,
+ * shared by those pages. A missing or malformed id selects the User's first Vehicle.
+ */
+export const selectedVehicleSearchSchema = z.object({ vehicleId: z.uuid().optional().catch(undefined) });
+
 /** A required text, trimmed of surrounding spaces. */
 const requiredText = (max: number, tooLongKey: string) =>
     z
