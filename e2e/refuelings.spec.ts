@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails } from './maildev';
 import { registerUser, submitLogin } from './users';
@@ -8,10 +8,8 @@ test.beforeEach(async () => {
     await clearEmails();
 });
 
-test('a User adds a Refueling, sees its Unit price while typing, and finds it in the list', async ({ page, baseURL }) => {
-    await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
-    await submitLogin(page, 'jana');
-    await page.getByTestId('header_menu_item_2').click();
+/** Adds a Škoda Octavia that runs on Diesel, from the Vehicles page. */
+async function addDieselVehicle(page: Page) {
     await page.getByTestId('vehicles-add').click();
     await page.getByTestId('vehicle-manufacturer').fill('Škoda');
     await page.getByTestId('vehicle-model').fill('Octavia');
@@ -19,6 +17,13 @@ test('a User adds a Refueling, sees its Unit price while typing, and finds it in
     await page.getByTestId('vehicle-fuels_option_DIESEL_btn').click();
     await page.getByTestId('vehicle-submit').click();
     await expect(page.getByTestId('vehicles-grid')).toBeVisible();
+}
+
+test('a User adds a Refueling, sees its Unit price while typing, and finds it in the list', async ({ page, baseURL }) => {
+    await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
+    await submitLogin(page, 'jana');
+    await page.getByTestId('header_menu_item_2').click();
+    await addDieselVehicle(page);
 
     await expect(page.getByTestId('header_menu_item_1')).toHaveAccessibleName('Tankovanie');
     await page.getByTestId('header_menu_item_1').click();
@@ -49,4 +54,48 @@ test('a User adds a Refueling, sees its Unit price while typing, and finds it in
     await expect(row).toContainText('50 120 km');
     await expect(row).toContainText('Plná nádrž');
     await expect(page.getByTestId('refuelings-empty')).toHaveCount(0);
+});
+
+test('on a phone, a User sees a Refueling as a compact row, edits it by tapping the row and deletes it', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
+    await submitLogin(page, 'jana');
+    await expect(page.getByTestId('dashboard_title')).toBeVisible();
+    await page.goto('/vehicles');
+    await addDieselVehicle(page);
+    await page.goto('/refuelings');
+
+    await page.getByTestId('refuelings-add').click();
+    await page.getByTestId('refueling-amount').fill('40,5');
+    await page.getByTestId('refueling-total-cost').fill('65,20');
+    await page.getByTestId('refueling-odometer').fill('50120');
+    await page.getByTestId('refueling-date-time').fill('01.03.2026 14:05:00');
+    await page.getByTestId('refueling-modal_confirm').click();
+    await expect(page.getByTestId('refuelings-notice')).toHaveText('Tankovanie bolo pridané.');
+
+    // A narrow screen shows the rows laid out for it, not the wide Table.
+    await expect(page.getByTestId('refuelings-table')).toBeHidden();
+    const row = page.getByTestId('refuelings-table_mobile_row_0');
+    await expect(row).toBeVisible();
+    await expect(row).toContainText('40,5 l');
+    await expect(row).toContainText('65,20 €');
+    await expect(row).toContainText('1.3.2026 14:05');
+    await expect(row).toContainText('Stav tachometra: 50 120 km · Plná nádrž');
+    await expect(row).toContainText('Jednotková cena: 1,610 €/l');
+
+    // Tapping the row opens it for editing.
+    await row.getByText('65,20 €').click();
+    await expect(page.getByTestId('refueling-modal')).toBeVisible();
+    await page.getByTestId('refueling-total-cost').fill('66,00');
+    await page.getByTestId('refueling-modal_confirm').click();
+    await expect(page.getByTestId('refuelings-notice')).toHaveText('Tankovanie bolo uložené.');
+    await expect(row).toContainText('66,00 €');
+
+    // The row's delete button asks first and does not also open the row.
+    await row.getByRole('button', { name: 'Odstrániť tankovanie' }).click();
+    await expect(page.getByTestId('refuelings-delete-modal')).toBeVisible();
+    await expect(page.getByTestId('refueling-modal')).toHaveCount(0);
+    await page.getByTestId('refuelings-delete-modal_confirm').click();
+    await expect(page.getByTestId('refuelings-notice')).toHaveText('Tankovanie 1.3.2026 14:05 bolo odstránené.');
+    await expect(page.getByTestId('refuelings-empty')).toBeVisible();
 });

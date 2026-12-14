@@ -1,11 +1,13 @@
 /* eslint-disable react-refresh/only-export-components */
-import { PlusIcon, TrashIcon } from '@heroicons/react/16/solid';
+import { PlusIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { Button, Flex, Modal, Page, Table, Tag, createColumns } from '@tfilo/tope-ui';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChoiceSelect } from '../../components/choice-select';
+import { DeleteButton } from '../../components/delete-button';
 import { FormError } from '../../components/form-error';
+import { MobileRow } from '../../components/mobile-row';
 import type { Fuel } from '../../generated/prisma/enums';
 import { RefuelingFormModal } from '../../refuelings/refueling-form-modal';
 import { refuelingsErrorMessage } from '../../refuelings/refuelings-error-message';
@@ -195,15 +197,11 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
             accessor: 'id',
             additionalClassName: 'w-none whitespace-nowrap border-l text-right sticky right-none bg-white',
             cell: (row) => (
-                <Button
+                <DeleteButton
                     data-testid={`refuelings-delete-${row.id}`}
-                    icon={TrashIcon}
-                    variant='transparent'
-                    showChildren={false}
+                    label={t('refuelings.delete')}
                     onClick={() => setDeleting(row)}
-                >
-                    {t('refuelings.delete')}
-                </Button>
+                />
             )
         }
     ]);
@@ -267,43 +265,34 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                     setNotice(null);
                     setOpenForm({ kind: 'edit', refueling: row });
                 }}
-                renderMobileRow={(row) => {
-                    return (
-                        <div className='flex items-start justify-between gap-md'>
-                            <div className='min-w-none flex-1 wrap-anywhere'>
-                                <div className='flex flex-wrap justify-between gap-md font-bold'>
-                                    <span>
-                                        {hasSeveralFuels && t(`vehicles.fuel.${row.fuel}`) + ' · '}
-                                        {formatAmount(row.amount, row.fuel)}
-                                    </span>
-                                    <span className='whitespace-nowrap'>{formatCost(row.totalCost)}</span>
-                                </div>
-                                <div className='mt-sm flex flex-col gap-sm *:text-sm'>
-                                    <p className='text-secondary'>{formatDateTime(row.dateTime)}</p>
-                                    <p className='text-secondary'>
-                                        {t('refuelings.columns.odometer')}: {formatOdometer(row.odometer)}
-                                        {row.fullTank && ` · ${t('refuelings.fullTank')}`}
-                                        {row.missed && ` · ${t('refuelings.missed')}`}
-                                    </p>
-                                    <p className='text-secondary'>
-                                        {t('refuelings.columns.unitPrice')}: {formatUnitPrice(row.unitPrice, row.fuel)}
-                                    </p>
-                                </div>
-                            </div>
-                            <div className='mt-[-6px] shrink-0'>
-                                <Button
-                                    data-testid={`refuelings-delete-mobile-${row.id}`}
-                                    icon={TrashIcon}
-                                    variant='transparent'
-                                    showChildren={false}
-                                    onClick={() => setDeleting(row)}
-                                >
-                                    {t('refuelings.delete')}
-                                </Button>
-                            </div>
-                        </div>
-                    );
-                }}
+                renderMobileRow={(row) => (
+                    <MobileRow
+                        title={
+                            hasSeveralFuels
+                                ? `${t(`vehicles.fuel.${row.fuel}`)} · ${formatAmount(row.amount, row.fuel)}`
+                                : formatAmount(row.amount, row.fuel)
+                        }
+                        aside={formatCost(row.totalCost)}
+                        actions={
+                            <DeleteButton
+                                // Both layouts are in the page at once, so this button needs its own test id.
+                                data-testid={`refuelings-delete-mobile-${row.id}`}
+                                label={t('refuelings.delete')}
+                                onClick={() => setDeleting(row)}
+                            />
+                        }
+                    >
+                        <p>{formatDateTime(row.dateTime)}</p>
+                        <p>
+                            {t('refuelings.columns.odometer')}: {formatOdometer(row.odometer)}
+                            {row.fullTank && ` · ${t('refuelings.fullTank')}`}
+                            {row.missed && ` · ${t('refuelings.missed')}`}
+                        </p>
+                        <p>
+                            {t('refuelings.columns.unitPrice')}: {formatUnitPrice(row.unitPrice, row.fuel)}
+                        </p>
+                    </MobileRow>
+                )}
             />
             {total === 0 && <p data-testid='refuelings-empty'>{t('refuelings.empty')}</p>}
             {openForm && (
