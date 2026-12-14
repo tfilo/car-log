@@ -89,12 +89,10 @@ function LoginPage() {
                                 )}
                             </form.AppField>
                         </Column>
-                        <Column>
-                            <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                                {(error) => <FormError message={error} />}
-                            </form.Subscribe>
-                        </Column>
                     </Grid>
+                    <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
+                        {(error) => <FormError message={error} />}
+                    </form.Subscribe>
                     <Flex justify='between'>
                         <Flex
                             direction='column'
