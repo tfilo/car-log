@@ -90,7 +90,7 @@ async function storedFiles(): Promise<string[]> {
 }
 
 describe('setVehiclePicture', () => {
-    it('turns the picture upright, strips its metadata and stores it as WebP 1200 px and 300 px wide', async () => {
+    it('turns the picture upright, strips its metadata and stores it as WebP at most 1200 px and 640 px on its longer side', async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
 
@@ -99,15 +99,16 @@ describe('setVehiclePicture', () => {
         const { pictureId } = await getVehicle(jana, vehicleId);
         expect(pictureId).not.toBeNull();
         const large = await sharp(await readVehiclePicture(jana, pictureId!, 'large')).metadata();
-        expect(large).toMatchObject({ format: 'webp', width: 1200, height: 2400 });
+        // Upright, the photo is 1600 × 3200: its height is the longer side, so the height is limited.
+        expect(large).toMatchObject({ format: 'webp', width: 600, height: 1200 });
         expect(large.exif).toBeUndefined();
         expect(large.xmp).toBeUndefined();
         expect(large.icc).toBeUndefined();
         expect(large.orientation).toBeUndefined();
         const small = await sharp(await readVehiclePicture(jana, pictureId!, 'small')).metadata();
-        expect(small).toMatchObject({ format: 'webp', width: 300, height: 600 });
+        expect(small).toMatchObject({ format: 'webp', width: 320, height: 640 });
         expect(small.exif).toBeUndefined();
-        expect(await storedFiles()).toEqual([`${pictureId}-1200.webp`, `${pictureId}-300.webp`].sort());
+        expect(await storedFiles()).toEqual([`${pictureId}-large.webp`, `${pictureId}-small.webp`].sort());
     });
 
     it('refuses a Vehicle that does not exist, and stores nothing', async () => {
@@ -130,7 +131,7 @@ async function pictureOf(owner: SessionUser, vehicleId: string): Promise<Picture
 }
 
 function filesOf(pictureId: string): string[] {
-    return [`${pictureId}-1200.webp`, `${pictureId}-300.webp`].sort();
+    return [`${pictureId}-large.webp`, `${pictureId}-small.webp`].sort();
 }
 
 /** A plain picture of `format`, 600 × 400 pixels. */
@@ -170,17 +171,7 @@ describe('accepted and refused uploads', () => {
         await setVehiclePicture(jana, vehicleId, asUpload(await plainPicture(format)), NOW);
 
         const small = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId), 'small')).metadata();
-        expect(small).toMatchObject({ format: 'webp', width: 300, height: 200 });
-    });
-
-    it('keeps a picture narrower than 1200 px at its own width instead of enlarging it', async () => {
-        const jana = await createUser('jana');
-        const vehicleId = await createOctavia(jana);
-
-        await setVehiclePicture(jana, vehicleId, asUpload(await plainPicture('png')), NOW);
-
-        const large = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId), 'large')).metadata();
-        expect(large).toMatchObject({ format: 'webp', width: 600, height: 400 });
+        expect(small).toMatchObject({ format: 'webp', width: 600, height: 400 });
     });
 
     it('accepts a HEIC photo, turns it upright and strips its metadata', async () => {
@@ -191,7 +182,7 @@ describe('accepted and refused uploads', () => {
 
         await setVehiclePicture(jana, vehicleId, asUpload(heic), NOW);
 
-        // The photo is 200 × 400 once upright: narrower than both sizes, so neither is enlarged.
+        // The photo is 200 × 400 once upright: smaller than both sizes, so neither is enlarged.
         const large = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId), 'large')).metadata();
         expect(large).toMatchObject({ format: 'webp', width: 200, height: 400 });
         expect(large.exif).toBeUndefined();
@@ -262,6 +253,35 @@ describe('accepted and refused uploads', () => {
         });
         expect(await pictureOf(jana, vehicleId)).toBe(pictureId);
         expect(await storedFiles()).toEqual(filesOf(pictureId));
+    });
+});
+
+describe('picture sizes', () => {
+    /** The dimensions of both stored sizes of `upload`. */
+    async function storedSizes(upload: Buffer): Promise<{ large: [number, number]; small: [number, number] }> {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana);
+        await setVehiclePicture(jana, vehicleId, asUpload(upload), NOW);
+        const pictureId = await pictureOf(jana, vehicleId);
+        const large = await sharp(await readVehiclePicture(jana, pictureId, 'large')).metadata();
+        const small = await sharp(await readVehiclePicture(jana, pictureId, 'small')).metadata();
+        return { large: [large.width, large.height], small: [small.width, small.height] };
+    }
+
+    it('limits a landscape picture by its width', async () => {
+        expect(await storedSizes(await solidPicture(1600, 1200, 'jpeg'))).toEqual({ large: [1200, 900], small: [640, 480] });
+    });
+
+    it('limits a portrait picture by its height', async () => {
+        expect(await storedSizes(await solidPicture(1200, 1600, 'jpeg'))).toEqual({ large: [900, 1200], small: [480, 640] });
+    });
+
+    it('keeps a picture whose longer side is under 640 px at its own size in both sizes', async () => {
+        expect(await storedSizes(await solidPicture(400, 600, 'png'))).toEqual({ large: [400, 600], small: [400, 600] });
+    });
+
+    it('keeps a picture whose longer side is between 640 and 1200 px at its own size in the large size only', async () => {
+        expect(await storedSizes(await solidPicture(500, 1000, 'png'))).toEqual({ large: [500, 1000], small: [320, 640] });
     });
 });
 

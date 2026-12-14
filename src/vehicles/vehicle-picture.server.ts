@@ -1,6 +1,7 @@
 // The files of Vehicle profile pictures under UPLOAD_DIR, outside the public folder. Each picture is two WebP files
-// named after its picture id and the most each may be wide: `<id>-1200.webp` and `<id>-300.webp`. Only the vehicle services call this module; they
-// check who owns the Vehicle.
+// named after its picture id and its picture size: `<id>-large.webp` and `<id>-small.webp`. The configuration sets the
+// most pixels each size's longer side may have. Only the vehicle services call this module; they check who owns the
+// Vehicle.
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -10,14 +11,18 @@ import { getEnv } from '../config/env.server';
 import { VehiclesError, VehiclesErrorCode } from './vehicles.errors';
 import { MAX_PICTURE_BYTES, pictureIdSchema, type PictureId, type PictureSize } from './vehicles.schema';
 
-const WIDTH: Record<PictureSize, number> = { large: 1200, small: 300 };
-
 function pictureDir(): string {
     return join(getEnv().uploadDir, 'vehicles');
 }
 
 function picturePath(pictureId: PictureId, size: PictureSize): string {
-    return join(pictureDir(), `${pictureId}-${WIDTH[size]}.webp`);
+    return join(pictureDir(), `${pictureId}-${size}.webp`);
+}
+
+/** The most pixels the longer side of a picture may have in `size`. */
+function longerSideLimit(size: PictureSize): number {
+    const { largeSize, smallSize } = getEnv().vehiclePicture;
+    return size === 'large' ? largeSize : smallSize;
 }
 
 /**
@@ -67,13 +72,18 @@ async function decode(upload: Buffer): Promise<Decoded> {
 }
 
 /**
- * The picture turned upright to match its EXIF Orientation and narrowed to `width`, as WebP. A narrower picture keeps
- * its own width: enlarging it would only make a bigger, blurrier file. sharp writes no metadata
- * unless asked to, so EXIF (GPS included), XMP and ICC profiles are all dropped.
+ * The picture turned upright to match its EXIF Orientation and scaled down, keeping its aspect ratio, until its longer
+ * side is at most `limit` pixels, as WebP. Turning it upright first means an upright portrait photo is limited by its
+ * height. A smaller picture keeps its own size: enlarging it would only make a bigger, blurrier file. sharp writes no
+ * metadata unless asked to, so EXIF (GPS included), XMP and ICC profiles are all dropped.
  */
-async function toWebp({ input, options }: Decoded, width: number): Promise<Buffer> {
+async function toWebp({ input, options }: Decoded, limit: number): Promise<Buffer> {
     try {
-        return await sharp(input, options).autoOrient().resize({ width, withoutEnlargement: true }).webp().toBuffer();
+        return await sharp(input, options)
+            .autoOrient()
+            .resize({ width: limit, height: limit, fit: 'inside', withoutEnlargement: true })
+            .webp()
+            .toBuffer();
     } catch {
         // The file looked like a supported picture, but its pixels are broken or cut off.
         throw unsupported();
@@ -91,7 +101,7 @@ export async function storePicture(upload: Blob): Promise<PictureId> {
         throw new VehiclesError(VehiclesErrorCode.PICTURE_TOO_LARGE);
     }
     const decoded = await decode(Buffer.from(await upload.arrayBuffer()));
-    const [large, small] = await Promise.all([toWebp(decoded, WIDTH.large), toWebp(decoded, WIDTH.small)]);
+    const [large, small] = await Promise.all([toWebp(decoded, longerSideLimit('large')), toWebp(decoded, longerSideLimit('small'))]);
     const pictureId = pictureIdSchema.parse(randomUUID());
     await mkdir(pictureDir(), { recursive: true });
     try {
