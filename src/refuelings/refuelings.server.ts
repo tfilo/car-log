@@ -2,7 +2,7 @@ import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import type { Fuel, Prisma } from '../generated/prisma/client';
-import { findOdometerConflict, odometerHistory } from '../odometer/odometer-history.server';
+import { findOdometerConflict } from '../odometer/odometer-history.server';
 import { OdometerRecordKind } from '../odometer/odometer-record';
 import { lockOwnVehicle } from '../vehicles/vehicles.server';
 import { RefuelingsError, RefuelingsErrorCode } from './refuelings.errors';
@@ -112,13 +112,10 @@ export async function vehicleFigures(actor: SessionUser, vehicleId: string, rang
     if (!vehicle) {
         throw new RefuelingsError(RefuelingsErrorCode.VEHICLE_NOT_FOUND);
     }
-    const [rows, readings] = await db.$transaction(async (tx) => [
-        await tx.refueling.findMany({
-            where: { vehicleId },
-            select: { id: true, fuel: true, amount: true, totalCost: true, odometer: true, dateTime: true, fullTank: true, missed: true }
-        }),
-        await odometerHistory(tx, vehicleId)
-    ]);
+    const rows = await db.refueling.findMany({
+        where: { vehicleId },
+        select: { id: true, fuel: true, amount: true, totalCost: true, odometer: true, dateTime: true, fullTank: true, missed: true }
+    });
     const refuelings = rows.map((row) => ({
         ...row,
         amount: row.amount.toFixed(3),
@@ -128,7 +125,7 @@ export async function vehicleFigures(actor: SessionUser, vehicleId: string, rang
     return {
         estimate: vehicle._count.fuels > 1,
         consumption: rangeConsumption(consumptionStretches(refuelings), range),
-        costPer100Km: costPer100Km(refuelings, readings, range)
+        costPer100Km: costPer100Km(refuelings, range)
     };
 }
 

@@ -207,43 +207,34 @@ describe('costPer100Km', () => {
         { totalCost: '15.50', dateTime: '2026-03-20T08:00:00', odometer: 11_000 },
         { totalCost: '70.00', dateTime: '2026-04-05T08:00:00', odometer: 11_500 }
     ];
-    // Readings of every record in the odometer history, whatever its Fuel.
-    const readings = [
-        { dateTime: '2026-02-25T08:00:00', odometer: 10_000 },
-        { dateTime: '2026-03-10T08:00:00', odometer: 10_600 },
-        { dateTime: '2026-03-20T08:00:00', odometer: 11_000 },
-        { dateTime: '2026-04-05T08:00:00', odometer: 11_500 }
-    ];
-
     it("divides the cost of every Refueling in the range, of all Fuels, by the km from the last reading before it to the range's last reading", () => {
         // (60 + 15.50) / (11 000 − 10 000) × 100
-        expect(costPer100Km(refuelings, readings, { from: '2026-03-01', to: '2026-03-31' })).toBe('7.55');
+        expect(costPer100Km(refuelings, { from: '2026-03-01', to: '2026-03-31' })).toBe('7.55');
     });
 
     it('measures from the first reading in the range when there is none before it, leaving out the cost of a Refueling at that reading', () => {
         // The 50 on 25 February paid for km driven before 10 000, which are not counted: (60 + 15.50 + 70) / (11 500 − 10 000) × 100
-        expect(costPer100Km(refuelings, readings, { from: null, to: null })).toBe('9.70');
+        expect(costPer100Km(refuelings, { from: null, to: null })).toBe('9.70');
         // 60 / (10 600 − 10 000) × 100
-        expect(costPer100Km(refuelings, readings, { from: '2026-01-01', to: '2026-03-15' })).toBe('10.00');
+        expect(costPer100Km(refuelings, { from: '2026-01-01', to: '2026-03-15' })).toBe('10.00');
     });
 
     it('leaves out a Refueling in the range at the reading before it, as no km were driven since', () => {
-        // An Expense records 10 000 on 28 February; a top-up on 1 March at the same reading paid for km before it.
-        const withExpense = [{ dateTime: '2026-02-28T08:00:00', odometer: 10_000 }, ...readings];
+        // A top-up on 1 March at the 10 000 of 25 February paid for km driven before it.
         const withTopUp = [...refuelings, { totalCost: '5.00', dateTime: '2026-03-01T08:00:00', odometer: 10_000 }];
 
         // (60 + 15.50) / (11 000 − 10 000) × 100, without the 5
-        expect(costPer100Km(withTopUp, withExpense, { from: '2026-03-01', to: '2026-03-31' })).toBe('7.55');
+        expect(costPer100Km(withTopUp, { from: '2026-03-01', to: '2026-03-31' })).toBe('7.55');
     });
 
     it('has no Cost per 100 km without any distance in the range', () => {
-        expect(costPer100Km(refuelings, readings, { from: '2026-02-25', to: '2026-02-28' })).toBeNull();
-        expect(costPer100Km(refuelings, readings, { from: '2026-05-01', to: '2026-05-31' })).toBeNull();
-        expect(costPer100Km([], [], { from: null, to: null })).toBeNull();
+        expect(costPer100Km(refuelings, { from: '2026-02-25', to: '2026-02-28' })).toBeNull();
+        expect(costPer100Km(refuelings, { from: '2026-05-01', to: '2026-05-31' })).toBeNull();
+        expect(costPer100Km([], { from: null, to: null })).toBeNull();
     });
 
     it.each(INVALID_RANGES)('refuses %s', (_, range) => {
-        expect(() => costPer100Km(refuelings, readings, range)).toThrow(
+        expect(() => costPer100Km(refuelings, range)).toThrow(
             /^Expected a (date as YYYY-MM-DD|range that starts on or before its end), got/
         );
     });
@@ -255,7 +246,10 @@ describe('costPer100Km', () => {
         ['an empty cost', '']
     ])('refuses a total cost with %s', (_, totalCost) => {
         expect(() =>
-            costPer100Km([{ totalCost, dateTime: '2026-03-10T08:00:00', odometer: 10_600 }], readings, { from: null, to: null })
+            costPer100Km([refuelings[0], { totalCost, dateTime: '2026-03-10T08:00:00', odometer: 10_600 }], {
+                from: null,
+                to: null
+            })
         ).toThrow(/^Expected a total cost with up to 2 decimals, got/);
     });
 });

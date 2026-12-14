@@ -1,6 +1,7 @@
 // The odometer history of a Vehicle: every record that has an Odometer reading, ordered by date and time. A later record
 // never has a lower reading. It holds all of the Vehicle's Refuelings and those of its Expenses that have a reading, so
-// each kind is checked against the other, and both count towards the km driven. Expenses without a reading are left out.
+// each kind is checked against the other. Expenses without a reading are left out. The km driven for the Cost per 100 km
+// run between Refuelings only (see `costPer100Km`).
 import { Prisma } from '../generated/prisma/client';
 import { OdometerRecordKind, type OdometerRecord } from './odometer-record';
 

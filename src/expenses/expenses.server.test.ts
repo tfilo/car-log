@@ -258,15 +258,17 @@ describe('the odometer history shared with Refuelings', () => {
         ]);
     });
 
-    it('counts the km to an Expense reading towards the Cost per 100 km', async () => {
+    it('leaves Expense readings out of the km driven for the Cost per 100 km', async () => {
         const jana = await createUser('jana');
         const { vehicleId, stk } = await createOctavia(jana);
-        await createRefueling(jana, vehicleId, refuelingAt('2026-03-01T08:00:00', 10_000), NOW);
+        await createRefueling(jana, vehicleId, refuelingAt('2026-02-20T08:00:00', 10_000), NOW);
+        await createExpense(jana, vehicleId, expense(stk, { dateTime: '2026-02-28T08:00:00', odometer: 10_300 }), NOW);
         await createRefueling(jana, vehicleId, refuelingAt('2026-03-10T08:00:00', 10_400), NOW);
         await createExpense(jana, vehicleId, expense(stk, { dateTime: '2026-03-20T08:00:00', odometer: 10_800 }), NOW);
 
-        // 64 EUR paid for the km after the first reading, which now run to the Expense's 10 800 km: 800 km.
-        expect((await vehicleFigures(jana, vehicleId, { from: '2026-03-01', to: '2026-03-31' })).costPer100Km).toBe('8.00');
+        // A Refueling pays for the km since the one before it, so the 64 EUR of March cover 10 000 to 10 400 km: the
+        // Expense before March does not shorten them, nor does the one after the Refueling add km it has not paid for.
+        expect((await vehicleFigures(jana, vehicleId, { from: '2026-03-01', to: '2026-03-31' })).costPer100Km).toBe('16.00');
     });
 });
 
