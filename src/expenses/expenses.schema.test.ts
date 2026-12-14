@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createExpenseSchema, expenseIdSchema, expenseSchema, listExpensesSchema, updateExpenseSchema } from './expenses.schema';
+import {
+    createExpenseSchema,
+    expenseFormSchema,
+    expenseIdSchema,
+    expenseSchema,
+    listExpensesSchema,
+    updateExpenseSchema
+} from './expenses.schema';
 
 const REQUIRED = 'Toto pole je povinné.';
 const INVALID_CATEGORY = 'Vyberte kategóriu zo zoznamu.';
@@ -132,5 +139,27 @@ describe('listExpensesSchema', () => {
         ['a Vehicle id that is not a UUID', { vehicleId: 'abc' }]
     ])('rejects %s', (_, change) => {
         expect(listExpensesSchema.safeParse({ ...page, ...change }).success).toBe(false);
+    });
+});
+
+describe('expenseFormSchema', () => {
+    const OTHER_CATEGORY_ID = '0193a5e2-7c1d-7000-8000-000000000002';
+    // CATEGORY_ID has a distance Service interval; OTHER_CATEGORY_ID has none.
+    const schema = expenseFormSchema(new Set([CATEGORY_ID]));
+
+    it('requires an Odometer reading in a Category with a distance interval', () => {
+        expect(schema.safeParse({ ...valid, odometer: '' }).error?.issues.map(({ path, message }) => ({ path, message }))).toEqual([
+            { path: ['odometer'], message: 'Kategória má servisný interval v km, preto zadajte stav tachometra.' }
+        ]);
+        expect(schema.safeParse({ ...valid, odometer: '   ' }).success).toBe(false);
+        expect(schema.safeParse(valid).success).toBe(true);
+    });
+
+    it('leaves the reading optional in any other Category', () => {
+        expect(schema.safeParse({ ...valid, categoryId: OTHER_CATEGORY_ID, odometer: '' }).success).toBe(true);
+    });
+
+    it('still refuses what expenseSchema refuses', () => {
+        expect(schema.safeParse({ ...valid, odometer: 'abc' }).error?.issues.map(({ message }) => message)).toEqual([INVALID_ODOMETER]);
     });
 });

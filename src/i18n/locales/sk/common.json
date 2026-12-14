@@ -92,6 +92,12 @@
             },
             "name": {
                 "tooLong": "Názov kategórie môže mať najviac 64 znakov."
+            },
+            "serviceIntervalKm": {
+                "invalid": "Zadajte vzdialenosť v celých km od 1 do 120 000, alebo pole nechajte prázdne."
+            },
+            "serviceIntervalMonths": {
+                "invalid": "Zadajte počet mesiacov od 1 do 120, alebo pole nechajte prázdne."
             }
         },
         "expense": {
@@ -455,17 +461,22 @@
         "columns": {
             "name": "Názov",
             "expenses": "Počet výdavkov",
+            "serviceInterval": "Servisný interval",
+            "serviceStatus": "Stav",
             "actions": "Akcie"
         },
         "form": {
-            "name": "Názov"
+            "name": "Názov",
+            "serviceIntervalKm": "Servisný interval (km)",
+            "serviceIntervalMonths": "Servisný interval (mesiace)",
+            "serviceIntervalHint": "Nepovinné. Interval sa počíta od posledného výdavku v kategórii a platí ten, ktorý uplynie skôr. Pri intervale v km musí mať každý výdavok v kategórii stav tachometra."
         },
         "addModal": {
             "title": "Nová kategória",
             "confirm": "Pridať"
         },
-        "renameModal": {
-            "title": "Premenovať kategóriu",
+        "editModal": {
+            "title": "Upraviť kategóriu",
             "confirm": "Uložiť"
         },
         "delete": "Odstrániť kategóriu",
@@ -476,7 +487,7 @@
             "confirm": "Odstrániť"
         },
         "added": "Kategória {{name}} bola pridaná.",
-        "renamed": "Kategória bola premenovaná na {{name}}.",
+        "updated": "Kategória {{name}} bola uložená.",
         "deleted": "Kategória {{name}} bola odstránená.",
         "errors": {
             "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
@@ -485,6 +496,16 @@
             "DUPLICATE_NAME": "Vozidlo už má kategóriu s týmto názvom.",
             "CATEGORY_IN_USE": "Kategóriu nie je možné odstrániť, kým má výdavky. Najprv odstráňte alebo presuňte jej výdavky.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        },
+        "months_one": "{{count}} mesiac",
+        "months_few": "{{count}} mesiace",
+        "months_many": "{{count}} mesiaca",
+        "months_other": "{{count}} mesiacov",
+        "serviceStatus": {
+            "OK": "V poriadku",
+            "DUE_SOON": "Blíži sa",
+            "OVERDUE": "Po termíne",
+            "NEVER_RECORDED": "Nezaznamenané"
         }
     },
     "expenses": {
@@ -532,6 +553,7 @@
             "VEHICLE_NOT_FOUND": "Vozidlo už neexistuje.",
             "EXPENSE_NOT_FOUND": "Výdavok už neexistuje.",
             "CATEGORY_NOT_FOUND": "Kategória už neexistuje alebo patrí inému vozidlu.",
+            "ODOMETER_REQUIRED": "Kategória má servisný interval v km, preto zadajte stav tachometra.",
             "ODOMETER_TOO_LOW": "Musí byť ≥ {{odometer}} km ({{record}})",
             "ODOMETER_TOO_HIGH": "Musí byť ≤ {{odometer}} km ({{record}})",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."

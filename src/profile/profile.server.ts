@@ -3,7 +3,8 @@ import { VERIFICATION_LINK_HOURS, assertLinkTokenUsable, createLinkToken, type L
 import { hashPassword, verifyPassword } from '../auth/password.server';
 import { hashToken } from '../auth/token.server';
 import { db } from '../db.server';
-import { addHours, toDbDateTime } from '../date-time.server';
+import { addHours } from '../calendar-date';
+import { toDbDateTime } from '../date-time.server';
 import { EmailVerificationPurpose, UserState, type Prisma } from '../generated/prisma/client';
 import type { Mailer } from '../mail/mailer.types';
 import { ProfileError, ProfileErrorCode } from './profile.errors';

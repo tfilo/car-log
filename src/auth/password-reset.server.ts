@@ -1,5 +1,6 @@
 import { db } from '../db.server';
-import { addHours, toDbDateTime } from '../date-time.server';
+import { addHours } from '../calendar-date';
+import { toDbDateTime } from '../date-time.server';
 import { UserState, type Prisma } from '../generated/prisma/client';
 import type { Mailer } from '../mail/mailer.types';
 import type { PasswordResetInput, PasswordResetRequestInput } from './auth.schema';

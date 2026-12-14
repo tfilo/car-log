@@ -169,13 +169,17 @@ model Refueling {
 // of letter case. It cannot be deleted while it has Expenses: the category services refuse it, and the foreign key from
 // Expense (NO ACTION, checked at the end of the statement, so deleting the whole Vehicle still cascades) backs that up.
 model Category {
-  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  vehicleId String    @db.Uuid
-  vehicle   Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  name      String    @db.Citext
-  createdAt DateTime  @db.Timestamp(0)
-  updatedAt DateTime  @db.Timestamp(0)
-  expenses  Expense[]
+  id                    String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  vehicleId             String    @db.Uuid
+  vehicle               Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  name                  String    @db.Citext
+  // Service interval: how often the Category should be recorded again, in km, in months, or both; null for no such part.
+  // Each is 1 or more (checked in the migration). The Service status is calculated from it, never stored.
+  serviceIntervalKm     Int?
+  serviceIntervalMonths Int?
+  createdAt             DateTime  @db.Timestamp(0)
+  updatedAt             DateTime  @db.Timestamp(0)
+  expenses              Expense[]
 
   @@unique([vehicleId, name])
   // The target of Expense's foreign key, which keeps an Expense's Category on the Expense's own Vehicle.

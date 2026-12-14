@@ -91,7 +91,7 @@ A group for **Expenses**, defined by the **User** separately for each **Vehicle*
 _Avoid_: Expense type, tag
 
 **Service interval**:
-How often a **Category** should be recorded again, given as a distance, a length of time, or both. Whichever runs out first counts. It is measured from the latest **Expense** in that **Category**, and the time part is given in months.
+How often a **Category** should be recorded again, given as a distance, a length of time, or both. Whichever runs out first counts. It is measured from the latest **Expense** in that **Category**, and the time part is given in months. The distance part counts from the latest **Expense** in the **Category** that has an **Odometer reading**, up to the **Vehicle's** highest reading of any kind; while none has a reading, only the time part applies, and a **Category** with no time part is **Never recorded**. Every **Expense** in a **Category** with a distance part needs an **Odometer reading**.
 _Avoid_: Maintenance schedule, reminder
 
 **Service status**:
@@ -101,7 +101,7 @@ Where a **Category** with a **Service interval** stands: **OK**, **Due soon**, *
 A **Service interval** that will run out within 1 000 km or 30 days.
 
 **Overdue**:
-A **Service interval** that has already run out.
+A **Service interval** that has already run out. It is **Overdue** from the moment the due reading or the due date and time is reached, not only once it has been passed: every 15 000 km from 40 000 km is **Overdue** at 55 000 km.
 
 **Never recorded**:
-A **Category** that has a **Service interval** but no **Expenses** yet.
+A **Category** that has a **Service interval** but no **Expenses** yet, or that has only a distance part and no **Expense** with an **Odometer reading** yet.

@@ -74,14 +74,19 @@ function expenseData(input: ExpenseInput) {
 
 /**
  * Checks an Expense against the rest of its Vehicle, inside the transaction that writes it, after the Vehicle is
- * locked: its Category must be one of the Vehicle's, and an Odometer reading, when it has one, must fit the odometer
- * history. `expenseId` is the Expense being edited, or null for a new one.
+ * locked: its Category must be one of the Vehicle's, it needs an Odometer reading when the Category has a distance
+ * Service interval, and a reading, when it has one, must fit the odometer history. `expenseId` is the Expense being
+ * edited, or null for a new one.
  */
 async function checkExpense(tx: Prisma.TransactionClient, vehicleId: string, input: ExpenseInput, expenseId: string | null) {
-    if (!(await tx.category.findFirst({ where: { id: input.categoryId, vehicleId }, select: { id: true } }))) {
+    const category = await tx.category.findFirst({ where: { id: input.categoryId, vehicleId }, select: { serviceIntervalKm: true } });
+    if (!category) {
         throw new ExpensesError(ExpensesErrorCode.CATEGORY_NOT_FOUND);
     }
     if (input.odometer === null) {
+        if (category.serviceIntervalKm !== null) {
+            throw new ExpensesError(ExpensesErrorCode.ODOMETER_REQUIRED);
+        }
         return;
     }
     const conflict = await findOdometerConflict(

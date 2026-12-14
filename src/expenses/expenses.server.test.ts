@@ -47,8 +47,9 @@ async function createOctavia(owner: SessionUser) {
         },
         NOW
     );
-    const stk = await createCategory(owner, vehicleId, { name: 'STK' }, NOW);
-    const service = await createCategory(owner, vehicleId, { name: 'Servis' }, NOW);
+    const noInterval = { serviceIntervalKm: null, serviceIntervalMonths: null };
+    const stk = await createCategory(owner, vehicleId, { name: 'STK', ...noInterval }, NOW);
+    const service = await createCategory(owner, vehicleId, { name: 'Servis', ...noInterval }, NOW);
     return { vehicleId, stk: stk.id, service: service.id };
 }
 
@@ -373,5 +374,40 @@ describe('ownership', () => {
         await expect(updateExpense(jana, MISSING_ID, expense(stk), NOW)).rejects.toMatchObject({
             code: ExpensesErrorCode.EXPENSE_NOT_FOUND
         });
+    });
+});
+
+describe('Odometer reading in a Category with a distance interval', () => {
+    it('is required on create and on edit, and not in a Category with only a time interval', async () => {
+        const jana = await createUser('jana');
+        const { vehicleId, stk } = await createOctavia(jana);
+        const { id: oil } = await createCategory(
+            jana,
+            vehicleId,
+            { name: 'Olej', serviceIntervalKm: 15_000, serviceIntervalMonths: 12 },
+            NOW
+        );
+        const { id: yearly } = await createCategory(
+            jana,
+            vehicleId,
+            { name: 'Diaľničná známka', serviceIntervalKm: null, serviceIntervalMonths: 12 },
+            NOW
+        );
+
+        await expect(createExpense(jana, vehicleId, expense(oil), NOW)).rejects.toMatchObject({
+            code: ExpensesErrorCode.ODOMETER_REQUIRED
+        });
+        const { id } = await createExpense(jana, vehicleId, expense(oil, { odometer: 50_000 }), NOW);
+        await createExpense(jana, vehicleId, expense(yearly), NOW);
+
+        await expect(updateExpense(jana, id, expense(oil), LATER)).rejects.toMatchObject({ code: ExpensesErrorCode.ODOMETER_REQUIRED });
+        // Moving it to a Category without a distance interval lets the reading go.
+        await updateExpense(jana, id, expense(stk), LATER);
+        // And moving it back without a reading is refused.
+        await expect(updateExpense(jana, id, expense(oil), LATER)).rejects.toMatchObject({ code: ExpensesErrorCode.ODOMETER_REQUIRED });
+        expect((await listAll(jana, vehicleId)).items.map(({ categoryId, odometer }) => ({ categoryId, odometer }))).toEqual([
+            { categoryId: yearly, odometer: undefined },
+            { categoryId: stk, odometer: undefined }
+        ]);
     });
 });

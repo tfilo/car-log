@@ -8,8 +8,8 @@ import { readSessionUser } from '../auth/session-cookie.server';
 import { vehicleIdSchema } from '../vehicles/vehicles.schema';
 import { wallClockNow } from '../wall-clock';
 import { CategoriesError, CategoriesErrorCode, isCategoriesError } from './categories.errors';
-import { categoryIdSchema, createCategorySchema, renameCategorySchema } from './categories.schema';
-import { createCategory, deleteCategory, listCategories, renameCategory, type CategoryListItem } from './categories.server';
+import { categoryIdSchema, createCategorySchema, updateCategorySchema } from './categories.schema';
+import { createCategory, deleteCategory, listCategories, updateCategory, type CategoryListItem } from './categories.server';
 
 /** The outcome of an action on Categories: its value, or why it was refused. */
 export type CategoriesResult<T> = ActionResult<T, CategoriesErrorCode>;
@@ -26,7 +26,7 @@ async function requireOwner(): Promise<SessionUser> {
 export const listCategoriesFn = createServerFn({ method: 'GET' })
     .validator(vehicleIdSchema)
     .handler(({ data }): Promise<CategoriesResult<CategoryListItem[]>> =>
-        toResult(isCategoriesError, async () => listCategories(await requireOwner(), data.vehicleId))
+        toResult(isCategoriesError, async () => listCategories(await requireOwner(), data.vehicleId, wallClockNow()))
     );
 
 export const createCategoryFn = createServerFn({ method: 'POST' })
@@ -35,10 +35,10 @@ export const createCategoryFn = createServerFn({ method: 'POST' })
         toResult(isCategoriesError, async () => createCategory(await requireOwner(), vehicleId, input, wallClockNow()))
     );
 
-export const renameCategoryFn = createServerFn({ method: 'POST' })
-    .validator(renameCategorySchema)
+export const updateCategoryFn = createServerFn({ method: 'POST' })
+    .validator(updateCategorySchema)
     .handler(({ data: { categoryId, ...input } }): Promise<CategoriesResult<void>> =>
-        toResult(isCategoriesError, async () => renameCategory(await requireOwner(), categoryId, input, wallClockNow()))
+        toResult(isCategoriesError, async () => updateCategory(await requireOwner(), categoryId, input, wallClockNow()))
     );
 
 export const deleteCategoryFn = createServerFn({ method: 'POST' })

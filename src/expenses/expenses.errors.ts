@@ -10,6 +10,8 @@ export const ExpensesErrorCode = {
     EXPENSE_NOT_FOUND: 'EXPENSE_NOT_FOUND',
     /** The Category is not one of the Expense's Vehicle's: it was deleted, or it belongs to another Vehicle. */
     CATEGORY_NOT_FOUND: 'CATEGORY_NOT_FOUND',
+    /** The Expense has no Odometer reading, but its Category has a distance Service interval, which counts from one. */
+    ODOMETER_REQUIRED: 'ODOMETER_REQUIRED',
     /** The Odometer reading is lower than an earlier record's; the error's `conflict` names that record. */
     ODOMETER_TOO_LOW: 'ODOMETER_TOO_LOW',
     /** The Odometer reading is higher than a later record's; the error's `conflict` names that record. */
