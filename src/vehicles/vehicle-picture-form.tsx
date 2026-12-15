@@ -112,7 +112,7 @@ export function VehiclePictureForm({
                                 />
                             )}
                         </form.AppField>
-                        <p className='text-sm'>{t('vehicles.picture.hint')}</p>
+                        <p className='text-sm text-secondary'>{t('vehicles.picture.hint')}</p>
                     </Column>
                 </Grid>
                 <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
