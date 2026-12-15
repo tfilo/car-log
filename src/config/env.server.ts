@@ -50,7 +50,7 @@ const envSchema = z
         VEHICLE_PICTURE_SIZE: optionalPixels(800)
     })
     .refine((value) => (value.SMTP_USER === undefined) === (value.SMTP_PASSWORD === undefined), {
-        message: 'SMTP_USER and SMTP_PASSWORD must be set together, or both left empty',
+        error: 'SMTP_USER and SMTP_PASSWORD must be set together, or both left empty',
         path: ['SMTP_PASSWORD']
     });
 

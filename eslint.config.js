@@ -43,6 +43,19 @@ export default defineConfig([
         }
     },
     {
+        // Deprecated APIs (marked @deprecated) are never used.
+        files: ['**/*.{ts,tsx}'],
+        languageOptions: {
+            parserOptions: {
+                projectService: true,
+                tsconfigRootDir: import.meta.dirname
+            }
+        },
+        rules: {
+            '@typescript-eslint/no-deprecated': 'error'
+        }
+    },
+    {
         files: ['src/**/*.{js,jsx,ts,tsx}'],
         languageOptions: {
             globals: globals.browser
