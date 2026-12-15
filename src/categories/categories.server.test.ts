@@ -68,7 +68,7 @@ describe('createCategory and listCategories', () => {
         expect(await listCategories(jana, vehicleId, NOW)).toEqual([]);
     });
 
-    it('adds Categories and lists them by name, ignoring letter case and accents, with how many Expenses each has', async () => {
+    it('adds Categories and lists them by name in Slovak order, ignoring letter case, with how many Expenses each has', async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
         const tyres = await createCategory(jana, vehicleId, { name: 'Pneumatiky', ...NO_INTERVAL }, NOW);
@@ -81,8 +81,8 @@ describe('createCategory and listCategories', () => {
         expect(await listCategories(jana, vehicleId, NOW)).toEqual([
             { id: tyres.id, name: 'Pneumatiky', expenseCount: 0, ...LISTED_WITHOUT_INTERVAL },
             { id: insurance.id, name: 'poistenie', expenseCount: 0, ...LISTED_WITHOUT_INTERVAL },
-            { id: service.id, name: 'Šerviz', expenseCount: 0, ...LISTED_WITHOUT_INTERVAL },
-            { id: stk.id, name: 'STK', expenseCount: 2, ...LISTED_WITHOUT_INTERVAL }
+            { id: stk.id, name: 'STK', expenseCount: 2, ...LISTED_WITHOUT_INTERVAL },
+            { id: service.id, name: 'Šerviz', expenseCount: 0, ...LISTED_WITHOUT_INTERVAL }
         ]);
     });
 
