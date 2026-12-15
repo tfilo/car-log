@@ -241,49 +241,52 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                 />
             )}
 
-            <Table
-                data-testid='refuelings-table'
-                columns={columns}
-                onFetch={fetchPage}
-                pageSize={PAGE_SIZE}
-                onRowClick={(row) => {
-                    setNotice(null);
-                    setOpenForm({ kind: 'edit', refueling: row });
-                }}
-                renderMobileRow={(row) => (
-                    <MobileRow
-                        title={
-                            hasSeveralFuels
-                                ? `${t(`vehicles.fuel.${row.fuel}`)} · ${formatAmount(row.amount, row.fuel)}`
-                                : formatAmount(row.amount, row.fuel)
-                        }
-                        aside={formatCost(row.totalCost)}
-                        actions={
-                            <DeleteButton
-                                // Both layouts are in the page at once, so this button needs its own test id.
-                                data-testid={`refuelings-delete-mobile-${row.id}`}
-                                label={t('refuelings.delete')}
-                                onClick={() => setDeleting(row)}
-                            />
-                        }
-                    >
-                        <p>{formatDateTime(row.dateTime)}</p>
-                        <p>
-                            {t('refuelings.columns.odometer')}: {formatOdometer(row.odometer)}
-                            {row.fullTank && ` · ${t('refuelings.fullTank')}`}
-                            {row.missed && ` · ${t('refuelings.missed')}`}
-                        </p>
-                        <p>
-                            {t('refuelings.columns.unitPrice')}: {formatUnitPrice(row.unitPrice, row.fuel)}
-                        </p>
-                        {row.consumption !== undefined && (
+            {/* Hidden, not removed, while the list is empty: the Table loads the list, also after the first Refueling is added. */}
+            <div className={total === 0 ? 'hidden' : undefined}>
+                <Table
+                    data-testid='refuelings-table'
+                    columns={columns}
+                    onFetch={fetchPage}
+                    pageSize={PAGE_SIZE}
+                    onRowClick={(row) => {
+                        setNotice(null);
+                        setOpenForm({ kind: 'edit', refueling: row });
+                    }}
+                    renderMobileRow={(row) => (
+                        <MobileRow
+                            title={
+                                hasSeveralFuels
+                                    ? `${t(`vehicles.fuel.${row.fuel}`)} · ${formatAmount(row.amount, row.fuel)}`
+                                    : formatAmount(row.amount, row.fuel)
+                            }
+                            aside={formatCost(row.totalCost)}
+                            actions={
+                                <DeleteButton
+                                    // Both layouts are in the page at once, so this button needs its own test id.
+                                    data-testid={`refuelings-delete-mobile-${row.id}`}
+                                    label={t('refuelings.delete')}
+                                    onClick={() => setDeleting(row)}
+                                />
+                            }
+                        >
+                            <p>{formatDateTime(row.dateTime)}</p>
                             <p>
-                                {consumptionTitle}: {formatConsumption(row.consumption, row.fuel)}
+                                {t('refuelings.columns.odometer')}: {formatOdometer(row.odometer)}
+                                {row.fullTank && ` · ${t('refuelings.fullTank')}`}
+                                {row.missed && ` · ${t('refuelings.missed')}`}
                             </p>
-                        )}
-                    </MobileRow>
-                )}
-            />
+                            <p>
+                                {t('refuelings.columns.unitPrice')}: {formatUnitPrice(row.unitPrice, row.fuel)}
+                            </p>
+                            {row.consumption !== undefined && (
+                                <p>
+                                    {consumptionTitle}: {formatConsumption(row.consumption, row.fuel)}
+                                </p>
+                            )}
+                        </MobileRow>
+                    )}
+                />
+            </div>
             {total === 0 && <Notice data-testid='refuelings-empty'>{t('refuelings.empty')}</Notice>}
             {openForm && (
                 <RefuelingFormModal
