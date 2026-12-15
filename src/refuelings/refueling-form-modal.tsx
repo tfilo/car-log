@@ -1,7 +1,9 @@
 import { useSelector } from '@tanstack/react-form';
 import { Column, Grid, useAppForm } from '@tfilo/tope-ui';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormModal } from '../components/form-modal';
+import { showToast } from '../components/toast';
 import type { Fuel } from '../generated/prisma/enums';
 import type { OdometerRecord } from '../odometer/odometer-record';
 import { runAction } from '../run-action';
@@ -15,7 +17,7 @@ import { createRefuelingFn, updateRefuelingFn } from './refuelings.functions';
 import { refuelingSchema, typedUnitPrice } from './refuelings.schema';
 import type { RefuelingListItem } from './refuelings.server';
 
-/** The field a refusal is about, shown under that field; any other refusal is shown below the form. */
+/** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
 const fieldOfError = {
     [RefuelingsErrorCode.FUEL_NOT_ON_VEHICLE]: 'fuel',
     [RefuelingsErrorCode.DUPLICATE]: 'dateTime',
@@ -46,6 +48,7 @@ export function RefuelingFormModal({
     onSaved: () => Promise<void>;
 }>) {
     const { t } = useTranslation();
+    const toastContainerId = useId();
 
     const form = useAppForm({
         defaultValues: refueling === null ? newRefuelingFormValues(fuels, wallClockNow()) : refuelingFormValues(refueling),
@@ -66,7 +69,7 @@ export function RefuelingFormModal({
                         errorMap: { ...prev.errorMap, onSubmit: message }
                     }));
                 } else {
-                    formApi.setErrorMap({ onSubmit: { form: message, fields: {} } });
+                    showToast('error', message, { testId: 'refueling-error', containerId: toastContainerId });
                 }
                 return;
             }
@@ -74,7 +77,6 @@ export function RefuelingFormModal({
         }
     });
 
-    const submitError = useSelector(form.store, (state) => state.errorMap.onSubmit);
     const fuel = useSelector(form.store, (state) => state.values.fuel);
     const price = useSelector(form.store, (state) => typedUnitPrice(state.values.totalCost, state.values.amount));
     const unit = FUEL_UNIT[fuel];
@@ -89,8 +91,7 @@ export function RefuelingFormModal({
             confirmLabel={t(`${modalKey}.confirm`)}
             onSubmit={() => form.handleSubmit()}
             onCancel={onCancel}
-            error={submitError}
-            errorTestId='refueling-error'
+            toastContainerId={toastContainerId}
         >
             <Grid maxRows={2}>
                 {fuels.length > 1 && (

@@ -24,9 +24,9 @@ To customize theme to project preferencies you can override any of these propert
     --color-success-dark: #004700;
     --color-success-light: #b3e1b1;
 
-    --color-warning: oklch(85.2% 0.199 91.936);
-    --color-warning-dark: oklch(85.2% 0.199 91.936);
-    --color-warning-light: oklch(85.2% 0.199 91.936);
+    --color-warning: #b45309;
+    --color-warning-dark: #92400e;
+    --color-warning-light: #fde68a;
 
     --color-danger: #a72416;
     --color-danger-dark: #7c1a0e;

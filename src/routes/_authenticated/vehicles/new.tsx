@@ -2,6 +2,7 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { Page } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
+import { showOutcome } from '../../../components/toast';
 import { runAction } from '../../../run-action';
 import { VehicleForm } from '../../../vehicles/vehicle-form';
 import { emptyVehicleFormValues } from '../../../vehicles/vehicle-form-values';
@@ -27,7 +28,10 @@ function NewVehiclePage() {
                 defaultValues={emptyVehicleFormValues}
                 submitLabel={t('vehicles.addPage.submit')}
                 save={(values) => runAction(() => createVehicleFn({ data: values }))}
-                onSaved={backToList}
+                onSaved={async ({ manufacturer, model }) => {
+                    showOutcome('vehicles', { kind: 'success', message: t('vehicles.added', { name: `${manufacturer} ${model}` }) });
+                    await backToList();
+                }}
                 onCancel={() => void backToList()}
             />
         </Page>

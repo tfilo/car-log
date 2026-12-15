@@ -1,5 +1,9 @@
 {
     "appName": "Denník vozidla",
+    "toast": {
+        "region": "Upozornenia (Alt+T)",
+        "close": "Zavrieť"
+    },
     "navigation": {
         "dashboard": "Nástenka",
         "refuelings": "Tankovanie",
@@ -138,8 +142,7 @@
             "passwordConfirmation": "Heslo znova",
             "submit": "Vytvoriť účet",
             "created": "Účet bol vytvorený. Teraz sa môžete prihlásiť.",
-            "createdPending": "Účet bol vytvorený. Prihlásiť sa môžete, keď ho schváli správca.",
-            "toLogin": "Prihlásiť sa"
+            "createdPending": "Účet bol vytvorený. Prihlásiť sa môžete, keď ho schváli správca."
         },
         "showPassword": "Zobraziť heslo",
         "hidePassword": "Skryť heslo",
@@ -174,7 +177,6 @@
             "passwordConfirmation": "Nové heslo znova",
             "submit": "Nastaviť heslo",
             "done": "Nové heslo je nastavené. Všetky prihlásenia k účtu boli ukončené, prihláste sa znova.",
-            "toLogin": "Prihlásiť sa",
             "requestNew": "Požiadať o nový odkaz"
         }
     },
@@ -326,6 +328,8 @@
         "empty": "Zatiaľ nemáte žiadne vozidlo. Pridajte prvé tlačidlom Pridať vozidlo.",
         "deleteAction": "Odstrániť vozidlo",
         "cancel": "Zrušiť",
+        "added": "Vozidlo {{name}} bolo pridané.",
+        "updated": "Vozidlo {{name}} bolo uložené.",
         "deleted": "Vozidlo {{name}} bolo odstránené.",
         "deleteModal": {
             "title": "Odstrániť vozidlo",

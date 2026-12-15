@@ -217,6 +217,7 @@ Components that are designed for general purpose. Includes components that can b
 - List - for information how to use follow `references/list.md`
 - LoadingOverlay - for information how to use follow `references/loading-overlay.md`
 - Modal - for information how to use follow `references/modal.md`
+- Notice - for information how to use follow `references/notice.md`
 - Table - for information how to use follow `references/table.md`
 - Tag - for information how to use follow `references/tag.md`
 

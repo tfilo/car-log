@@ -1,8 +1,7 @@
-import { useState } from 'react';
-import { Column, Flex, Grid, Section, useAppForm } from '@tfilo/tope-ui';
+import { Column, Flex, Grid, Notice, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { usePasswordVisibility } from '../auth/use-password-visibility';
-import { FormError } from '../components/form-error';
+import { showToast } from '../components/toast';
 import { runAction } from '../run-action';
 import { profileErrorKey } from './profile-error-key';
 import { ProfileErrorCode } from './profile.errors';
@@ -22,7 +21,6 @@ const emptyValues = { email: '', currentPassword: '' };
 export function EmailChangeForm({ username, email }: Readonly<{ username: string; email: string }>) {
     const { t } = useTranslation();
     const currentPassword = usePasswordVisibility();
-    const [sentTo, setSentTo] = useState<string | null>(null);
 
     const form = useAppForm({
         defaultValues: emptyValues,
@@ -30,7 +28,6 @@ export function EmailChangeForm({ username, email }: Readonly<{ username: string
             onChange: emailChangeSchema
         },
         onSubmit: async ({ value, formApi }) => {
-            setSentTo(null);
             const result = await runAction(() => requestEmailChangeFn({ data: value }));
             if (!result.ok) {
                 const message = t(profileErrorKey(result.error));
@@ -38,12 +35,12 @@ export function EmailChangeForm({ username, email }: Readonly<{ username: string
                 if (field) {
                     formApi.setFieldMeta(field, (prev) => ({ ...prev, errorMap: { ...prev.errorMap, onSubmit: message } }));
                 } else {
-                    formApi.setErrorMap({ onSubmit: { form: message, fields: {} } });
+                    showToast('error', message, { testId: 'profile-email-error' });
                 }
                 return;
             }
             formApi.reset(emptyValues);
-            setSentTo(value.email.trim());
+            showToast('success', t('profile.email.sent', { email: value.email.trim() }), { testId: 'profile-email-sent' });
         }
     });
 
@@ -66,7 +63,7 @@ export function EmailChangeForm({ username, email }: Readonly<{ username: string
                 title={t('profile.email.title')}
                 hasBorder
             >
-                <p data-testid='profile-email-current'>{t('profile.email.current', { email })}</p>
+                <Notice data-testid='profile-email-current'>{t('profile.email.current', { email })}</Notice>
                 <Grid maxRows={1}>
                     <Column>
                         <form.AppField name='email'>
@@ -94,22 +91,6 @@ export function EmailChangeForm({ username, email }: Readonly<{ username: string
                             )}
                         </form.AppField>
                     </Column>
-                    <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                        {(error) => (
-                            <FormError
-                                message={error}
-                                data-testid='profile-email-error'
-                            />
-                        )}
-                    </form.Subscribe>
-                    {sentTo && (
-                        <p
-                            role='status'
-                            data-testid='profile-email-sent'
-                        >
-                            {t('profile.email.sent', { email: sentTo })}
-                        </p>
-                    )}
                 </Grid>
                 <Flex>
                     <form.AppForm>

@@ -1,11 +1,11 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { Page } from '@tfilo/tope-ui';
+import { Notice, Page } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { CategoriesSection } from '../../../categories/categories-section';
 import { categoriesErrorKey } from '../../../categories/categories-error-key';
 import { listCategoriesFn } from '../../../categories/categories.functions';
-import { FormError } from '../../../components/form-error';
+import { showOutcome } from '../../../components/toast';
 import { runAction } from '../../../run-action';
 import { VehicleForm } from '../../../vehicles/vehicle-form';
 import { vehicleFormValues } from '../../../vehicles/vehicle-form-values';
@@ -53,7 +53,13 @@ function EditVehiclePage() {
                         defaultValues={vehicleFormValues(result.value)}
                         submitLabel={t('vehicles.editPage.submit')}
                         save={(values) => runAction(() => updateVehicleFn({ data: { vehicleId, ...values } }))}
-                        onSaved={backToList}
+                        onSaved={async ({ manufacturer, model }) => {
+                            showOutcome('vehicles', {
+                                kind: 'success',
+                                message: t('vehicles.updated', { name: `${manufacturer} ${model}` })
+                            });
+                            await backToList();
+                        }}
                         onCancel={() => void backToList()}
                     />
                     <VehiclePictureForm
@@ -69,17 +75,23 @@ function EditVehiclePage() {
                             categories={categories.value}
                         />
                     ) : (
-                        <FormError
-                            data-testid='categories-error'
-                            message={categories ? t(categoriesErrorKey(categories.error)) : null}
-                        />
+                        categories && (
+                            <Notice
+                                variant='danger'
+                                data-testid='categories-error'
+                            >
+                                {t(categoriesErrorKey(categories.error))}
+                            </Notice>
+                        )
                     )}
                 </>
             ) : (
-                <FormError
+                <Notice
+                    variant='danger'
                     data-testid='vehicle-edit-error'
-                    message={t(vehiclesErrorKey(result.error))}
-                />
+                >
+                    {t(vehiclesErrorKey(result.error))}
+                </Notice>
             )}
         </Page>
     );

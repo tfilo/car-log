@@ -1,10 +1,10 @@
 import { PlusIcon } from '@heroicons/react/16/solid';
 import { useRouter } from '@tanstack/react-router';
-import { Button, Flex, Modal, Section, Table, Tag, createColumns } from '@tfilo/tope-ui';
+import { Button, createColumns, Flex, Modal, Notice, Section, Table, Tag } from '@tfilo/tope-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeleteButton } from '../components/delete-button';
-import { FormError } from '../components/form-error';
+import { showOutcome } from '../components/toast';
 import { MobileRow } from '../components/mobile-row';
 import { formatKm, NBSP } from '../format';
 import { runAction } from '../run-action';
@@ -13,9 +13,6 @@ import { deleteCategoryFn } from './categories.functions';
 import type { CategoryListItem } from './categories.server';
 import { CategoryFormModal } from './category-form-modal';
 import { ServiceStatus, type ServiceInterval } from './service-status';
-
-/** What the section tells the User after an action: a confirmation, or why it failed. */
-type Notice = { kind: 'success' | 'error'; message: string };
 
 /** The open Category form: adding a new Category, or editing a stored one. */
 type OpenForm = { kind: 'add' } | { kind: 'edit'; category: CategoryListItem };
@@ -62,7 +59,6 @@ export function CategoriesSection({ vehicleId, categories }: Readonly<{ vehicleI
     const router = useRouter();
     const [openForm, setOpenForm] = useState<OpenForm | null>(null);
     const [deleting, setDeleting] = useState<CategoryRow | null>(null);
-    const [notice, setNotice] = useState<Notice | null>(null);
 
     /** A Service interval, such as `15 000 km · 12 mesiacov`, or `''` without one. */
     const intervalText = ({ km, months }: ServiceInterval): string =>
@@ -91,15 +87,14 @@ export function CategoriesSection({ vehicleId, categories }: Readonly<{ vehicleI
     const openEdit = (row: CategoryRow) => {
         const category = categories.find(({ id }) => id === row.id);
         if (category) {
-            setNotice(null);
             setOpenForm({ kind: 'edit', category });
         }
     };
 
     const remove = async (category: CategoryRow) => {
-        setNotice(null);
         const outcome = await runAction(() => deleteCategoryFn({ data: { categoryId: category.id } }));
-        setNotice(
+        showOutcome(
+            'categories',
             outcome.ok
                 ? { kind: 'success', message: t('categories.deleted', { name: category.name }) }
                 : { kind: 'error', message: t(categoriesErrorKey(outcome.error)) }
@@ -137,7 +132,7 @@ export function CategoriesSection({ vehicleId, categories }: Readonly<{ vehicleI
     return (
         <Section title={t('categories.title')}>
             {categories.length === 0 ? (
-                <p data-testid='categories-empty'>{t('categories.empty')}</p>
+                <Notice data-testid='categories-empty'>{t('categories.empty')}</Notice>
             ) : (
                 <Table
                     data-testid='categories-table'
@@ -168,26 +163,11 @@ export function CategoriesSection({ vehicleId, categories }: Readonly<{ vehicleI
                     )}
                 />
             )}
-            {notice?.kind === 'success' && (
-                <p
-                    role='status'
-                    data-testid='categories-notice'
-                >
-                    {notice.message}
-                </p>
-            )}
-            {notice?.kind === 'error' && (
-                <FormError
-                    data-testid='categories-error'
-                    message={notice.message}
-                />
-            )}
             <Flex>
                 <Button
                     data-testid='categories-add'
                     icon={PlusIcon}
                     onClick={() => {
-                        setNotice(null);
                         setOpenForm({ kind: 'add' });
                     }}
                 >
@@ -201,7 +181,7 @@ export function CategoriesSection({ vehicleId, categories }: Readonly<{ vehicleI
                     onCancel={() => setOpenForm(null)}
                     onSaved={async (name) => {
                         setOpenForm(null);
-                        setNotice({
+                        showOutcome('categories', {
                             kind: 'success',
                             message: t(openForm.kind === 'add' ? 'categories.added' : 'categories.updated', { name })
                         });

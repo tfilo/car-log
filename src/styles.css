@@ -3,3 +3,33 @@
 @import '@tfilo/tope-ui/base.css';
 
 @source '../node_modules/@tfilo/tope-ui/dist';
+
+/*
+ * Toasts (react-toastify) in the tope-ui colors, like a Notice: the lightest shade of the variant's color behind the
+ * default text, the icon in its regular shade. Toastify's own styles come first in <head>, so these win.
+ */
+:root {
+    --toastify-font-family: inherit;
+    --toastify-toast-bd-radius: var(--radius-md);
+    --toastify-text-color-light: var(--text-color-default);
+    --toastify-icon-color-info: var(--color-primary);
+    --toastify-icon-color-success: var(--color-success);
+    --toastify-icon-color-warning: var(--color-warning);
+    --toastify-icon-color-error: var(--color-danger);
+}
+
+.Toastify__toast.Toastify__toast--info {
+    background: var(--color-primary-extra-light);
+}
+
+.Toastify__toast.Toastify__toast--success {
+    background: var(--color-success-light);
+}
+
+.Toastify__toast.Toastify__toast--warning {
+    background: var(--color-warning-light);
+}
+
+.Toastify__toast.Toastify__toast--error {
+    background: var(--color-danger-light);
+}

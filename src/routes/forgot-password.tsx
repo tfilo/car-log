@@ -1,14 +1,12 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useState } from 'react';
-import { Link, createFileRoute, redirect } from '@tanstack/react-router';
-import { Button, Column, Flex, Grid, Page, Section, useAppForm } from '@tfilo/tope-ui';
+import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router';
+import { Button, Column, Flex, Grid, Notice, Page, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { requestPasswordResetFn } from '../auth/auth.functions';
 import { passwordResetRequestSchema } from '../auth/auth.schema';
 import { authErrorKey } from '../auth/auth-error-key';
 import { runAction } from '../run-action';
-import { FormError } from '../components/form-error';
-import { MessagePage } from '../components/message-page';
+import { showToast } from '../components/toast';
 
 // "Zabudnuté heslo": the User enters a username or email and gets a link to set a new password.
 // Works whether or not Registration is enabled.
@@ -23,25 +21,22 @@ export const Route = createFileRoute('/forgot-password')({
 
 function ForgotPasswordPage() {
     const { t } = useTranslation();
-    const [sent, setSent] = useState(false);
+    const router = useRouter();
 
     const form = useAppForm({
         defaultValues: { identifier: '' },
         validators: {
             onChange: passwordResetRequestSchema
         },
-        onSubmit: async ({ value, formApi }) => {
+        onSubmit: async ({ value }) => {
             const result = await runAction(() => requestPasswordResetFn({ data: value }));
             if (!result.ok) {
-                formApi.setErrorMap({
-                    onSubmit: {
-                        form: t(authErrorKey(result.error)),
-                        fields: {}
-                    }
-                });
+                showToast('error', t(authErrorKey(result.error)), { testId: 'form-error' });
                 return;
             }
-            setSent(true);
+            // The same message whether or not the User exists, so the page does not reveal who is a User.
+            showToast('info', t('auth.forgotPassword.sent'), { testId: 'forgot-password-sent' });
+            await router.navigate({ to: '/login' });
         }
     });
 
@@ -57,19 +52,6 @@ function ForgotPasswordPage() {
         </Button>
     );
 
-    if (sent) {
-        return (
-            <MessagePage
-                data-testid='forgot-password'
-                title={t('auth.forgotPassword.title')}
-                action={backToLogin}
-            >
-                {/* The same message whether or not the User exists, so the page does not reveal who is a User. */}
-                <p data-testid='forgot-password-sent'>{t('auth.forgotPassword.sent')}</p>
-            </MessagePage>
-        );
-    }
-
     return (
         <form
             onSubmit={(e) => {
@@ -83,7 +65,7 @@ function ForgotPasswordPage() {
                 title={t('auth.forgotPassword.title')}
             >
                 <Section>
-                    <p>{t('auth.forgotPassword.intro')}</p>
+                    <Notice>{t('auth.forgotPassword.intro')}</Notice>
                     <Grid maxRows={1}>
                         <Column>
                             <form.AppField name='identifier'>
@@ -98,9 +80,6 @@ function ForgotPasswordPage() {
                             </form.AppField>
                         </Column>
                     </Grid>
-                    <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                        {(error) => <FormError message={error} />}
-                    </form.Subscribe>
                     <Flex justify='between'>
                         {backToLogin}
                         <form.AppForm>

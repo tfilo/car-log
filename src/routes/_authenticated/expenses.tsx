@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { PlusIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
-import { Button, Flex, Modal, Page, Table, createColumns } from '@tfilo/tope-ui';
+import { Button, createColumns, Flex, Modal, Notice, Page, Table } from '@tfilo/tope-ui';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { categoriesErrorKey } from '../../categories/categories-error-key';
@@ -9,7 +9,7 @@ import { listCategoriesFn } from '../../categories/categories.functions';
 import type { CategoryListItem } from '../../categories/categories.server';
 import { ChoiceSelect } from '../../components/choice-select';
 import { DeleteButton } from '../../components/delete-button';
-import { FormError } from '../../components/form-error';
+import { showOutcome } from '../../components/toast';
 import { MobileRow } from '../../components/mobile-row';
 import { ExpenseFormModal } from '../../expenses/expense-form-modal';
 import { expensesErrorMessage } from '../../expenses/expenses-error-message';
@@ -55,9 +55,6 @@ const NUMBER_COLUMN = 'text-right whitespace-nowrap';
 /** The Category filter's value for Expenses of every Category. */
 const ALL_CATEGORIES = 'ALL';
 
-/** What the page tells the User after an action: a confirmation, or why it failed. */
-type Notice = { kind: 'success' | 'error'; message: string };
-
 /** The open Expense form: adding a new Expense, or editing a stored one. */
 type OpenForm = { kind: 'add' } | { kind: 'edit'; expense: ExpenseListItem };
 
@@ -74,10 +71,12 @@ function ExpensesPage() {
             title={t('expenses.title')}
         >
             {!result.ok ? (
-                <FormError
+                <Notice
+                    variant='danger'
                     data-testid='expenses-error'
-                    message={t(vehiclesErrorKey(result.error))}
-                />
+                >
+                    {t(vehiclesErrorKey(result.error))}
+                </Notice>
             ) : vehicle === undefined ? (
                 <NoVehicles testIdPrefix='expenses' />
             ) : categories?.ok ? (
@@ -89,10 +88,14 @@ function ExpensesPage() {
                     categories={categories.value}
                 />
             ) : (
-                <FormError
-                    data-testid='expenses-error'
-                    message={categories ? t(categoriesErrorKey(categories.error)) : null}
-                />
+                categories && (
+                    <Notice
+                        variant='danger'
+                        data-testid='expenses-error'
+                    >
+                        {t(categoriesErrorKey(categories.error))}
+                    </Notice>
+                )
             )}
         </Page>
     );
@@ -109,7 +112,6 @@ function VehicleExpenses({
     const [categoryId, setCategoryId] = useState<string | null>(null);
     const [openForm, setOpenForm] = useState<OpenForm | null>(null);
     const [deleting, setDeleting] = useState<ExpenseListItem | null>(null);
-    const [notice, setNotice] = useState<Notice | null>(null);
     const [total, setTotal] = useState<number | null>(null);
     // Raised after every change, so the list loads again from its first page.
     const [listReloads, setListReloads] = useState(0);
@@ -119,7 +121,7 @@ function VehicleExpenses({
         async (page: number, pageSize: number) => {
             const outcome = await runAction(() => listExpensesFn({ data: { vehicleId: vehicle.id, page, pageSize, categoryId } }));
             if (!outcome.ok) {
-                setNotice({ kind: 'error', message: expensesErrorMessage(t, outcome.error) });
+                showOutcome('expenses', { kind: 'error', message: expensesErrorMessage(t, outcome.error) });
                 // The Table then offers to try again.
                 throw new Error(outcome.error);
             }
@@ -132,9 +134,9 @@ function VehicleExpenses({
     );
 
     const remove = async (expense: ExpenseListItem) => {
-        setNotice(null);
         const outcome = await runAction(() => deleteExpenseFn({ data: { expenseId: expense.id } }));
-        setNotice(
+        showOutcome(
+            'expenses',
             outcome.ok
                 ? { kind: 'success', message: t('expenses.deleted', { dateTime: formatDateTime(expense.dateTime) }) }
                 : { kind: 'error', message: expensesErrorMessage(t, outcome.error) }
@@ -203,7 +205,6 @@ function VehicleExpenses({
                             data-testid='expenses-add'
                             icon={PlusIcon}
                             onClick={() => {
-                                setNotice(null);
                                 setOpenForm({ kind: 'add' });
                             }}
                         >
@@ -212,7 +213,7 @@ function VehicleExpenses({
                     </Flex>
                 ) : (
                     <>
-                        <p data-testid='expenses-no-categories'>{t('expenses.noCategories')}</p>
+                        <Notice data-testid='expenses-no-categories'>{t('expenses.noCategories')}</Notice>
                         <Flex>
                             <Button
                                 data-testid='expenses-go-to-categories'
@@ -224,54 +225,42 @@ function VehicleExpenses({
                     </>
                 )}
             </Flex>
-            {notice?.kind === 'success' && (
-                <p
-                    role='status'
-                    data-testid='expenses-notice'
-                >
-                    {notice.message}
-                </p>
-            )}
-            {notice?.kind === 'error' && (
-                <FormError
-                    data-testid='expenses-error'
-                    message={notice.message}
-                />
-            )}
 
-            <Table
-                data-testid='expenses-table'
-                columns={columns}
-                onFetch={fetchPage}
-                pageSize={PAGE_SIZE}
-                onRowClick={(row) => {
-                    setNotice(null);
-                    setOpenForm({ kind: 'edit', expense: row });
-                }}
-                renderMobileRow={(row) => (
-                    <MobileRow
-                        title={row.categoryName}
-                        aside={formatCost(row.price)}
-                        actions={
-                            <DeleteButton
-                                // Both layouts are in the page at once, so this button needs its own test id.
-                                data-testid={`expenses-delete-mobile-${row.id}`}
-                                label={t('expenses.delete')}
-                                onClick={() => setDeleting(row)}
-                            />
-                        }
-                    >
-                        <p>{formatDateTime(row.dateTime)}</p>
-                        {row.odometer !== undefined && (
-                            <p>
-                                {t('expenses.columns.odometer')}: {formatOdometer(row.odometer)}
-                            </p>
-                        )}
-                        {row.description !== undefined && <p>{row.description}</p>}
-                    </MobileRow>
-                )}
-            />
-            {total === 0 && <p data-testid='expenses-empty'>{t('expenses.empty')}</p>}
+            {/* Hidden, not removed, while the list is empty: the Table loads the list, also after the first Expense is added. */}
+            <div className={total === 0 ? 'hidden' : undefined}>
+                <Table
+                    data-testid='expenses-table'
+                    columns={columns}
+                    onFetch={fetchPage}
+                    pageSize={PAGE_SIZE}
+                    onRowClick={(row) => {
+                        setOpenForm({ kind: 'edit', expense: row });
+                    }}
+                    renderMobileRow={(row) => (
+                        <MobileRow
+                            title={row.categoryName}
+                            aside={formatCost(row.price)}
+                            actions={
+                                <DeleteButton
+                                    // Both layouts are in the page at once, so this button needs its own test id.
+                                    data-testid={`expenses-delete-mobile-${row.id}`}
+                                    label={t('expenses.delete')}
+                                    onClick={() => setDeleting(row)}
+                                />
+                            }
+                        >
+                            <p>{formatDateTime(row.dateTime)}</p>
+                            {row.odometer !== undefined && (
+                                <p>
+                                    {t('expenses.columns.odometer')}: {formatOdometer(row.odometer)}
+                                </p>
+                            )}
+                            {row.description !== undefined && <p>{row.description}</p>}
+                        </MobileRow>
+                    )}
+                />
+            </div>
+            {total === 0 && <Notice data-testid='expenses-empty'>{t('expenses.empty')}</Notice>}
             {openForm && (
                 <ExpenseFormModal
                     vehicleId={vehicle.id}
@@ -282,7 +271,10 @@ function VehicleExpenses({
                     onCancel={() => setOpenForm(null)}
                     onSaved={async () => {
                         setOpenForm(null);
-                        setNotice({ kind: 'success', message: t(openForm.kind === 'add' ? 'expenses.added' : 'expenses.updated') });
+                        showOutcome('expenses', {
+                            kind: 'success',
+                            message: t(openForm.kind === 'add' ? 'expenses.added' : 'expenses.updated')
+                        });
                         reloadList();
                     }}
                 />

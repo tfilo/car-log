@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { findLink, waitForEmail } from './maildev';
+import { latestToast } from './toasts';
 
 export const PASSWORD = 'Abcdefghij12';
 
@@ -8,7 +9,7 @@ export async function registerUser(page: Page, baseURL: string, { email, usernam
     await page.goto('/register');
     await page.getByTestId('register-email').fill(email);
     await page.getByTestId('register-submit').click();
-    await expect(page.getByTestId('register-email-sent')).toContainText(email);
+    await expect(latestToast(page, 'register-email-sent')).toContainText(email);
 
     const verification = await waitForEmail(email);
     await page.goto(findLink(verification, `${baseURL}/register/verify?token=`));

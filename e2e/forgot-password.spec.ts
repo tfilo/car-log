@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails, findLink, waitForEmail } from './maildev';
 import { registerUser } from './users';
+import { latestToast } from './toasts';
 
 const EMAIL = 'jana@example.com';
 const USERNAME = 'jana';
@@ -14,14 +15,14 @@ test.beforeEach(async () => {
 
 test('a User who forgot their password requests a link, sets a new password and logs in with it', async ({ page, baseURL }) => {
     await registerUser(page, baseURL!, { email: EMAIL, username: USERNAME });
-    await expect(page.getByTestId('verify-created')).toBeVisible();
+    await expect(latestToast(page, 'verify-created')).toBeVisible();
     await clearEmails();
 
     await page.goto('/login');
     await page.getByTestId('login-forgot-password').click();
     await page.getByTestId('forgot-password-identifier').fill(USERNAME);
     await page.getByTestId('forgot-password-submit').click();
-    await expect(page.getByTestId('forgot-password-sent')).toBeVisible();
+    await expect(latestToast(page, 'forgot-password-sent')).toBeVisible();
 
     const email = await waitForEmail(EMAIL);
     expect(email.subject).toBe('Nastavenie nového hesla');
@@ -30,9 +31,9 @@ test('a User who forgot their password requests a link, sets a new password and 
     await page.getByTestId('reset-password-password').fill(NEW_PASSWORD);
     await page.getByTestId('reset-password-password-confirmation').fill(NEW_PASSWORD);
     await page.getByTestId('reset-password-submit').click();
-    await expect(page.getByTestId('reset-password-done')).toBeVisible();
+    await expect(latestToast(page, 'reset-password-done')).toBeVisible();
 
-    await page.getByTestId('reset-password-login').click();
+    await expect(page.getByTestId('login')).toBeVisible();
     await page.getByTestId('login-identifier').fill(USERNAME);
     await page.getByTestId('login-password').fill(NEW_PASSWORD);
     await page.getByTestId('login-submit').click();

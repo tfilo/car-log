@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails } from './maildev';
 import { registerUser, submitLogin } from './users';
+import { latestToast } from './toasts';
 
 test.beforeEach(async () => {
     await resetDatabase();
@@ -16,7 +17,7 @@ function vehicleCard(page: Page, title: string) {
 
 test('a User adds a Vehicle and sees its card, edits it from the card and deletes it', async ({ page, baseURL }) => {
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
-    await expect(page.getByTestId('verify-created')).toBeVisible();
+    await expect(latestToast(page, 'verify-created')).toBeVisible();
     await submitLogin(page, 'jana');
     await expect(page.getByTestId('dashboard_title')).toBeVisible();
 
@@ -34,6 +35,7 @@ test('a User adds a Vehicle and sees its card, edits it from the card and delete
     await page.getByTestId('vehicle-first-registration').fill('05.03.2019');
     await page.getByTestId('vehicle-license-plate').fill('BA123XY');
     await page.getByTestId('vehicle-submit').click();
+    await expect(latestToast(page, 'vehicles-notice')).toHaveText('Vozidlo Škoda Octavia bolo pridané.');
 
     const card = vehicleCard(page, 'Škoda Octavia');
     await expect(card).toBeVisible();
@@ -44,13 +46,14 @@ test('a User adds a Vehicle and sees its card, edits it from the card and delete
     await expect(page.getByTestId('vehicle-first-registration')).toHaveValue('05.03.2019');
     await page.getByTestId('vehicle-model').fill('Octavia Combi');
     await page.getByTestId('vehicle-submit').click();
+    await expect(latestToast(page, 'vehicles-notice')).toHaveText('Vozidlo Škoda Octavia Combi bolo uložené.');
     await expect(vehicleCard(page, 'Škoda Octavia Combi')).toBeVisible();
 
     const cardTestId = await vehicleCard(page, 'Škoda Octavia Combi').getAttribute('data-testid');
     await page.getByTestId(`${cardTestId}_action`).click();
     await expect(page.getByTestId('vehicles-delete-modal')).toContainText('Škoda Octavia Combi');
     await page.getByTestId('vehicles-delete-modal_confirm').click();
-    await expect(page.getByTestId('vehicles-notice')).toContainText('Škoda Octavia Combi');
+    await expect(latestToast(page, 'vehicles-notice')).toHaveText('Vozidlo Škoda Octavia Combi bolo odstránené.');
     await expect(page.getByTestId('vehicles-empty')).toBeVisible();
 });
 
@@ -73,10 +76,17 @@ test('a User gives a Vehicle a HEIC picture, sees it on its card, replaces it an
 
     await page.getByTestId('vehicle-picture-file_hidden-input').setInputFiles(join(import.meta.dirname, '../test/fixtures/vehicle.heic'));
     await page.getByTestId('vehicle-picture-submit').click();
-    await expect(page.getByTestId('vehicle-picture-notice')).toHaveText('Fotografia bola uložená.');
+    await expect(latestToast(page, 'vehicle-picture-notice')).toHaveText('Fotografia bola uložená.');
     const picture = page.getByTestId('vehicle-picture');
     // The fixture is 200 px wide once upright, and pictures are never enlarged.
     await expect(picture).toHaveJSProperty('naturalWidth', 200);
+    // Shown in its own aspect ratio, not stretched to the Section's width.
+    const shown = (await picture.boundingBox())!;
+    const natural = await picture.evaluate((img: HTMLImageElement) => img.naturalWidth / img.naturalHeight);
+    expect(shown.width / shown.height).toBeCloseTo(natural, 1);
+    // Centered in the Section.
+    const section = (await picture.locator('xpath=..').boundingBox())!;
+    expect(shown.x + shown.width / 2).toBeCloseTo(section.x + section.width / 2, 0);
     const firstUrl = await picture.getAttribute('src');
 
     // Someone who is not logged in is refused the picture.
@@ -97,7 +107,7 @@ test('a User gives a Vehicle a HEIC picture, sees it on its card, replaces it an
 
     await page.getByRole('button', { name: 'Odstrániť fotografiu' }).click();
     await page.getByTestId('vehicle-picture-remove-modal_confirm').click();
-    await expect(page.getByTestId('vehicle-picture-notice')).toHaveText('Fotografia bola odstránená.');
+    await expect(latestToast(page, 'vehicle-picture-notice')).toHaveText('Fotografia bola odstránená.');
     await expect(page.getByTestId('vehicle-picture-none')).toBeVisible();
     expect((await page.request.get(secondUrl!)).status()).toBe(404);
 });

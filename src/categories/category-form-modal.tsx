@@ -1,7 +1,8 @@
-import { useSelector } from '@tanstack/react-form';
-import { Column, Grid, useAppForm } from '@tfilo/tope-ui';
+import { Column, Grid, Notice, useAppForm } from '@tfilo/tope-ui';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormModal } from '../components/form-modal';
+import { showToast } from '../components/toast';
 import { runAction } from '../run-action';
 import { categoriesErrorKey } from './categories-error-key';
 import { CategoriesErrorCode } from './categories.errors';
@@ -34,6 +35,7 @@ export function CategoryFormModal({
     onSaved: (name: string) => Promise<void>;
 }>) {
     const { t } = useTranslation();
+    const toastContainerId = useId();
 
     const form = useAppForm({
         defaultValues: categoryFormValues(category),
@@ -52,7 +54,7 @@ export function CategoryFormModal({
                 if (result.error === CategoriesErrorCode.DUPLICATE_NAME) {
                     formApi.setFieldMeta('name', (prev) => ({ ...prev, errorMap: { ...prev.errorMap, onSubmit: message } }));
                 } else {
-                    formApi.setErrorMap({ onSubmit: { form: message, fields: {} } });
+                    showToast('error', message, { testId: 'category-error', containerId: toastContainerId });
                 }
                 return;
             }
@@ -60,7 +62,6 @@ export function CategoryFormModal({
         }
     });
 
-    const submitError = useSelector(form.store, (state) => state.errorMap.onSubmit);
     const modalKey = category === null ? 'categories.addModal' : 'categories.editModal';
 
     return (
@@ -71,8 +72,7 @@ export function CategoryFormModal({
             confirmLabel={t(`${modalKey}.confirm`)}
             onSubmit={() => form.handleSubmit()}
             onCancel={onCancel}
-            error={submitError}
-            errorTestId='category-error'
+            toastContainerId={toastContainerId}
         >
             <Grid maxRows={2}>
                 <Column colspan={2}>
@@ -111,8 +111,10 @@ export function CategoryFormModal({
                         )}
                     </form.AppField>
                 </Column>
+                <Column colspan={2}>
+                    <Notice>{t('categories.form.serviceIntervalHint')}</Notice>
+                </Column>
             </Grid>
-            <p className='text-sm text-secondary'>{t('categories.form.serviceIntervalHint')}</p>
         </FormModal>
     );
 }
