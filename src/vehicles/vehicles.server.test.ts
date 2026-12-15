@@ -214,7 +214,7 @@ describe('ownership', () => {
         expect(await getVehicle(jana, id)).toMatchObject({ model: 'Octavia' });
     });
 
-    it("lists only the User's own Vehicles, by manufacturer and model name, ignoring letter case and accents", async () => {
+    it("lists only the User's own Vehicles, by manufacturer and model name in Slovak order, ignoring letter case", async () => {
         const jana = await createUser('jana');
         const peter = await createUser('peter');
         const fabia = await createVehicle(jana, { ...octavia, model: 'Fabia' }, NOW);
@@ -224,6 +224,6 @@ describe('ownership', () => {
         const octaviaId = await createVehicle(jana, octavia, NOW);
         const subaru = await createVehicle(jana, { ...octavia, manufacturer: 'Subaru', model: 'Forester' }, NOW);
 
-        expect((await listVehicles(jana)).map(({ id }) => id)).toEqual([ibiza.id, fabia.id, octaviaId.id, subaru.id, passat.id]);
+        expect((await listVehicles(jana)).map(({ id }) => id)).toEqual([ibiza.id, subaru.id, fabia.id, octaviaId.id, passat.id]);
     });
 });

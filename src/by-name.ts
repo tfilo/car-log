@@ -1,5 +1,5 @@
 /**
- * Alphabetical order ignoring letter case and accents, so S and Š count as the same letter: Seat, Škoda, Subaru.
- * Not the Slovak collation, which sorts Š as its own letter after S. A fixed locale keeps the order the same on any server.
+ * Alphabetical order by the Slovak collation, ignoring letter case but not accents, so Š is its own letter after S:
+ * Seat, Subaru, Škoda. A fixed locale keeps the order the same on any server.
  */
-export const byName = new Intl.Collator('en', { sensitivity: 'base' });
+export const byName = new Intl.Collator('sk', { sensitivity: 'accent' });

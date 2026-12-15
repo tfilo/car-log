@@ -36,7 +36,7 @@ export async function listVehicles(actor: SessionUser): Promise<VehicleListItem[
     const vehicles = await db.vehicle.findMany({
         where: { userId: actor.id },
         select: { id: true, manufacturer: true, model: true, licensePlate: true, pictureId: true, fuels: { select: { fuel: true } } },
-        // uuidv7 ids grow with time; the database's own collation would put Š after Z, so names are sorted below.
+        // uuidv7 ids grow with time; the database's own collation would put Š after Z, not after S, so names are sorted below.
         orderBy: { id: 'asc' }
     });
     return vehicles
