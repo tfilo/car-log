@@ -1,4 +1,4 @@
-import { useStore } from '@tanstack/react-form';
+import { useSelector } from '@tanstack/react-form';
 import { useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { FormModal } from '../components/form-modal';
@@ -35,7 +35,7 @@ export function DeleteUserModal({
         }
     });
 
-    const submitError = useStore(form.store, (state) => state.errorMap.onSubmit);
+    const submitError = useSelector(form.store, (state) => state.errorMap.onSubmit);
 
     return (
         <FormModal

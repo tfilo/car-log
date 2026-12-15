@@ -1,4 +1,4 @@
-import { useStore } from '@tanstack/react-form';
+import { useSelector } from '@tanstack/react-form';
 import { Column, Grid, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import type { CategoryListItem } from '../categories/categories.server';
@@ -77,8 +77,8 @@ export function ExpenseFormModal({
         }
     });
 
-    const submitError = useStore(form.store, (state) => state.errorMap.onSubmit);
-    const odometerRequired = useStore(form.store, (state) => categoriesWithKm.has(state.values.categoryId));
+    const submitError = useSelector(form.store, (state) => state.errorMap.onSubmit);
+    const odometerRequired = useSelector(form.store, (state) => categoriesWithKm.has(state.values.categoryId));
     const modalKey = expense === null ? 'expenses.addModal' : 'expenses.editModal';
 
     return (

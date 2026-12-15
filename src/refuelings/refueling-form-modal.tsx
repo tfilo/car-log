@@ -1,4 +1,4 @@
-import { useStore } from '@tanstack/react-form';
+import { useSelector } from '@tanstack/react-form';
 import { Column, Grid, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { FormModal } from '../components/form-modal';
@@ -74,9 +74,9 @@ export function RefuelingFormModal({
         }
     });
 
-    const submitError = useStore(form.store, (state) => state.errorMap.onSubmit);
-    const fuel = useStore(form.store, (state) => state.values.fuel);
-    const price = useStore(form.store, (state) => typedUnitPrice(state.values.totalCost, state.values.amount));
+    const submitError = useSelector(form.store, (state) => state.errorMap.onSubmit);
+    const fuel = useSelector(form.store, (state) => state.values.fuel);
+    const price = useSelector(form.store, (state) => typedUnitPrice(state.values.totalCost, state.values.amount));
     const unit = FUEL_UNIT[fuel];
     const modalKey = refueling === null ? 'refuelings.addModal' : 'refuelings.editModal';
 
