@@ -1,6 +1,7 @@
 import { Modal } from '@tfilo/tope-ui';
 import { useEffect, type ComponentProps, type ReactNode } from 'react';
-import { toast, ToastContainer } from 'react-toastify';
+import { toast } from 'react-toastify';
+import { AppToastContainer } from './toast-container';
 
 type FormModalProps = Omit<ComponentProps<typeof Modal>, 'body' | 'onClose' | 'openModal'> & {
     open: boolean;
@@ -43,7 +44,7 @@ export function FormModal({ open, onSubmit, onCancel, toastContainerId, children
                     noValidate
                 >
                     {children}
-                    <ToastContainer containerId={toastContainerId} />
+                    <AppToastContainer containerId={toastContainerId} />
                 </form>
             }
         />

@@ -1,5 +1,9 @@
 {
     "appName": "Denník vozidla",
+    "toast": {
+        "region": "Upozornenia (Alt+T)",
+        "close": "Zavrieť"
+    },
     "navigation": {
         "dashboard": "Nástenka",
         "refuelings": "Tankovanie",

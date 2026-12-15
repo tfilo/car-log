@@ -15,7 +15,7 @@ export function latestToast(page: Page, testId: string) {
  */
 export async function closeToasts(page: Page) {
     await expect(async () => {
-        for (const close of (await page.locator('.Toastify__close-button').all()).reverse()) {
+        for (const close of (await page.getByTestId('toast-close').all()).reverse()) {
             await close.click({ timeout: 1000 });
         }
         await expect(page.locator('.Toastify__toast')).toHaveCount(0, { timeout: 1000 });

@@ -4,11 +4,11 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { Outlet, createRootRouteWithContext, HeadContent, Scripts, ClientOnly } from '@tanstack/react-router';
 import type { QueryClient } from '@tanstack/react-query';
 import { I18nextProvider } from 'react-i18next';
-import { ToastContainer } from 'react-toastify';
 import { Content } from '@tfilo/tope-ui';
 
 import { getCurrentUser } from '../auth/auth.functions';
 import { AppHeader } from '../components/app-header';
+import { AppToastContainer } from '../components/toast-container';
 import { i18n } from '../i18n';
 import '../styles.css';
 
@@ -62,7 +62,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
                 <I18nextProvider i18n={i18n}>
                     <AppHeader />
                     <Content>{children}</Content>
-                    <ToastContainer />
+                    <AppToastContainer />
                     <ClientOnly>
                         <Suspense fallback={null}>
                             <Devtools />
