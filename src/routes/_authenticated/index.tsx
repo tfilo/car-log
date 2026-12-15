@@ -142,7 +142,7 @@ function VehicleSummarySection({ vehicle }: Readonly<{ vehicle: VehicleSummary }
                         data-testid={`dashboard-vehicle-picture-${vehicle.id}`}
                         src={vehiclePictureUrl(vehicle.pictureId)}
                         alt={t('vehicles.picture.alt', { name })}
-                        className='max-h-[12rem] w-full rounded-md object-cover'
+                        className='h-auto w-full rounded-md'
                     />
                 )}
                 <p>
