@@ -1,5 +1,5 @@
 import { useSelector } from '@tanstack/react-form';
-import { Column, Grid, Notice, useAppForm } from '@tfilo/tope-ui';
+import { Column, Grid, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { FormModal } from '../components/form-modal';
 import type { Fuel } from '../generated/prisma/enums';
@@ -183,13 +183,14 @@ export function RefuelingFormModal({
                         )}
                     </form.AppField>
                 </Column>
-                <div aria-live='polite'>
-                    <Notice data-testid='refueling-unit-price'>
-                        {price === null
-                            ? t('refuelings.form.unitPriceUnknown')
-                            : t('refuelings.form.unitPrice', { price: formatUnitPrice(price, fuel) })}
-                    </Notice>
-                </div>
+                <p
+                    data-testid='refueling-unit-price'
+                    aria-live='polite'
+                >
+                    {price === null
+                        ? t('refuelings.form.unitPriceUnknown')
+                        : t('refuelings.form.unitPrice', { price: formatUnitPrice(price, fuel) })}
+                </p>
             </Grid>
         </FormModal>
     );
