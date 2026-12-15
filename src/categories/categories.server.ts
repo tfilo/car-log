@@ -6,7 +6,7 @@ import type { Prisma } from '../generated/prisma/client';
 import { lockOwnVehicle } from '../vehicles/vehicles.server';
 import { CategoriesError, CategoriesErrorCode } from './categories.errors';
 import type { CategoryInput } from './categories.schema';
-import { serviceStatus, type ServiceInterval, type ServiceStatus } from './service-status';
+import { serviceRemaining, serviceStatus, type ServiceInterval, type ServiceRemaining, type ServiceStatus } from './service-status';
 
 // Every query here is limited to the acting User's own Vehicles. Nobody else, an Admin included, can see or change them.
 // Every change takes the Vehicle's lock (`lockOwnVehicle`), as Expenses do, so a Category cannot be deleted while an
@@ -22,6 +22,8 @@ export type CategoryListItem = {
     serviceInterval: ServiceInterval;
     /** Its Service status at the `now` it was listed at, or null without a Service interval. */
     serviceStatus: ServiceStatus | null;
+    /** The km and days left until each part of its Service interval runs out, at the same `now`. */
+    serviceRemaining: ServiceRemaining;
 };
 
 /** A Vehicle's Categories, by name, each with its Service status at the wall-clock `now`. */
@@ -64,21 +66,18 @@ export async function listCategories(actor: SessionUser, vehicleId: string, now:
         .map(({ id, name, serviceIntervalKm, serviceIntervalMonths, _count }) => {
             const latestExpense = latestOf.get(id);
             const serviceInterval = { km: serviceIntervalKm, months: serviceIntervalMonths };
-            const status = serviceStatus(
-                serviceInterval,
-                {
-                    latestDateTime: latestExpense?.dateTime ? fromDbDateTime(latestExpense.dateTime) : null,
-                    latestReading: latestExpense?.odometer ?? null,
-                    currentOdometer
-                },
-                now
-            );
+            const history = {
+                latestDateTime: latestExpense?.dateTime ? fromDbDateTime(latestExpense.dateTime) : null,
+                latestReading: latestExpense?.odometer ?? null,
+                currentOdometer
+            };
             return {
                 id,
                 name,
                 expenseCount: _count.expenses,
                 serviceInterval,
-                serviceStatus: status
+                serviceStatus: serviceStatus(serviceInterval, history, now),
+                serviceRemaining: serviceRemaining(serviceInterval, history, now)
             };
         })
         .sort((a, b) => byName.compare(a.name, b.name) || a.id.localeCompare(b.id));

@@ -94,6 +94,13 @@ export function addDays(value: string, days: number): string {
     return joinDateTime(date.year, date.month, date.day, time);
 }
 
+/** How many calendar days `to` falls after `from`, negative when before; the time of day is ignored (ADR-0001). */
+export function daysBetween(from: string, to: string): number {
+    const start = splitDateTime(from);
+    const end = splitDateTime(to);
+    return dayNumber(end.year, end.month, end.day) - dayNumber(start.year, start.month, start.day);
+}
+
 /** The wall-clock date and time `hours` later, or earlier when `hours` is negative. Daylight saving is ignored (ADR-0001). */
 export function addHours(value: string, hours: number): string {
     const { year, month, day, time } = splitDateTime(value);

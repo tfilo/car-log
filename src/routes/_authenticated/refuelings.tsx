@@ -54,7 +54,7 @@ type OpenForm = { kind: 'add' } | { kind: 'edit'; refueling: RefuelingListItem }
 function RefuelingsPage() {
     const { t } = useTranslation();
     const result = Route.useLoaderData();
-    const { vehicleId } = Route.useSearch();
+    const { vehicleId, add } = Route.useSearch();
     // The loader has made sure the URL names one of the User's Vehicles, if they have any.
     const vehicle = result.ok ? result.value.find(({ id }) => id === vehicleId) : undefined;
 
@@ -78,17 +78,34 @@ function RefuelingsPage() {
                     key={vehicle.id}
                     vehicles={result.value}
                     vehicle={vehicle}
+                    startAdding={add === true}
                 />
             )}
         </Page>
     );
 }
 
-function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleListItem[]; vehicle: VehicleListItem }>) {
+function VehicleRefuelings({
+    vehicles,
+    vehicle,
+    startAdding
+}: Readonly<{
+    vehicles: VehicleListItem[];
+    vehicle: VehicleListItem;
+    /** Opens the add form at once, as a quick-add button on Nástenka asks (`add` in the URL). */
+    startAdding: boolean;
+}>) {
     const { t } = useTranslation();
     const navigate = Route.useNavigate();
     const [fuel, setFuel] = useState<Fuel | null>(null);
-    const [openForm, setOpenForm] = useState<OpenForm | null>(null);
+    const [openForm, setOpenForm] = useState<OpenForm | null>(startAdding ? { kind: 'add' } : null);
+    const closeForm = () => {
+        setOpenForm(null);
+        // The URL stops asking for the add form, so going back or reloading does not open it again.
+        if (startAdding) {
+            void navigate({ search: { vehicleId: vehicle.id }, replace: true });
+        }
+    };
     const [deleting, setDeleting] = useState<RefuelingListItem | null>(null);
     const [total, setTotal] = useState<number | null>(null);
     // Raised after every change, so the list loads again from its first page.
@@ -281,9 +298,9 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                     vehicleId={vehicle.id}
                     fuels={vehicle.fuels}
                     refueling={openForm.kind === 'edit' ? openForm.refueling : null}
-                    onCancel={() => setOpenForm(null)}
+                    onCancel={closeForm}
                     onSaved={async () => {
-                        setOpenForm(null);
+                        closeForm();
                         showOutcome('refuelings', {
                             kind: 'success',
                             message: t(openForm.kind === 'add' ? 'refuelings.added' : 'refuelings.updated')

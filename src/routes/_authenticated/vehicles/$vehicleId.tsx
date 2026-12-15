@@ -10,6 +10,7 @@ import { runAction } from '../../../run-action';
 import { VehicleForm } from '../../../vehicles/vehicle-form';
 import { vehicleFormValues } from '../../../vehicles/vehicle-form-values';
 import { VehiclePictureForm } from '../../../vehicles/vehicle-picture-form';
+import { vehicleName } from '../../../vehicles/vehicle-name';
 import { vehiclesErrorKey } from '../../../vehicles/vehicles-error-key';
 import { VehiclesErrorCode } from '../../../vehicles/vehicles.errors';
 import { getVehicleFn, updateVehicleFn } from '../../../vehicles/vehicles.functions';
@@ -65,7 +66,7 @@ function EditVehiclePage() {
                     <VehiclePictureForm
                         key={`picture-${vehicleId}`}
                         vehicleId={vehicleId}
-                        vehicleName={`${result.value.manufacturer} ${result.value.model}`}
+                        vehicleName={vehicleName(result.value)}
                         pictureId={result.value.pictureId}
                     />
                     {categories?.ok ? (

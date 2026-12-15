@@ -10,9 +10,13 @@ export const vehicleIdSchema = z.object({ vehicleId: z.uuid({ error: translated(
 
 /**
  * The URL of a page that shows one Vehicle at a time (Tankovanie, Výdavky and later Štatistiky): the selected Vehicle,
- * shared by those pages. A missing or malformed id selects the User's first Vehicle.
+ * shared by those pages. A missing or malformed id selects the User's first Vehicle. `add` opens the page's add form at
+ * once, as the quick-add buttons on Nástenka ask; anything but `true` is dropped.
  */
-export const selectedVehicleSearchSchema = z.object({ vehicleId: z.uuid().optional().catch(undefined) });
+export const selectedVehicleSearchSchema = z.object({
+    vehicleId: z.uuid().optional().catch(undefined),
+    add: z.literal(true).optional().catch(undefined)
+});
 
 /** A required text, trimmed of surrounding spaces. */
 const requiredText = (max: number, tooLongKey: string) =>

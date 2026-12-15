@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, addHours, addMonths } from './calendar-date';
+import { addDays, addHours, addMonths, daysBetween } from './calendar-date';
 
 describe('addMonths', () => {
     it('adds months across the end of a year, keeping the day and the time', () => {
@@ -28,6 +28,20 @@ describe('addDays', () => {
     // ADR-0001: wall-clock time ignores daylight saving, so the next day is always at the same time.
     it('ignores daylight saving changes', () => {
         expect(addDays('2026-03-28T02:30:00', 1)).toBe('2026-03-29T02:30:00');
+    });
+});
+
+describe('daysBetween', () => {
+    it('counts calendar days from one date and time to another, ignoring the time of day', () => {
+        expect(daysBetween('2026-12-12T23:59:59', '2027-01-01T00:00:00')).toBe(20);
+        expect(daysBetween('2026-12-12T10:00:00', '2026-12-12T08:00:00')).toBe(0);
+        expect(daysBetween('2028-02-28T10:00:00', '2028-03-01T10:00:00')).toBe(2);
+        expect(daysBetween('2026-12-12T10:00:00', '2026-11-01T09:00:00')).toBe(-41);
+    });
+
+    it('refuses a value that is not a wall-clock date and time', () => {
+        expect(() => daysBetween('2026-02-30T10:00:00', '2026-03-01T10:00:00')).toThrow('Expected a date and time');
+        expect(() => daysBetween('2026-03-01T10:00:00', '2026-03-01')).toThrow('Expected a date and time');
     });
 });
 

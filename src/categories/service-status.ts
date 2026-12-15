@@ -1,6 +1,6 @@
 // The Service status of a Category: where its Service interval stands, worked out from its Expenses, the Vehicle's
 // current odometer and the wall-clock `now`. It is calculated whenever it is shown, never stored.
-import { addDays, addMonths } from '../calendar-date';
+import { addDays, addMonths, daysBetween } from '../calendar-date';
 
 /** Where a Category with a Service interval stands. Every status except OK means it needs attention. */
 export const ServiceStatus = {
@@ -36,6 +36,24 @@ export function serviceStatus(interval: ServiceInterval, history: ServiceHistory
     }
     // Whichever part runs out first counts, so the worse of the two statuses wins.
     return worse(distanceStatus(interval.km, history), timeStatus(interval.months, history.latestDateTime, now));
+}
+
+/** What is left of each part of a Service interval: negative once it has run out, null for a part not measured. */
+export type ServiceRemaining = { km: number | null; days: number | null };
+
+/**
+ * The km and the calendar days left until each part of the Service interval runs out, at `now`. A part is null when the
+ * Category has no such part, no Expense to count it from, or, for the distance part, no Expense with a reading.
+ */
+export function serviceRemaining(interval: ServiceInterval, history: ServiceHistory, now: string): ServiceRemaining {
+    const { latestDateTime, latestReading, currentOdometer } = history;
+    return {
+        km:
+            interval.km === null || latestReading === null || currentOdometer === null
+                ? null
+                : latestReading + interval.km - currentOdometer,
+        days: interval.months === null || latestDateTime === null ? null : daysBetween(now, addMonths(latestDateTime, interval.months))
+    };
 }
 
 /** How close the Vehicle may come to a due reading before the interval is Due soon. */

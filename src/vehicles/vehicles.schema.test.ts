@@ -289,4 +289,14 @@ describe('selectedVehicleSearchSchema', () => {
         expect(selectedVehicleSearchSchema.parse({ vehicleId: 'not-a-uuid' })).toEqual({});
         expect(selectedVehicleSearchSchema.parse({ vehicleId: 42 })).toEqual({});
     });
+
+    it('keeps the request to open the add form', () => {
+        expect(selectedVehicleSearchSchema.parse({ vehicleId: SELECTED_ID, add: true })).toEqual({ vehicleId: SELECTED_ID, add: true });
+    });
+
+    it('drops a malformed request to open the add form, so the page opens without it', () => {
+        for (const add of [false, 'true', 'yes', 1, null, {}]) {
+            expect(selectedVehicleSearchSchema.parse({ vehicleId: SELECTED_ID, add })).toEqual({ vehicleId: SELECTED_ID });
+        }
+    });
 });

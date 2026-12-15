@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { showOutcome } from '../../../components/toast';
 import { runAction } from '../../../run-action';
+import { vehicleName } from '../../../vehicles/vehicle-name';
 import { vehiclePictureUrl } from '../../../vehicles/vehicle-picture-url';
 import { vehiclesErrorKey } from '../../../vehicles/vehicles-error-key';
 import { deleteVehicleFn, listVehiclesFn } from '../../../vehicles/vehicles.functions';
@@ -17,10 +18,6 @@ export const Route = createFileRoute('/_authenticated/vehicles/')({
     loader: () => runAction(() => listVehiclesFn()),
     component: VehiclesPage
 });
-
-function vehicleName(vehicle: VehicleListItem) {
-    return `${vehicle.manufacturer} ${vehicle.model}`;
-}
 
 function VehiclesPage() {
     const { t } = useTranslation();
