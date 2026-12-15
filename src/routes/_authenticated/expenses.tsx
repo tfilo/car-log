@@ -233,38 +233,41 @@ function VehicleExpenses({
                 />
             )}
 
-            <Table
-                data-testid='expenses-table'
-                columns={columns}
-                onFetch={fetchPage}
-                pageSize={PAGE_SIZE}
-                onRowClick={(row) => {
-                    setNotice(null);
-                    setOpenForm({ kind: 'edit', expense: row });
-                }}
-                renderMobileRow={(row) => (
-                    <MobileRow
-                        title={row.categoryName}
-                        aside={formatCost(row.price)}
-                        actions={
-                            <DeleteButton
-                                // Both layouts are in the page at once, so this button needs its own test id.
-                                data-testid={`expenses-delete-mobile-${row.id}`}
-                                label={t('expenses.delete')}
-                                onClick={() => setDeleting(row)}
-                            />
-                        }
-                    >
-                        <p>{formatDateTime(row.dateTime)}</p>
-                        {row.odometer !== undefined && (
-                            <p>
-                                {t('expenses.columns.odometer')}: {formatOdometer(row.odometer)}
-                            </p>
-                        )}
-                        {row.description !== undefined && <p>{row.description}</p>}
-                    </MobileRow>
-                )}
-            />
+            {/* Hidden, not removed, while the list is empty: the Table loads the list, also after the first Expense is added. */}
+            <div className={total === 0 ? 'hidden' : undefined}>
+                <Table
+                    data-testid='expenses-table'
+                    columns={columns}
+                    onFetch={fetchPage}
+                    pageSize={PAGE_SIZE}
+                    onRowClick={(row) => {
+                        setNotice(null);
+                        setOpenForm({ kind: 'edit', expense: row });
+                    }}
+                    renderMobileRow={(row) => (
+                        <MobileRow
+                            title={row.categoryName}
+                            aside={formatCost(row.price)}
+                            actions={
+                                <DeleteButton
+                                    // Both layouts are in the page at once, so this button needs its own test id.
+                                    data-testid={`expenses-delete-mobile-${row.id}`}
+                                    label={t('expenses.delete')}
+                                    onClick={() => setDeleting(row)}
+                                />
+                            }
+                        >
+                            <p>{formatDateTime(row.dateTime)}</p>
+                            {row.odometer !== undefined && (
+                                <p>
+                                    {t('expenses.columns.odometer')}: {formatOdometer(row.odometer)}
+                                </p>
+                            )}
+                            {row.description !== undefined && <p>{row.description}</p>}
+                        </MobileRow>
+                    )}
+                />
+            </div>
             {total === 0 && <Notice data-testid='expenses-empty'>{t('expenses.empty')}</Notice>}
             {openForm && (
                 <ExpenseFormModal
