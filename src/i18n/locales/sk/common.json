@@ -12,7 +12,27 @@
         "users": "Používatelia"
     },
     "dashboard": {
-        "title": "Nástenka"
+        "title": "Nástenka",
+        "attention": {
+            "title": "Vyžaduje pozornosť",
+            "none": "Všetky servisné intervaly sú v poriadku.",
+            "columns": {
+                "vehicle": "Vozidlo",
+                "category": "Kategória",
+                "status": "Stav"
+            }
+        },
+        "vehicles": "Vozidlá",
+        "summary": {
+            "odometer": "Stav tachometra: {{odometer}}",
+            "costPer100Km": "Náklady na 100 km za 12 mesiacov: {{cost}}",
+            "attention": "Vyžaduje pozornosť: {{count}}",
+            "unknown": "–"
+        },
+        "addRefueling": "Tankovanie",
+        "addExpense": "Výdavok",
+        "addRefuelingFor": "Pridať tankovanie vozidla {{name}}",
+        "addExpenseFor": "Pridať výdavok vozidla {{name}}"
     },
     "validation": {
         "required": "Toto pole je povinné.",

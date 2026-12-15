@@ -1,6 +1,6 @@
 import { PlusIcon } from '@heroicons/react/16/solid';
 import { useRouter } from '@tanstack/react-router';
-import { Button, createColumns, Flex, Modal, Notice, Section, Table, Tag } from '@tfilo/tope-ui';
+import { Button, createColumns, Flex, Modal, Notice, Section, Table } from '@tfilo/tope-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeleteButton } from '../components/delete-button';
@@ -12,7 +12,8 @@ import { categoriesErrorKey } from './categories-error-key';
 import { deleteCategoryFn } from './categories.functions';
 import type { CategoryListItem } from './categories.server';
 import { CategoryFormModal } from './category-form-modal';
-import { ServiceStatus, type ServiceInterval } from './service-status';
+import type { ServiceInterval, ServiceStatus } from './service-status';
+import { StatusTag } from './status-tag';
 
 /** The open Category form: adding a new Category, or editing a stored one. */
 type OpenForm = { kind: 'add' } | { kind: 'edit'; category: CategoryListItem };
@@ -25,29 +26,6 @@ type CategoryRow = Pick<CategoryListItem, 'id' | 'name' | 'expenseCount'> & {
     serviceInterval: string;
     serviceStatus: ServiceStatus | undefined;
 };
-
-/** How each Service status looks: every status but OK needs attention, and Overdue most. */
-const statusTagVariant = {
-    [ServiceStatus.OK]: 'outline',
-    [ServiceStatus.DUE_SOON]: 'primary',
-    [ServiceStatus.OVERDUE]: 'danger',
-    [ServiceStatus.NEVER_RECORDED]: 'secondary'
-} as const;
-
-/** A Category's Service status as a Tag, or nothing without a Service interval. */
-function StatusTag({ status, testId }: Readonly<{ status: ServiceStatus | undefined; testId: string }>) {
-    const { t } = useTranslation();
-    if (status === undefined) {
-        return null;
-    }
-    return (
-        <Tag
-            data-testid={testId}
-            label={t(`categories.serviceStatus.${status}`)}
-            variant={statusTagVariant[status]}
-        />
-    );
-}
 
 /**
  * The Categories of a Vehicle on its edit page, each with its Service interval and Service status. The User adds them,

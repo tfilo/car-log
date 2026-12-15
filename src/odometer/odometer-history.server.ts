@@ -66,3 +66,16 @@ export async function findOdometerConflict(
         ORDER BY odometer ASC, history."dateTime" ASC LIMIT 1`;
     return lowerLater ? { bound: 'TOO_HIGH', record: lowerLater } : null;
 }
+
+/**
+ * The Vehicle's current odometer: the highest reading of any kind, Refueling or Expense, or null when it has none. In a
+ * consistent history it is also the latest reading.
+ */
+export async function currentOdometer(client: Prisma.TransactionClient, vehicleId: string): Promise<number | null> {
+    const [refueling, expense] = await Promise.all([
+        client.refueling.aggregate({ where: { vehicleId }, _max: { odometer: true } }),
+        client.expense.aggregate({ where: { vehicleId }, _max: { odometer: true } })
+    ]);
+    const readings = [refueling._max.odometer, expense._max.odometer].filter((reading) => reading !== null);
+    return readings.length > 0 ? Math.max(...readings) : null;
+}

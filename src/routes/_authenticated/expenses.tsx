@@ -61,7 +61,7 @@ type OpenForm = { kind: 'add' } | { kind: 'edit'; expense: ExpenseListItem };
 function ExpensesPage() {
     const { t } = useTranslation();
     const { result, categories } = Route.useLoaderData();
-    const { vehicleId } = Route.useSearch();
+    const { vehicleId, add } = Route.useSearch();
     // The loader has made sure the URL names one of the User's Vehicles, if they have any.
     const vehicle = result.ok ? result.value.find(({ id }) => id === vehicleId) : undefined;
 
@@ -85,6 +85,7 @@ function ExpensesPage() {
                     key={vehicle.id}
                     vehicles={result.value}
                     vehicle={vehicle}
+                    startAdding={add === true}
                     categories={categories.value}
                 />
             ) : (
@@ -104,13 +105,27 @@ function ExpensesPage() {
 function VehicleExpenses({
     vehicles,
     vehicle,
-    categories
-}: Readonly<{ vehicles: VehicleListItem[]; vehicle: VehicleListItem; categories: CategoryListItem[] }>) {
+    categories,
+    startAdding
+}: Readonly<{
+    vehicles: VehicleListItem[];
+    vehicle: VehicleListItem;
+    categories: CategoryListItem[];
+    /** Opens the add form at once, as a quick-add button on Nástenka asks (`add` in the URL), when there is a Category. */
+    startAdding: boolean;
+}>) {
     const { t } = useTranslation();
     const router = useRouter();
     const navigate = Route.useNavigate();
     const [categoryId, setCategoryId] = useState<string | null>(null);
-    const [openForm, setOpenForm] = useState<OpenForm | null>(null);
+    const [openForm, setOpenForm] = useState<OpenForm | null>(startAdding && categories.length > 0 ? { kind: 'add' } : null);
+    const closeForm = () => {
+        setOpenForm(null);
+        // The URL stops asking for the add form, so going back or reloading does not open it again.
+        if (startAdding) {
+            void navigate({ search: { vehicleId: vehicle.id }, replace: true });
+        }
+    };
     const [deleting, setDeleting] = useState<ExpenseListItem | null>(null);
     const [total, setTotal] = useState<number | null>(null);
     // Raised after every change, so the list loads again from its first page.
@@ -268,9 +283,9 @@ function VehicleExpenses({
                     // A new Expense starts in the Category the list is filtered by, if any.
                     defaultCategoryId={categoryId ?? categories[0].id}
                     expense={openForm.kind === 'edit' ? openForm.expense : null}
-                    onCancel={() => setOpenForm(null)}
+                    onCancel={closeForm}
                     onSaved={async () => {
-                        setOpenForm(null);
+                        closeForm();
                         showOutcome('expenses', {
                             kind: 'success',
                             message: t(openForm.kind === 'add' ? 'expenses.added' : 'expenses.updated')
