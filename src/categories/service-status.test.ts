@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ServiceStatus, serviceStatus } from './service-status';
+import { ServiceStatus, serviceRemaining, serviceStatus } from './service-status';
 
 const NOW = '2026-12-14T12:00:00';
 
@@ -112,5 +112,28 @@ describe('serviceStatus', () => {
             expect(status(90_000, '2026-06-01T00:00:00', null)).toBe(ServiceStatus.OK);
             expect(status(90_000, '2027-03-15T10:00:00', null)).toBe(ServiceStatus.OVERDUE);
         });
+    });
+});
+
+describe('serviceRemaining', () => {
+    const history = { latestDateTime: '2025-01-01T09:00:00', latestReading: 40_000, currentOdometer: 54_500 };
+
+    it('gives the km and the days left until each part of the Service interval runs out', () => {
+        // Due at 55 000 km and on 1.1.2027.
+        expect(serviceRemaining({ km: 15_000, months: 24 }, history, NOW)).toEqual({ km: 500, days: 18 });
+        expect(serviceRemaining({ km: 15_000, months: null }, history, NOW)).toEqual({ km: 500, days: null });
+        expect(serviceRemaining({ km: null, months: 24 }, history, NOW)).toEqual({ km: null, days: 18 });
+    });
+
+    it('is negative once a part has run out', () => {
+        expect(serviceRemaining({ km: 10_000, months: 12 }, history, NOW)).toEqual({ km: -4_500, days: -347 });
+    });
+
+    it('has nothing to count without a Service interval, without Expenses, or without a reading to count the km from', () => {
+        expect(serviceRemaining({ km: null, months: null }, history, NOW)).toEqual({ km: null, days: null });
+        const noExpenses = { latestDateTime: null, latestReading: null, currentOdometer: 54_500 };
+        expect(serviceRemaining({ km: 15_000, months: 24 }, noExpenses, NOW)).toEqual({ km: null, days: null });
+        const noReading = { latestDateTime: '2025-01-01T09:00:00', latestReading: null, currentOdometer: 54_500 };
+        expect(serviceRemaining({ km: 15_000, months: 24 }, noReading, NOW)).toEqual({ km: null, days: 18 });
     });
 });

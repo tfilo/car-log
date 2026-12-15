@@ -28,15 +28,16 @@ test('a User sees on Nástenka what needs attention, adds records from it, and o
     await page.getByTestId('vehicle-submit').click();
     await page.locator('button[data-testid^="vehicle-card-"]', { hasText: 'Škoda Octavia' }).click();
     await page.getByTestId('categories-add').click();
-    await page.getByTestId('category-name').fill('STK');
+    await page.getByTestId('category-name').fill('Olej');
+    await page.getByTestId('category-interval-km').fill('1000');
     await page.getByTestId('category-interval-months').fill('24');
     await page.getByTestId('category-modal_confirm').click();
-    await expect(latestToast(page, 'categories-notice')).toHaveText('Kategória STK bola pridaná.');
+    await expect(latestToast(page, 'categories-notice')).toHaveText('Kategória Olej bola pridaná.');
 
     // The new Category has no Expense yet, so it needs attention.
     await page.getByTestId('header_menu_item_0').click();
     await expect(page.getByTestId('dashboard-attention')).toContainText('Škoda Octavia');
-    await expect(page.getByTestId('dashboard-attention')).toContainText('STK');
+    await expect(page.getByTestId('dashboard-attention')).toContainText('Olej');
     await expect(page.getByTestId('dashboard-attention')).toContainText('Nezaznamenané');
     const summary = page.getByRole('button', { name: 'Otvoriť tankovanie vozidla Škoda Octavia' });
     await expect(summary).toContainText('Stav tachometra: –');
@@ -52,16 +53,18 @@ test('a User sees on Nástenka what needs attention, adds records from it, and o
     await expect(latestToast(page, 'refuelings-notice')).toHaveText('Tankovanie bolo pridané.');
     await expect(page).toHaveURL(/\/refuelings\?vehicleId=[0-9a-f-]{36}$/);
 
-    // Its Pridať výdavok button opens the add form of Výdavky; recording STK takes it off the attention panel.
+    // Its Pridať výdavok button opens the add form of Výdavky. Once Olej is recorded, the panel shows what is left of its
+    // interval: 1 000 km, which is Due soon, and about two years.
     await page.getByTestId('header_menu_item_0').click();
     await expect(summary).toContainText('Stav tachometra: 50 120 km');
     await page.getByRole('button', { name: 'Pridať výdavok' }).click();
     await page.getByTestId('expense-price').fill('45');
+    await page.getByTestId('expense-odometer').fill('50120');
     await page.getByTestId('expense-modal_confirm').click();
     await expect(latestToast(page, 'expenses-notice')).toHaveText('Výdavok bol pridaný.');
     await page.getByTestId('header_menu_item_0').click();
-    await expect(page.getByTestId('dashboard-attention-none')).toBeVisible();
-    await expect(summary).toContainText('Vyžaduje pozornosť: 0');
+    await expect(page.getByTestId('dashboard-attention')).toContainText('Blíži sa');
+    await expect(page.getByTestId('dashboard-attention')).toContainText(/zostáva 1\s000\skm · zostáva 73\d dní/);
 
     // Clicking the summary opens Tankovanie with that Vehicle.
     await summary.click();

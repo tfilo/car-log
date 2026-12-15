@@ -19,7 +19,20 @@
             "columns": {
                 "vehicle": "Vozidlo",
                 "category": "Kategória",
-                "status": "Stav"
+                "status": "Stav",
+                "remaining": "Do konca intervalu"
+            },
+            "remaining": {
+                "kmLeft": "zostáva {{km}}",
+                "kmOver": "prekročené o {{km}}",
+                "daysLeft_one": "zostáva {{count}} deň",
+                "daysLeft_few": "zostávajú {{count}} dni",
+                "daysLeft_many": "zostáva {{count}} dňa",
+                "daysLeft_other": "zostáva {{count}} dní",
+                "daysOver_one": "prekročené o {{count}} deň",
+                "daysOver_few": "prekročené o {{count}} dni",
+                "daysOver_many": "prekročené o {{count}} dňa",
+                "daysOver_other": "prekročené o {{count}} dní"
             }
         },
         "summary": {

@@ -15,7 +15,11 @@ const LATER = '2026-12-13T08:30:00';
 const MISSING_ID = '0193a5e2-7c1d-7000-8000-000000000000';
 const NO_INTERVAL = { serviceIntervalKm: null, serviceIntervalMonths: null };
 /** How `listCategories` shows a Category without a Service interval. */
-const LISTED_WITHOUT_INTERVAL = { serviceInterval: { km: null, months: null }, serviceStatus: null };
+const LISTED_WITHOUT_INTERVAL = {
+    serviceInterval: { km: null, months: null },
+    serviceStatus: null,
+    serviceRemaining: { km: null, days: null }
+};
 
 async function createUser(username: string): Promise<SessionUser> {
     return db.user.create({

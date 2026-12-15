@@ -3,7 +3,9 @@ import { BanknotesIcon, BeakerIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { createColumns, Grid, Notice, Page, Section, Table } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
+import type { ServiceRemaining } from '../../categories/service-status';
 import { StatusTag } from '../../categories/status-tag';
+import { MobileRow } from '../../components/mobile-row';
 import { dashboardFn } from '../../dashboard/dashboard.functions';
 import type { AttentionItem, Dashboard, VehicleSummary } from '../../dashboard/dashboard.server';
 import { formatCost, formatOdometer } from '../../format';
@@ -45,14 +47,36 @@ function DashboardPage() {
     );
 }
 
-/** An attention panel row: the Category, with the name of its Vehicle. */
-type AttentionRow = AttentionItem & { vehicleName: string };
+/** An attention panel row, of plain values: the Category, the name of its Vehicle and what is left of its interval as text. */
+type AttentionRow = Omit<AttentionItem, 'remaining'> & { vehicleName: string; remaining: string };
 
 function DashboardContent({ dashboard }: Readonly<{ dashboard: Dashboard }>) {
     const { t } = useTranslation();
     const router = useRouter();
     const names = new Map(dashboard.vehicles.map((vehicle) => [vehicle.id, vehicleName(vehicle)]));
-    const rows: AttentionRow[] = dashboard.attention.map((item) => ({ ...item, vehicleName: names.get(item.vehicleId) ?? '' }));
+
+    /** The km and days left, or by how much each part is over, such as `zostáva 500 km · prekročené o 3 dni`. */
+    const remainingText = ({ km, days }: ServiceRemaining): string =>
+        [
+            km === null
+                ? null
+                : t(km < 0 ? 'dashboard.attention.remaining.kmOver' : 'dashboard.attention.remaining.kmLeft', {
+                      km: formatOdometer(Math.abs(km))
+                  }),
+            days === null
+                ? null
+                : t(days < 0 ? 'dashboard.attention.remaining.daysOver' : 'dashboard.attention.remaining.daysLeft', {
+                      count: Math.abs(days)
+                  })
+        ]
+            .filter((part) => part !== null)
+            .join(' · ');
+
+    const rows: AttentionRow[] = dashboard.attention.map((item) => ({
+        ...item,
+        vehicleName: names.get(item.vehicleId) ?? '',
+        remaining: remainingText(item.remaining)
+    }));
 
     const columns = createColumns<AttentionRow>([
         { header: t('dashboard.attention.columns.vehicle'), accessor: 'vehicleName' },
@@ -66,7 +90,8 @@ function DashboardContent({ dashboard }: Readonly<{ dashboard: Dashboard }>) {
                     status={row.status}
                 />
             )
-        }
+        },
+        { header: t('dashboard.attention.columns.remaining'), accessor: 'remaining', additionalClassName: 'whitespace-nowrap' }
     ]);
 
     return (
@@ -79,6 +104,21 @@ function DashboardContent({ dashboard }: Readonly<{ dashboard: Dashboard }>) {
                         data={rows}
                         // The Category's Expenses are where it is recorded again.
                         onRowClick={(row) => router.navigate({ to: '/expenses', search: { vehicleId: row.vehicleId } })}
+                        renderMobileRow={(row) => (
+                            <MobileRow
+                                title={row.categoryName}
+                                aside={
+                                    <StatusTag
+                                        // Both layouts are in the page at once, so the Tag needs its own test id.
+                                        testId={`dashboard-attention-status-mobile-${row.categoryId}`}
+                                        status={row.status}
+                                    />
+                                }
+                            >
+                                <p>{row.vehicleName}</p>
+                                {row.remaining !== '' && <p>{row.remaining}</p>}
+                            </MobileRow>
+                        )}
                     />
                 ) : (
                     <Notice

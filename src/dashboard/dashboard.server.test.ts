@@ -78,10 +78,22 @@ describe('dashboard', () => {
 
         // Vehicles in the order they are listed (Fabia before Octavia), Categories by name within each.
         expect(attention).toEqual([
-            { vehicleId: fabia, categoryId: insurance, categoryName: 'Poistenie', status: ServiceStatus.OVERDUE },
-            { vehicleId: octavia, categoryId: oil, categoryName: 'Olej', status: ServiceStatus.OVERDUE },
-            { vehicleId: octavia, categoryId: stk, categoryName: 'STK', status: ServiceStatus.DUE_SOON },
-            { vehicleId: octavia, categoryId: tyres, categoryName: 'Pneumatiky', status: ServiceStatus.NEVER_RECORDED }
+            {
+                vehicleId: fabia,
+                categoryId: insurance,
+                categoryName: 'Poistenie',
+                status: ServiceStatus.OVERDUE,
+                remaining: { km: null, days: -41 }
+            },
+            { vehicleId: octavia, categoryId: oil, categoryName: 'Olej', status: ServiceStatus.OVERDUE, remaining: { km: 0, days: null } },
+            { vehicleId: octavia, categoryId: stk, categoryName: 'STK', status: ServiceStatus.DUE_SOON, remaining: { km: null, days: 20 } },
+            {
+                vehicleId: octavia,
+                categoryId: tyres,
+                categoryName: 'Pneumatiky',
+                status: ServiceStatus.NEVER_RECORDED,
+                remaining: { km: null, days: null }
+            }
         ]);
     });
 
@@ -136,7 +148,15 @@ describe('dashboard', () => {
         const oil = await addCategory(peter, golf, 'Olej', 15000, 12);
 
         expect(await dashboard(peter, NOW)).toEqual({
-            attention: [{ vehicleId: golf, categoryId: oil, categoryName: 'Olej', status: ServiceStatus.NEVER_RECORDED }],
+            attention: [
+                {
+                    vehicleId: golf,
+                    categoryId: oil,
+                    categoryName: 'Olej',
+                    status: ServiceStatus.NEVER_RECORDED,
+                    remaining: { km: null, days: null }
+                }
+            ],
             vehicles: [
                 {
                     id: golf,

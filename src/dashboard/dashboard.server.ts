@@ -2,7 +2,7 @@ import type { SessionUser } from '../auth/auth.types';
 import { addDays, addMonths } from '../calendar-date';
 import { isCategoriesError } from '../categories/categories.errors';
 import { listCategories, type CategoryListItem } from '../categories/categories.server';
-import { ServiceStatus } from '../categories/service-status';
+import { ServiceStatus, type ServiceRemaining } from '../categories/service-status';
 import { db } from '../db.server';
 import { currentOdometer } from '../odometer/odometer-history.server';
 import type { DateRange } from '../refuelings/consumption';
@@ -20,6 +20,8 @@ export type AttentionItem = {
     categoryId: string;
     categoryName: string;
     status: Exclude<ServiceStatus, typeof ServiceStatus.OK>;
+    /** The km and days left until its Service interval runs out, negative once it has. */
+    remaining: ServiceRemaining;
 };
 
 /** One Vehicle's summary on Nástenka. */
@@ -73,10 +75,10 @@ async function summarize(
         }
         throw error;
     }
-    const attention = categories.flatMap(({ id, name, serviceStatus }) =>
+    const attention = categories.flatMap(({ id, name, serviceStatus, serviceRemaining }) =>
         serviceStatus === null || serviceStatus === ServiceStatus.OK
             ? []
-            : [{ vehicleId: vehicle.id, categoryId: id, categoryName: name, status: serviceStatus }]
+            : [{ vehicleId: vehicle.id, categoryId: id, categoryName: name, status: serviceStatus, remaining: serviceRemaining }]
     );
     return {
         attention,
