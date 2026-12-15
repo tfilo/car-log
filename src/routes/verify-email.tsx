@@ -4,12 +4,12 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import { Button, Notice } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
-import { FormError } from '../components/form-error';
 import { MessagePage } from '../components/message-page';
+import { showToast } from '../components/toast';
 import { profileErrorKey } from '../profile/profile-error-key';
 import { ProfileErrorCode } from '../profile/profile.errors';
 import { checkEmailChangeTokenFn, confirmEmailChangeFn } from '../profile/profile.functions';
-import { runAction, type UNEXPECTED } from '../run-action';
+import { runAction } from '../run-action';
 
 // Opened from the link emailed to a new address: the User confirms changing their email to it. Works whether or not
 // this browser is logged in. The change waits for the button, so a mail client that opens links to scan them does not
@@ -45,26 +45,6 @@ function VerifyEmailPage() {
     const tokenCheck = Route.useLoaderData();
     const { token } = Route.useSearch();
     const [busy, setBusy] = useState(false);
-    const [confirmedEmail, setConfirmedEmail] = useState<string | null>(null);
-    const [error, setError] = useState<ProfileErrorCode | typeof UNEXPECTED | null>(null);
-
-    // Checked before the link: once used, the reloaded check reports it as used.
-    if (confirmedEmail) {
-        return (
-            <MessagePage
-                data-testid='verify-email'
-                title={t('profile.verifyEmail.title')}
-                action={<ContinueButton />}
-            >
-                <Notice
-                    variant='success'
-                    data-testid='verify-email-done'
-                >
-                    {t('profile.verifyEmail.done', { email: confirmedEmail })}
-                </Notice>
-            </MessagePage>
-        );
-    }
 
     if (!tokenCheck.ok) {
         return (
@@ -73,26 +53,27 @@ function VerifyEmailPage() {
                 title={t('profile.verifyEmail.title')}
                 action={<ContinueButton />}
             >
-                <FormError
-                    message={t(profileErrorKey(tokenCheck.error))}
+                <Notice
+                    variant='danger'
                     data-testid='verify-email-error'
-                />
+                >
+                    {t(profileErrorKey(tokenCheck.error))}
+                </Notice>
             </MessagePage>
         );
     }
 
     const confirm = async () => {
         setBusy(true);
-        setError(null);
         const result = await runAction(() => confirmEmailChangeFn({ data: { token } }));
-        setBusy(false);
         if (!result.ok) {
-            setError(result.error);
+            setBusy(false);
+            showToast('error', t(profileErrorKey(result.error)), { testId: 'verify-email-error' });
             return;
         }
-        setConfirmedEmail(tokenCheck.value.email);
-        // Reloads the current User, so a logged-in browser shows the new email.
-        await router.invalidate();
+        showToast('success', t('profile.verifyEmail.done', { email: tokenCheck.value.email }), { testId: 'verify-email-done' });
+        // Moving on reloads the current User, so a logged-in browser shows the new email.
+        await router.navigate({ to: '/' });
     };
 
     return (
@@ -110,12 +91,6 @@ function VerifyEmailPage() {
             }
         >
             <Notice>{t('profile.verifyEmail.intro', { email: tokenCheck.value.email })}</Notice>
-            {error && (
-                <FormError
-                    message={t(profileErrorKey(error))}
-                    data-testid='verify-email-error'
-                />
-            )}
         </MessagePage>
     );
 }

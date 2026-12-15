@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails } from './maildev';
 import { registerUser, submitLogin } from './users';
+import { latestToast } from './toasts';
 
 test.beforeEach(async () => {
     await resetDatabase();
@@ -46,7 +47,7 @@ test('a User adds a Refueling, sees its Unit price while typing, and finds it in
     await page.getByTestId('refueling-date-time').fill('01.03.2026 14:05:00');
     await page.getByTestId('refueling-modal_confirm').click();
 
-    await expect(page.getByTestId('refuelings-notice')).toHaveText('Tankovanie bolo pridané.');
+    await expect(latestToast(page, 'refuelings-notice')).toHaveText('Tankovanie bolo pridané.');
     const row = page.getByTestId('refuelings-table').locator('tbody tr').first();
     await expect(row).toContainText('1.3.2026 14:05');
     await expect(row).toContainText('40,5 l');
@@ -63,7 +64,7 @@ test('a User adds a Refueling, sees its Unit price while typing, and finds it in
     await page.getByTestId('refueling-odometer').fill('50620');
     await page.getByTestId('refueling-date-time').fill('08.03.2026 09:00:00');
     await page.getByTestId('refueling-modal_confirm').click();
-    await expect(page.getByTestId('refuelings-notice')).toHaveText('Tankovanie bolo pridané.');
+    await expect(latestToast(page, 'refuelings-notice')).toHaveText('Tankovanie bolo pridané.');
     await expect(page.getByTestId('refuelings-table').locator('thead')).toContainText('Spotreba');
     await expect(row).toContainText('8.3.2026 09:00');
     await expect(row).toContainText('6,00 l/100 km');
@@ -84,7 +85,7 @@ test('on a phone, a User sees a Refueling as a compact row, edits it by tapping 
     await page.getByTestId('refueling-odometer').fill('50120');
     await page.getByTestId('refueling-date-time').fill('01.03.2026 14:05:00');
     await page.getByTestId('refueling-modal_confirm').click();
-    await expect(page.getByTestId('refuelings-notice')).toHaveText('Tankovanie bolo pridané.');
+    await expect(latestToast(page, 'refuelings-notice')).toHaveText('Tankovanie bolo pridané.');
 
     // A narrow screen shows the rows laid out for it, not the wide Table.
     await expect(page.getByTestId('refuelings-table')).toBeHidden();
@@ -101,7 +102,7 @@ test('on a phone, a User sees a Refueling as a compact row, edits it by tapping 
     await expect(page.getByTestId('refueling-modal')).toBeVisible();
     await page.getByTestId('refueling-total-cost').fill('66,00');
     await page.getByTestId('refueling-modal_confirm').click();
-    await expect(page.getByTestId('refuelings-notice')).toHaveText('Tankovanie bolo uložené.');
+    await expect(latestToast(page, 'refuelings-notice')).toHaveText('Tankovanie bolo uložené.');
     await expect(row).toContainText('66,00 €');
 
     // The row's delete button asks first and does not also open the row.
@@ -109,6 +110,6 @@ test('on a phone, a User sees a Refueling as a compact row, edits it by tapping 
     await expect(page.getByTestId('refuelings-delete-modal')).toBeVisible();
     await expect(page.getByTestId('refueling-modal')).toHaveCount(0);
     await page.getByTestId('refuelings-delete-modal_confirm').click();
-    await expect(page.getByTestId('refuelings-notice')).toHaveText('Tankovanie 1.3.2026 14:05 bolo odstránené.');
+    await expect(latestToast(page, 'refuelings-notice')).toHaveText('Tankovanie 1.3.2026 14:05 bolo odstránené.');
     await expect(page.getByTestId('refuelings-empty')).toBeVisible();
 });

@@ -9,8 +9,7 @@ import { listCategoriesFn } from '../../categories/categories.functions';
 import type { CategoryListItem } from '../../categories/categories.server';
 import { ChoiceSelect } from '../../components/choice-select';
 import { DeleteButton } from '../../components/delete-button';
-import { FormError } from '../../components/form-error';
-import { LiveNotice } from '../../components/live-notice';
+import { showOutcome } from '../../components/toast';
 import { MobileRow } from '../../components/mobile-row';
 import { ExpenseFormModal } from '../../expenses/expense-form-modal';
 import { expensesErrorMessage } from '../../expenses/expenses-error-message';
@@ -56,9 +55,6 @@ const NUMBER_COLUMN = 'text-right whitespace-nowrap';
 /** The Category filter's value for Expenses of every Category. */
 const ALL_CATEGORIES = 'ALL';
 
-/** What the page tells the User after an action: a confirmation, or why it failed. */
-type Notice = { kind: 'success' | 'error'; message: string };
-
 /** The open Expense form: adding a new Expense, or editing a stored one. */
 type OpenForm = { kind: 'add' } | { kind: 'edit'; expense: ExpenseListItem };
 
@@ -75,10 +71,12 @@ function ExpensesPage() {
             title={t('expenses.title')}
         >
             {!result.ok ? (
-                <FormError
+                <Notice
+                    variant='danger'
                     data-testid='expenses-error'
-                    message={t(vehiclesErrorKey(result.error))}
-                />
+                >
+                    {t(vehiclesErrorKey(result.error))}
+                </Notice>
             ) : vehicle === undefined ? (
                 <NoVehicles testIdPrefix='expenses' />
             ) : categories?.ok ? (
@@ -90,10 +88,14 @@ function ExpensesPage() {
                     categories={categories.value}
                 />
             ) : (
-                <FormError
-                    data-testid='expenses-error'
-                    message={categories ? t(categoriesErrorKey(categories.error)) : null}
-                />
+                categories && (
+                    <Notice
+                        variant='danger'
+                        data-testid='expenses-error'
+                    >
+                        {t(categoriesErrorKey(categories.error))}
+                    </Notice>
+                )
             )}
         </Page>
     );
@@ -110,7 +112,6 @@ function VehicleExpenses({
     const [categoryId, setCategoryId] = useState<string | null>(null);
     const [openForm, setOpenForm] = useState<OpenForm | null>(null);
     const [deleting, setDeleting] = useState<ExpenseListItem | null>(null);
-    const [notice, setNotice] = useState<Notice | null>(null);
     const [total, setTotal] = useState<number | null>(null);
     // Raised after every change, so the list loads again from its first page.
     const [listReloads, setListReloads] = useState(0);
@@ -120,7 +121,7 @@ function VehicleExpenses({
         async (page: number, pageSize: number) => {
             const outcome = await runAction(() => listExpensesFn({ data: { vehicleId: vehicle.id, page, pageSize, categoryId } }));
             if (!outcome.ok) {
-                setNotice({ kind: 'error', message: expensesErrorMessage(t, outcome.error) });
+                showOutcome('expenses', { kind: 'error', message: expensesErrorMessage(t, outcome.error) });
                 // The Table then offers to try again.
                 throw new Error(outcome.error);
             }
@@ -133,9 +134,9 @@ function VehicleExpenses({
     );
 
     const remove = async (expense: ExpenseListItem) => {
-        setNotice(null);
         const outcome = await runAction(() => deleteExpenseFn({ data: { expenseId: expense.id } }));
-        setNotice(
+        showOutcome(
+            'expenses',
             outcome.ok
                 ? { kind: 'success', message: t('expenses.deleted', { dateTime: formatDateTime(expense.dateTime) }) }
                 : { kind: 'error', message: expensesErrorMessage(t, outcome.error) }
@@ -204,7 +205,6 @@ function VehicleExpenses({
                             data-testid='expenses-add'
                             icon={PlusIcon}
                             onClick={() => {
-                                setNotice(null);
                                 setOpenForm({ kind: 'add' });
                             }}
                         >
@@ -225,13 +225,6 @@ function VehicleExpenses({
                     </>
                 )}
             </Flex>
-            {notice?.kind === 'success' && <LiveNotice data-testid='expenses-notice'>{notice.message}</LiveNotice>}
-            {notice?.kind === 'error' && (
-                <FormError
-                    data-testid='expenses-error'
-                    message={notice.message}
-                />
-            )}
 
             {/* Hidden, not removed, while the list is empty: the Table loads the list, also after the first Expense is added. */}
             <div className={total === 0 ? 'hidden' : undefined}>
@@ -241,7 +234,6 @@ function VehicleExpenses({
                     onFetch={fetchPage}
                     pageSize={PAGE_SIZE}
                     onRowClick={(row) => {
-                        setNotice(null);
                         setOpenForm({ kind: 'edit', expense: row });
                     }}
                     renderMobileRow={(row) => (
@@ -279,7 +271,10 @@ function VehicleExpenses({
                     onCancel={() => setOpenForm(null)}
                     onSaved={async () => {
                         setOpenForm(null);
-                        setNotice({ kind: 'success', message: t(openForm.kind === 'add' ? 'expenses.added' : 'expenses.updated') });
+                        showOutcome('expenses', {
+                            kind: 'success',
+                            message: t(openForm.kind === 'add' ? 'expenses.added' : 'expenses.updated')
+                        });
                         reloadList();
                     }}
                 />

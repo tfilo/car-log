@@ -6,8 +6,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChoiceSelect } from '../../components/choice-select';
 import { DeleteButton } from '../../components/delete-button';
-import { FormError } from '../../components/form-error';
-import { LiveNotice } from '../../components/live-notice';
+import { showOutcome } from '../../components/toast';
 import { MobileRow } from '../../components/mobile-row';
 import type { Fuel } from '../../generated/prisma/enums';
 import { RefuelingFormModal } from '../../refuelings/refueling-form-modal';
@@ -49,9 +48,6 @@ const NUMBER_COLUMN = 'text-right whitespace-nowrap';
 /** The Fuel filter's value for Refuelings of every Fuel. */
 const ALL_FUELS = 'ALL';
 
-/** What the page tells the User after an action: a confirmation, or why it failed. */
-type Notice = { kind: 'success' | 'error'; message: string };
-
 /** The open Refueling form: adding a new Refueling, or editing a stored one. */
 type OpenForm = { kind: 'add' } | { kind: 'edit'; refueling: RefuelingListItem };
 
@@ -68,10 +64,12 @@ function RefuelingsPage() {
             title={t('refuelings.title')}
         >
             {!result.ok ? (
-                <FormError
+                <Notice
+                    variant='danger'
                     data-testid='refuelings-error'
-                    message={t(vehiclesErrorKey(result.error))}
-                />
+                >
+                    {t(vehiclesErrorKey(result.error))}
+                </Notice>
             ) : vehicle === undefined ? (
                 <NoVehicles testIdPrefix='refuelings' />
             ) : (
@@ -92,7 +90,6 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
     const [fuel, setFuel] = useState<Fuel | null>(null);
     const [openForm, setOpenForm] = useState<OpenForm | null>(null);
     const [deleting, setDeleting] = useState<RefuelingListItem | null>(null);
-    const [notice, setNotice] = useState<Notice | null>(null);
     const [total, setTotal] = useState<number | null>(null);
     // Raised after every change, so the list loads again from its first page.
     const [listReloads, setListReloads] = useState(0);
@@ -102,7 +99,7 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
         async (page: number, pageSize: number) => {
             const outcome = await runAction(() => listRefuelingsFn({ data: { vehicleId: vehicle.id, page, pageSize, fuel } }));
             if (!outcome.ok) {
-                setNotice({ kind: 'error', message: refuelingsErrorMessage(t, outcome.error) });
+                showOutcome('refuelings', { kind: 'error', message: refuelingsErrorMessage(t, outcome.error) });
                 // The Table then offers to try again.
                 throw new Error(outcome.error);
             }
@@ -115,9 +112,9 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
     );
 
     const remove = async (refueling: RefuelingListItem) => {
-        setNotice(null);
         const outcome = await runAction(() => deleteRefuelingFn({ data: { refuelingId: refueling.id } }));
-        setNotice(
+        showOutcome(
+            'refuelings',
             outcome.ok
                 ? { kind: 'success', message: t('refuelings.deleted', { dateTime: formatDateTime(refueling.dateTime) }) }
                 : { kind: 'error', message: refuelingsErrorMessage(t, outcome.error) }
@@ -225,7 +222,6 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                         data-testid='refuelings-add'
                         icon={PlusIcon}
                         onClick={() => {
-                            setNotice(null);
                             setOpenForm({ kind: 'add' });
                         }}
                     >
@@ -233,13 +229,6 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                     </Button>
                 </Flex>
             </Flex>
-            {notice?.kind === 'success' && <LiveNotice data-testid='refuelings-notice'>{notice.message}</LiveNotice>}
-            {notice?.kind === 'error' && (
-                <FormError
-                    data-testid='refuelings-error'
-                    message={notice.message}
-                />
-            )}
 
             {/* Hidden, not removed, while the list is empty: the Table loads the list, also after the first Refueling is added. */}
             <div className={total === 0 ? 'hidden' : undefined}>
@@ -249,7 +238,6 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                     onFetch={fetchPage}
                     pageSize={PAGE_SIZE}
                     onRowClick={(row) => {
-                        setNotice(null);
                         setOpenForm({ kind: 'edit', refueling: row });
                     }}
                     renderMobileRow={(row) => (
@@ -296,7 +284,10 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                     onCancel={() => setOpenForm(null)}
                     onSaved={async () => {
                         setOpenForm(null);
-                        setNotice({ kind: 'success', message: t(openForm.kind === 'add' ? 'refuelings.added' : 'refuelings.updated') });
+                        showOutcome('refuelings', {
+                            kind: 'success',
+                            message: t(openForm.kind === 'add' ? 'refuelings.added' : 'refuelings.updated')
+                        });
                         reloadList();
                     }}
                 />

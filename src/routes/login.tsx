@@ -9,7 +9,7 @@ import { safeRedirect } from '../auth/safe-redirect';
 import { usePasswordVisibility } from '../auth/use-password-visibility';
 import { authErrorKey } from '../auth/auth-error-key';
 import { runAction } from '../run-action';
-import { FormError } from '../components/form-error';
+import { showToast } from '../components/toast';
 
 export const Route = createFileRoute('/login')({
     // `redirect` is the page the User wanted before being sent here.
@@ -35,15 +35,10 @@ function LoginPage() {
         validators: {
             onChange: loginSchema
         },
-        onSubmit: async ({ value, formApi }) => {
+        onSubmit: async ({ value }) => {
             const result = await runAction(() => loginFn({ data: value }));
             if (!result.ok) {
-                formApi.setErrorMap({
-                    onSubmit: {
-                        form: t(authErrorKey(result.error)),
-                        fields: {}
-                    }
-                });
+                showToast('error', t(authErrorKey(result.error)), { testId: 'form-error' });
                 return;
             }
             await router.navigate({ href: safeRedirect(search.redirect) });
@@ -90,9 +85,6 @@ function LoginPage() {
                             </form.AppField>
                         </Column>
                     </Grid>
-                    <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                        {(error) => <FormError message={error} />}
-                    </form.Subscribe>
                     <Flex justify='between'>
                         <Flex
                             direction='column'

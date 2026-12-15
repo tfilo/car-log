@@ -1,6 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useRef, useState } from 'react';
-import { Link, createFileRoute, redirect } from '@tanstack/react-router';
+import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { Button, Column, Flex, Grid, Notice, Page, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -10,7 +9,7 @@ import { registrationCompleteSchema } from '../../auth/auth.schema';
 import { usePasswordVisibility } from '../../auth/use-password-visibility';
 import { authErrorKey } from '../../auth/auth-error-key';
 import { runAction } from '../../run-action';
-import { FormError } from '../../components/form-error';
+import { showToast } from '../../components/toast';
 import { MessagePage } from '../../components/message-page';
 import { UserState } from '../../generated/prisma/enums';
 
@@ -49,8 +48,7 @@ function VerifyPage() {
     const { token } = Route.useSearch();
     const password = usePasswordVisibility();
     const passwordConfirmation = usePasswordVisibility();
-    const created = useRef<UserState>(undefined);
-    const [createdState, setCreatedState] = useState<UserState>();
+    const router = useRouter();
 
     const form = useAppForm({
         defaultValues: { token, username: '', password: '', passwordConfirmation: '' },
@@ -67,12 +65,16 @@ function VerifyPage() {
                         errorMap: { ...prev.errorMap, onSubmit: message }
                     }));
                 } else {
-                    formApi.setErrorMap({ onSubmit: { form: message, fields: {} } });
+                    showToast('error', message, { testId: 'form-error' });
                 }
                 return;
             }
-            created.current = result.value.state;
-            setCreatedState(created.current);
+            if (result.value.state === UserState.ACTIVE) {
+                showToast('success', t('auth.verify.created'), { testId: 'verify-created' });
+            } else {
+                showToast('info', t('auth.verify.createdPending'), { testId: 'verify-created' });
+            }
+            await router.navigate({ to: '/login' });
         }
     });
 
@@ -83,26 +85,11 @@ function VerifyPage() {
                 title={t('auth.verify.title')}
                 action={<LoginButton label={t('auth.register.backToLogin')} />}
             >
-                <FormError
-                    message={t(authErrorKey(tokenCheck.error))}
-                    data-testid='verify-error'
-                />
-            </MessagePage>
-        );
-    }
-
-    if (createdState) {
-        return (
-            <MessagePage
-                data-testid='verify'
-                title={t('auth.verify.title')}
-                action={<LoginButton label={t('auth.verify.toLogin')} />}
-            >
                 <Notice
-                    variant={createdState === UserState.ACTIVE ? 'success' : 'info'}
-                    data-testid='verify-created'
+                    variant='danger'
+                    data-testid='verify-error'
                 >
-                    {createdState === UserState.ACTIVE ? t('auth.verify.created') : t('auth.verify.createdPending')}
+                    {t(authErrorKey(tokenCheck.error))}
                 </Notice>
             </MessagePage>
         );
@@ -164,9 +151,6 @@ function VerifyPage() {
                             </form.AppField>
                         </Column>
                     </Grid>
-                    <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                        {(error) => <FormError message={error} />}
-                    </form.Subscribe>
 
                     <Flex>
                         <form.AppForm>

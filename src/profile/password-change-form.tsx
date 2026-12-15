@@ -1,9 +1,7 @@
-import { useState } from 'react';
 import { Column, Flex, Grid, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { usePasswordVisibility } from '../auth/use-password-visibility';
-import { FormError } from '../components/form-error';
-import { LiveNotice } from '../components/live-notice';
+import { showToast } from '../components/toast';
 import { runAction } from '../run-action';
 import { profileErrorKey } from './profile-error-key';
 import { ProfileErrorCode } from './profile.errors';
@@ -18,7 +16,6 @@ export function PasswordChangeForm({ username }: Readonly<{ username: string }>)
     const currentPassword = usePasswordVisibility();
     const password = usePasswordVisibility();
     const passwordConfirmation = usePasswordVisibility();
-    const [done, setDone] = useState(false);
 
     const form = useAppForm({
         defaultValues: emptyValues,
@@ -26,19 +23,18 @@ export function PasswordChangeForm({ username }: Readonly<{ username: string }>)
             onChange: passwordChangeSchema
         },
         onSubmit: async ({ value, formApi }) => {
-            setDone(false);
             const result = await runAction(() => changePasswordFn({ data: value }));
             if (!result.ok) {
                 const message = t(profileErrorKey(result.error));
                 if (result.error === ProfileErrorCode.WRONG_PASSWORD) {
                     formApi.setFieldMeta('currentPassword', (prev) => ({ ...prev, errorMap: { ...prev.errorMap, onSubmit: message } }));
                 } else {
-                    formApi.setErrorMap({ onSubmit: { form: message, fields: {} } });
+                    showToast('error', message, { testId: 'profile-password-error' });
                 }
                 return;
             }
             formApi.reset(emptyValues);
-            setDone(true);
+            showToast('success', t('profile.password.done'), { testId: 'profile-password-done' });
         }
     });
 
@@ -102,15 +98,6 @@ export function PasswordChangeForm({ username }: Readonly<{ username: string }>)
                             )}
                         </form.AppField>
                     </Column>
-                    <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                        {(error) => (
-                            <FormError
-                                message={error}
-                                data-testid='profile-password-error'
-                            />
-                        )}
-                    </form.Subscribe>
-                    {done && <LiveNotice data-testid='profile-password-done'>{t('profile.password.done')}</LiveNotice>}
                 </Grid>
                 <Flex>
                     <form.AppForm>

@@ -18,8 +18,7 @@ import {
 } from '../../users/users.functions';
 import type { NotifiedOutcome, UserListItem } from '../../users/users.server';
 import { DeleteButton } from '../../components/delete-button';
-import { FormError } from '../../components/form-error';
-import { LiveNotice } from '../../components/live-notice';
+import { showOutcome, type Outcome } from '../../components/toast';
 import { MobileRow } from '../../components/mobile-row';
 import { Role, UserState } from '../../generated/prisma/enums';
 import { runAction, type ActionOutcome } from '../../run-action';
@@ -68,14 +67,10 @@ type Layout = 'table' | 'mobile';
 const actionTestId = (action: string, user: UserListItem, layout: Layout) =>
     layout === 'mobile' ? `users-${action}-mobile-${user.username}` : `users-${action}-${user.username}`;
 
-/** What the page tells the Admin after an action: a confirmation, a warning that the person was not emailed, or why it failed. */
-type Notice = { kind: 'success' | 'warning' | 'error'; message: string };
-
 function UsersPage() {
     const { t } = useTranslation();
     const router = useRouter();
     const result = Route.useLoaderData();
-    const [notice, setNotice] = useState<Notice | null>(null);
     const [busyUserId, setBusyUserId] = useState<string | null>(null);
     const [rejecting, setRejecting] = useState<UserListItem | null>(null);
     const [creating, setCreating] = useState(false);
@@ -85,11 +80,10 @@ function UsersPage() {
      * Runs an action on a User, then reloads the list in every case: a refusal usually means another Admin acted first.
      * After the Admin disables or demotes themselves, the reload also takes them off this page.
      */
-    const act = async <T,>(user: UserListItem, call: () => Promise<UsersResult<T>>, describe: (value: T) => Notice) => {
+    const act = async <T,>(user: UserListItem, call: () => Promise<UsersResult<T>>, describe: (value: T) => Outcome) => {
         setBusyUserId(user.id);
-        setNotice(null);
         const outcome: ActionOutcome<T, UsersErrorCode> = await runAction(call);
-        setNotice(outcome.ok ? describe(outcome.value) : { kind: 'error', message: t(usersErrorKey(outcome.error)) });
+        showOutcome('users', outcome.ok ? describe(outcome.value) : { kind: 'error', message: t(usersErrorKey(outcome.error)) });
         await router.invalidate();
         setBusyUserId(null);
     };
@@ -230,28 +224,12 @@ function UsersPage() {
                             icon={PlusIcon}
                             disabled={busy}
                             onClick={() => {
-                                setNotice(null);
                                 setCreating(true);
                             }}
                         >
                             {t('users.create')}
                         </Button>
                     </Flex>
-                    {notice?.kind === 'success' && <LiveNotice data-testid='users-notice'>{notice.message}</LiveNotice>}
-                    {notice?.kind === 'warning' && (
-                        <LiveNotice
-                            variant='warning'
-                            data-testid='users-warning'
-                        >
-                            {notice.message}
-                        </LiveNotice>
-                    )}
-                    {notice?.kind === 'error' && (
-                        <FormError
-                            data-testid='users-error'
-                            message={notice.message}
-                        />
-                    )}
                     {result.value.length > 0 ? (
                         <Table
                             data-testid='users-table'
@@ -275,10 +253,12 @@ function UsersPage() {
                     )}
                 </>
             ) : (
-                <FormError
+                <Notice
+                    variant='danger'
                     data-testid='users-error'
-                    message={t(usersErrorKey(result.error))}
-                />
+                >
+                    {t(usersErrorKey(result.error))}
+                </Notice>
             )}
             <Modal
                 data-testid='users-reject-modal'
@@ -300,7 +280,7 @@ function UsersPage() {
                 onCancel={() => setCreating(false)}
                 onCreated={async (outcome) => {
                     setCreating(false);
-                    setNotice(emailed('users.created', 'users.createdNotNotified')(outcome));
+                    showOutcome('users', emailed('users.created', 'users.createdNotNotified')(outcome));
                     await router.invalidate();
                 }}
             />
@@ -310,7 +290,7 @@ function UsersPage() {
                     onCancel={() => setDeleting(null)}
                     onDeleted={async (user) => {
                         setDeleting(null);
-                        setNotice({ kind: 'success', message: t('users.deleted', { username: user.username }) });
+                        showOutcome('users', { kind: 'success', message: t('users.deleted', { username: user.username }) });
                         await router.invalidate();
                     }}
                 />

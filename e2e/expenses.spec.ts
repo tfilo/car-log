@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails } from './maildev';
 import { registerUser, submitLogin } from './users';
+import { latestToast } from './toasts';
 
 test.beforeEach(async () => {
     await resetDatabase();
@@ -34,7 +35,7 @@ test('a User creates a Category on the Vehicle, adds an Expense in it, and finds
     await page.getByTestId('categories-add').click();
     await page.getByTestId('category-name').fill('  STK ');
     await page.getByTestId('category-modal_confirm').click();
-    await expect(page.getByTestId('categories-notice')).toHaveText('Kategória STK bola pridaná.');
+    await expect(latestToast(page, 'categories-notice')).toHaveText('Kategória STK bola pridaná.');
     await expect(page.getByTestId('categories-table')).toContainText('STK');
 
     await page.goBack();
@@ -47,7 +48,7 @@ test('a User creates a Category on the Vehicle, adds an Expense in it, and finds
     await page.getByTestId('expense-description').fill('Emisná kontrola');
     await page.getByTestId('expense-modal_confirm').click();
 
-    await expect(page.getByTestId('expenses-notice')).toHaveText('Výdavok bol pridaný.');
+    await expect(latestToast(page, 'expenses-notice')).toHaveText('Výdavok bol pridaný.');
     const row = page.getByTestId('expenses-table').locator('tbody tr').first();
     await expect(row).toContainText('1.3.2026 14:05');
     await expect(row).toContainText('STK');

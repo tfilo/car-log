@@ -1,8 +1,10 @@
 import { useSelector } from '@tanstack/react-form';
 import { Column, Grid, useAppForm } from '@tfilo/tope-ui';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CategoryListItem } from '../categories/categories.server';
 import { FormModal } from '../components/form-modal';
+import { showToast } from '../components/toast';
 import type { OdometerRecord } from '../odometer/odometer-record';
 import { runAction } from '../run-action';
 import { wallClockNow } from '../wall-clock';
@@ -13,7 +15,7 @@ import { createExpenseFn, updateExpenseFn } from './expenses.functions';
 import { MAX_DESCRIPTION_LENGTH, expenseFormSchema } from './expenses.schema';
 import type { ExpenseListItem } from './expenses.server';
 
-/** The field a refusal is about, shown under that field; any other refusal is shown below the form. */
+/** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
 const fieldOfError = {
     [ExpensesErrorCode.CATEGORY_NOT_FOUND]: 'categoryId',
     [ExpensesErrorCode.ODOMETER_REQUIRED]: 'odometer',
@@ -47,6 +49,7 @@ export function ExpenseFormModal({
     onSaved: () => Promise<void>;
 }>) {
     const { t } = useTranslation();
+    const toastContainerId = useId();
     // An Expense in a Category with a distance Service interval needs an Odometer reading.
     const categoriesWithKm = new Set(categories.filter((category) => category.serviceInterval.km !== null).map(({ id }) => id));
 
@@ -69,7 +72,7 @@ export function ExpenseFormModal({
                         errorMap: { ...prev.errorMap, onSubmit: message }
                     }));
                 } else {
-                    formApi.setErrorMap({ onSubmit: { form: message, fields: {} } });
+                    showToast('error', message, { testId: 'expense-error', containerId: toastContainerId });
                 }
                 return;
             }
@@ -77,7 +80,6 @@ export function ExpenseFormModal({
         }
     });
 
-    const submitError = useSelector(form.store, (state) => state.errorMap.onSubmit);
     const odometerRequired = useSelector(form.store, (state) => categoriesWithKm.has(state.values.categoryId));
     const modalKey = expense === null ? 'expenses.addModal' : 'expenses.editModal';
 
@@ -90,8 +92,7 @@ export function ExpenseFormModal({
             confirmLabel={t(`${modalKey}.confirm`)}
             onSubmit={() => form.handleSubmit()}
             onCancel={onCancel}
-            error={submitError}
-            errorTestId='expense-error'
+            toastContainerId={toastContainerId}
         >
             <Grid maxRows={2}>
                 <Column>

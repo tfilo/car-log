@@ -1,6 +1,6 @@
 import { Button, Column, Flex, Grid, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
-import { FormError } from '../components/form-error';
+import { showToast } from '../components/toast';
 import type { ActionOutcome } from '../run-action';
 import { FUELS, FUEL_UNIT } from './fuel';
 import { vehiclesErrorKey } from './vehicles-error-key';
@@ -8,8 +8,8 @@ import { VehiclesErrorCode } from './vehicles.errors';
 import { vehicleSchema, type VehicleFormValues } from './vehicles.schema';
 
 /**
- * Adds or edits a Vehicle. `save` calls the server function with the form's values; once it succeeds, `onSaved` runs. A Fuel still used by
- * Refuelings is reported on the Fuels field, any other refusal below the form.
+ * Adds or edits a Vehicle. `save` calls the server function with the form's values; once it succeeds, `onSaved` runs with the saved values. A Fuel still used by
+ * Refuelings is reported on the Fuels field, any other refusal in a toast.
  */
 export function VehicleForm({
     defaultValues,
@@ -21,7 +21,7 @@ export function VehicleForm({
     defaultValues: VehicleFormValues;
     submitLabel: string;
     save: (values: VehicleFormValues) => Promise<ActionOutcome<unknown, VehiclesErrorCode>>;
-    onSaved: () => Promise<void>;
+    onSaved: (values: VehicleFormValues) => Promise<void>;
     onCancel: () => void;
 }>) {
     const { t } = useTranslation();
@@ -38,11 +38,11 @@ export function VehicleForm({
                 if (result.error === VehiclesErrorCode.FUEL_IN_USE) {
                     formApi.setFieldMeta('fuels', (prev) => ({ ...prev, errorMap: { ...prev.errorMap, onSubmit: message } }));
                 } else {
-                    formApi.setErrorMap({ onSubmit: { form: message, fields: {} } });
+                    showToast('error', message, { testId: 'vehicle-error' });
                 }
                 return;
             }
-            await onSaved();
+            await onSaved(value);
         }
     });
 
@@ -144,14 +144,6 @@ export function VehicleForm({
                         </form.AppField>
                     </Column>
                 </Grid>
-                <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                    {(error) => (
-                        <FormError
-                            message={error}
-                            data-testid='vehicle-error'
-                        />
-                    )}
-                </form.Subscribe>
                 <Flex>
                     <form.AppForm>
                         <form.SubscribeButton data-testid='vehicle-submit'>{submitLabel}</form.SubscribeButton>

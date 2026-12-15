@@ -1,7 +1,8 @@
-import { useSelector } from '@tanstack/react-form';
 import { Notice, useAppForm } from '@tfilo/tope-ui';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormModal } from '../components/form-modal';
+import { showToast } from '../components/toast';
 import { runAction } from '../run-action';
 import { usersErrorKey } from './users-error-key';
 import { UsersErrorCode } from './users.errors';
@@ -18,6 +19,7 @@ export function DeleteUserModal({
     onDeleted
 }: Readonly<{ user: UserListItem; onCancel: () => void; onDeleted: (user: UserListItem) => Promise<void> }>) {
     const { t } = useTranslation();
+    const toastContainerId = useId();
 
     const form = useAppForm({
         defaultValues: { username: '' },
@@ -25,17 +27,15 @@ export function DeleteUserModal({
             onChange: ({ value }) =>
                 value.username === user.username ? undefined : { fields: { username: t(usersErrorKey(UsersErrorCode.USERNAME_MISMATCH)) } }
         },
-        onSubmit: async ({ value, formApi }) => {
+        onSubmit: async ({ value }) => {
             const result = await runAction(() => deleteUserFn({ data: { userId: user.id, username: value.username } }));
             if (!result.ok) {
-                formApi.setErrorMap({ onSubmit: { form: t(usersErrorKey(result.error)), fields: {} } });
+                showToast('error', t(usersErrorKey(result.error)), { testId: 'users-delete-error', containerId: toastContainerId });
                 return;
             }
             await onDeleted(user);
         }
     });
-
-    const submitError = useSelector(form.store, (state) => state.errorMap.onSubmit);
 
     return (
         <FormModal
@@ -46,8 +46,7 @@ export function DeleteUserModal({
             confirmLabel={t('users.deleteModal.confirm')}
             onSubmit={() => form.handleSubmit()}
             onCancel={onCancel}
-            error={submitError}
-            errorTestId='users-delete-error'
+            toastContainerId={toastContainerId}
         >
             <Notice variant='warning'>{t('users.deleteModal.body', { username: user.username })}</Notice>
             <form.AppField name='username'>

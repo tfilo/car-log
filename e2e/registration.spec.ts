@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails, findLink, waitForEmail } from './maildev';
+import { latestToast } from './toasts';
 
 const EMAIL = 'jana@example.com';
 const USERNAME = 'jana';
@@ -19,7 +20,7 @@ test('the first person registers, verifies the email, logs in as Admin and logs 
     await page.getByTestId('login-register').click();
     await page.getByTestId('register-email').fill(EMAIL);
     await page.getByTestId('register-submit').click();
-    await expect(page.getByTestId('register-email-sent')).toContainText(EMAIL);
+    await expect(latestToast(page, 'register-email-sent')).toContainText(EMAIL);
 
     const email = await waitForEmail(EMAIL);
     expect(email.subject).toBe('Overenie e-mailovej adresy');
@@ -29,9 +30,9 @@ test('the first person registers, verifies the email, logs in as Admin and logs 
     await page.getByTestId('verify-password').fill(PASSWORD);
     await page.getByTestId('verify-password-confirmation').fill(PASSWORD);
     await page.getByTestId('verify-submit').click();
-    await expect(page.getByTestId('verify-created')).toHaveText('Účet bol vytvorený. Teraz sa môžete prihlásiť.');
+    await expect(latestToast(page, 'verify-created')).toHaveText('Účet bol vytvorený. Teraz sa môžete prihlásiť.');
 
-    await page.getByTestId('verify-login').click();
+    await expect(page.getByTestId('login')).toBeVisible();
     await page.getByTestId('login-identifier').fill(USERNAME);
     await page.getByTestId('login-password').fill(PASSWORD);
     await page.getByTestId('login-submit').click();

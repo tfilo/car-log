@@ -4,8 +4,7 @@ import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { Button, Card, Flex, Grid, Modal, Notice, Page } from '@tfilo/tope-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FormError } from '../../../components/form-error';
-import { LiveNotice } from '../../../components/live-notice';
+import { showOutcome } from '../../../components/toast';
 import { runAction } from '../../../run-action';
 import { vehiclePictureUrl } from '../../../vehicles/vehicle-picture-url';
 import { vehiclesErrorKey } from '../../../vehicles/vehicles-error-key';
@@ -19,9 +18,6 @@ export const Route = createFileRoute('/_authenticated/vehicles/')({
     component: VehiclesPage
 });
 
-/** What the page tells the User after a delete: a confirmation, or why it failed. */
-type Notice = { kind: 'success' | 'error'; message: string };
-
 function vehicleName(vehicle: VehicleListItem) {
     return `${vehicle.manufacturer} ${vehicle.model}`;
 }
@@ -31,16 +27,15 @@ function VehiclesPage() {
     const router = useRouter();
     const result = Route.useLoaderData();
     const [deleting, setDeleting] = useState<VehicleListItem | null>(null);
-    const [notice, setNotice] = useState<Notice | null>(null);
 
     /** The licence plate, if any, and the Fuels. */
     const describe = (vehicle: VehicleListItem) =>
         [vehicle.licensePlate, vehicle.fuels.map((fuel) => t(`vehicles.fuel.${fuel}`)).join(', ')].filter(Boolean).join(' · ');
 
     const remove = async (vehicle: VehicleListItem) => {
-        setNotice(null);
         const outcome = await runAction(() => deleteVehicleFn({ data: { vehicleId: vehicle.id } }));
-        setNotice(
+        showOutcome(
+            'vehicles',
             outcome.ok
                 ? { kind: 'success', message: t('vehicles.deleted', { name: vehicleName(vehicle) }) }
                 : { kind: 'error', message: t(vehiclesErrorKey(outcome.error)) }
@@ -64,13 +59,6 @@ function VehiclesPage() {
                             {t('vehicles.add')}
                         </Button>
                     </Flex>
-                    {notice?.kind === 'success' && <LiveNotice data-testid='vehicles-notice'>{notice.message}</LiveNotice>}
-                    {notice?.kind === 'error' && (
-                        <FormError
-                            data-testid='vehicles-error'
-                            message={notice.message}
-                        />
-                    )}
                     {result.value.length > 0 ? (
                         <Grid data-testid='vehicles-grid'>
                             {result.value.map((vehicle) => (
@@ -92,10 +80,12 @@ function VehiclesPage() {
                     )}
                 </>
             ) : (
-                <FormError
+                <Notice
+                    variant='danger'
                     data-testid='vehicles-error'
-                    message={t(vehiclesErrorKey(result.error))}
-                />
+                >
+                    {t(vehiclesErrorKey(result.error))}
+                </Notice>
             )}
             <Modal
                 data-testid='vehicles-delete-modal'

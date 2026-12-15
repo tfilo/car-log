@@ -1,14 +1,12 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useState } from 'react';
-import { Link, createFileRoute, redirect } from '@tanstack/react-router';
-import { Button, Column, Flex, Grid, Notice, Page, Section, useAppForm } from '@tfilo/tope-ui';
+import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router';
+import { Button, Column, Flex, Grid, Page, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { getRegistrationEnabled, startRegistrationFn } from '../../auth/auth.functions';
 import { registrationStartSchema } from '../../auth/auth.schema';
 import { authErrorKey } from '../../auth/auth-error-key';
 import { runAction } from '../../run-action';
-import { FormError } from '../../components/form-error';
-import { MessagePage } from '../../components/message-page';
+import { showToast } from '../../components/toast';
 
 // Step 1 of Registration: the visitor enters an email and gets a verification link.
 export const Route = createFileRoute('/register/')({
@@ -26,25 +24,22 @@ export const Route = createFileRoute('/register/')({
 
 function RegisterPage() {
     const { t } = useTranslation();
-    const [sentTo, setSentTo] = useState<string>();
+    const router = useRouter();
 
     const form = useAppForm({
         defaultValues: { email: '' },
         validators: {
             onChange: registrationStartSchema
         },
-        onSubmit: async ({ value, formApi }) => {
+        onSubmit: async ({ value }) => {
             const result = await runAction(() => startRegistrationFn({ data: value }));
             if (!result.ok) {
-                formApi.setErrorMap({
-                    onSubmit: {
-                        form: t(authErrorKey(result.error)),
-                        fields: {}
-                    }
-                });
+                showToast('error', t(authErrorKey(result.error)), { testId: 'form-error' });
                 return;
             }
-            setSentTo(registrationStartSchema.parse(value).email);
+            const { email } = registrationStartSchema.parse(value);
+            showToast('success', t('auth.register.emailSent', { email }), { testId: 'register-email-sent' });
+            await router.navigate({ to: '/login' });
         }
     });
 
@@ -59,23 +54,6 @@ function RegisterPage() {
             {t('auth.register.backToLogin')}
         </Button>
     );
-
-    if (sentTo) {
-        return (
-            <MessagePage
-                data-testid='register'
-                title={t('auth.register.title')}
-                action={backToLogin}
-            >
-                <Notice
-                    variant='success'
-                    data-testid='register-email-sent'
-                >
-                    {t('auth.register.emailSent', { email: sentTo })}
-                </Notice>
-            </MessagePage>
-        );
-    }
 
     return (
         <form
@@ -105,9 +83,6 @@ function RegisterPage() {
                             </form.AppField>
                         </Column>
                     </Grid>
-                    <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                        {(error) => <FormError message={error} />}
-                    </form.Subscribe>
                     <Flex justify='between'>
                         {backToLogin}
                         <form.AppForm>

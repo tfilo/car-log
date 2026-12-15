@@ -1,6 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useState } from 'react';
-import { Link, createFileRoute, redirect } from '@tanstack/react-router';
+import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { Button, Column, Flex, Grid, Notice, Page, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -10,7 +9,7 @@ import { passwordResetSchema } from '../auth/auth.schema';
 import { usePasswordVisibility } from '../auth/use-password-visibility';
 import { authErrorKey } from '../auth/auth-error-key';
 import { runAction } from '../run-action';
-import { FormError } from '../components/form-error';
+import { showToast } from '../components/toast';
 import { MessagePage } from '../components/message-page';
 
 // Opened from the emailed reset link: the User chooses a new password.
@@ -36,20 +35,21 @@ function ResetPasswordPage() {
     const { token } = Route.useSearch();
     const password = usePasswordVisibility();
     const passwordConfirmation = usePasswordVisibility();
-    const [done, setDone] = useState(false);
+    const router = useRouter();
 
     const form = useAppForm({
         defaultValues: { token, password: '', passwordConfirmation: '' },
         validators: {
             onChange: passwordResetSchema
         },
-        onSubmit: async ({ value, formApi }) => {
+        onSubmit: async ({ value }) => {
             const result = await runAction(() => resetPasswordFn({ data: value }));
             if (!result.ok) {
-                formApi.setErrorMap({ onSubmit: { form: t(authErrorKey(result.error)), fields: {} } });
+                showToast('error', t(authErrorKey(result.error)), { testId: 'form-error' });
                 return;
             }
-            setDone(true);
+            showToast('success', t('auth.resetPassword.done'), { testId: 'reset-password-done' });
+            await router.navigate({ to: '/login' });
         }
     });
 
@@ -68,34 +68,11 @@ function ResetPasswordPage() {
                     </Button>
                 }
             >
-                <FormError
-                    message={t(authErrorKey(tokenCheck.error))}
-                    data-testid='reset-password-error'
-                />
-            </MessagePage>
-        );
-    }
-
-    if (done) {
-        return (
-            <MessagePage
-                data-testid='reset-password'
-                title={t('auth.resetPassword.title')}
-                action={
-                    <Button
-                        as={Link}
-                        to='/login'
-                        data-testid='reset-password-login'
-                    >
-                        {t('auth.resetPassword.toLogin')}
-                    </Button>
-                }
-            >
                 <Notice
-                    variant='success'
-                    data-testid='reset-password-done'
+                    variant='danger'
+                    data-testid='reset-password-error'
                 >
-                    {t('auth.resetPassword.done')}
+                    {t(authErrorKey(tokenCheck.error))}
                 </Notice>
             </MessagePage>
         );
@@ -151,9 +128,6 @@ function ResetPasswordPage() {
                             </form.AppField>
                         </Column>
                     </Grid>
-                    <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                        {(error) => <FormError message={error} />}
-                    </form.Subscribe>
                     <Flex>
                         <form.AppForm>
                             <form.SubscribeButton data-testid='reset-password-submit'>

@@ -1,7 +1,8 @@
-import { useSelector } from '@tanstack/react-form';
 import { Column, Grid, Notice, useAppForm } from '@tfilo/tope-ui';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormModal } from '../components/form-modal';
+import { showToast } from '../components/toast';
 import { Role } from '../generated/prisma/enums';
 import { runAction } from '../run-action';
 import { usersErrorKey } from './users-error-key';
@@ -25,6 +26,7 @@ export function CreateUserModal({
     onCreated
 }: Readonly<{ open: boolean; onCancel: () => void; onCreated: (outcome: NotifiedOutcome) => Promise<void> }>) {
     const { t } = useTranslation();
+    const toastContainerId = useId();
 
     const form = useAppForm({
         defaultValues: { email: '', username: '', role: Role.USER as string },
@@ -41,7 +43,7 @@ export function CreateUserModal({
                         errorMap: { ...prev.errorMap, onSubmit: message }
                     }));
                 } else {
-                    formApi.setErrorMap({ onSubmit: { form: message, fields: {} } });
+                    showToast('error', message, { testId: 'users-create-error', containerId: toastContainerId });
                 }
                 return;
             }
@@ -49,8 +51,6 @@ export function CreateUserModal({
             await onCreated(result.value);
         }
     });
-
-    const submitError = useSelector(form.store, (state) => state.errorMap.onSubmit);
 
     return (
         <FormModal
@@ -64,8 +64,7 @@ export function CreateUserModal({
                 form.reset();
                 onCancel();
             }}
-            error={submitError}
-            errorTestId='users-create-error'
+            toastContainerId={toastContainerId}
         >
             <Grid maxRows={1}>
                 <Column>
