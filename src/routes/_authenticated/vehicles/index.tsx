@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { PlusIcon, TrashIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { Button, Card, Column, Flex, Grid, Modal, Page } from '@tfilo/tope-ui';
+import { Button, Card, Flex, Grid, Modal, Page } from '@tfilo/tope-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormError } from '../../../components/form-error';
@@ -80,18 +80,17 @@ function VehiclesPage() {
                     {result.value.length > 0 ? (
                         <Grid data-testid='vehicles-grid'>
                             {result.value.map((vehicle) => (
-                                <Column key={vehicle.id}>
-                                    <Card
-                                        data-testid={`vehicle-card-${vehicle.id}`}
-                                        title={vehicleName(vehicle)}
-                                        description={describe(vehicle)}
-                                        imageUrl={vehicle.pictureId ? vehiclePictureUrl(vehicle.pictureId) : undefined}
-                                        onClick={() => router.navigate({ to: '/vehicles/$vehicleId', params: { vehicleId: vehicle.id } })}
-                                        actionIcon={TrashIcon}
-                                        actionLabel={t('vehicles.deleteAction')}
-                                        onAction={() => setDeleting(vehicle)}
-                                    />
-                                </Column>
+                                <Card
+                                    key={vehicle.id}
+                                    data-testid={`vehicle-card-${vehicle.id}`}
+                                    title={vehicleName(vehicle)}
+                                    description={describe(vehicle)}
+                                    imageUrl={vehicle.pictureId ? vehiclePictureUrl(vehicle.pictureId) : undefined}
+                                    onClick={() => router.navigate({ to: '/vehicles/$vehicleId', params: { vehicleId: vehicle.id } })}
+                                    actionIcon={TrashIcon}
+                                    actionLabel={t('vehicles.deleteAction')}
+                                    onAction={() => setDeleting(vehicle)}
+                                />
                             ))}
                         </Grid>
                     ) : (

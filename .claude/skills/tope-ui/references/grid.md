@@ -2,7 +2,7 @@
 
 ## When to use
 
-Use `Grid` for a **responsive multi-column layout**: form fields side by side, a set of `Card` tiles, key-value blocks. Cells are `Column` components (or any other element).
+Use `Grid` for a **responsive multi-column layout**: form fields side by side, a set of `Card` tiles, key-value blocks. Cells are `Column` components or any other element. A `Card` is a cell by itself: put it directly in the `Grid`, without a `Column`.
 
 - On desktop it has up to 4 columns, on tablet 2 and on mobile 1, with a fixed gap between cells.
 - Use `Column` with `colspan` for a cell that spans more columns.
@@ -27,11 +27,21 @@ import { Column, Grid } from '@tfilo/tope-ui';
 </Grid>
 ```
 
+Cards go directly in the grid, one per cell:
+
+```tsx
+<Grid data-testid='vehicles-grid'>
+    {vehicles.map((vehicle) => (
+        <Card key={vehicle.id} title={vehicle.name} imageUrl={vehicle.imageUrl} />
+    ))}
+</Grid>
+```
+
 ## Props
 
 | Prop          | Type          | Required | Default | Description                                                               |
 | ------------- | ------------- | -------- | ------- | ------------------------------------------------------------------------- |
-| `children`    | `ReactNode`   | No       | -       | Grid cells, usually `Column` components.                                  |
+| `children`    | `ReactNode`   | No       | -       | Grid cells: `Column` components, or `Card` components directly.           |
 | `maxRows`     | `4 \| 2 \| 1` | No       | `4`     | **Number of columns on desktop** (despite its name). See the table below. |
 | `data-testid` | `string`      | No       | -       | Test id of the grid. See [Testing](#testing).                             |
 
