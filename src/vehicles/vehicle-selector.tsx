@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { ChoiceSelect } from '../components/choice-select';
+import { vehicleName } from './vehicle-name';
 import type { VehicleListItem } from './vehicles.server';
 
 /**
@@ -25,7 +26,7 @@ export function VehicleSelector({
             onChange={onSelect}
             options={vehicles.map((vehicle) => ({
                 value: vehicle.id,
-                label: [`${vehicle.manufacturer} ${vehicle.model}`, vehicle.licensePlate].filter(Boolean).join(' · ')
+                label: [vehicleName(vehicle), vehicle.licensePlate].filter(Boolean).join(' · ')
             }))}
         />
     );

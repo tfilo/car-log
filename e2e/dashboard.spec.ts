@@ -38,12 +38,12 @@ test('a User sees on Nástenka what needs attention, adds records from it, and o
     await expect(page.getByTestId('dashboard-attention')).toContainText('Škoda Octavia');
     await expect(page.getByTestId('dashboard-attention')).toContainText('STK');
     await expect(page.getByTestId('dashboard-attention')).toContainText('Nezaznamenané');
-    const summary = page.locator('button[data-testid^="dashboard-vehicle-"]', { hasText: 'Škoda Octavia' });
+    const summary = page.getByRole('button', { name: 'Otvoriť tankovanie vozidla Škoda Octavia' });
     await expect(summary).toContainText('Stav tachometra: –');
     await expect(summary).toContainText('Vyžaduje pozornosť: 1');
 
-    // "+ Tankovanie" opens the add form of Tankovanie with the Vehicle chosen.
-    await page.getByRole('button', { name: 'Pridať tankovanie vozidla Škoda Octavia' }).click();
+    // Its Pridať tankovanie button opens the add form of Tankovanie with the Vehicle chosen.
+    await page.getByRole('button', { name: 'Pridať tankovanie' }).click();
     await expect(page).toHaveURL(/\/refuelings\?vehicleId=[0-9a-f-]{36}&add=true$/);
     await page.getByTestId('refueling-amount').fill('40');
     await page.getByTestId('refueling-total-cost').fill('60');
@@ -52,10 +52,10 @@ test('a User sees on Nástenka what needs attention, adds records from it, and o
     await expect(latestToast(page, 'refuelings-notice')).toHaveText('Tankovanie bolo pridané.');
     await expect(page).toHaveURL(/\/refuelings\?vehicleId=[0-9a-f-]{36}$/);
 
-    // "+ Výdavok" opens the add form of Výdavky; recording STK takes it off the attention panel.
+    // Its Pridať výdavok button opens the add form of Výdavky; recording STK takes it off the attention panel.
     await page.getByTestId('header_menu_item_0').click();
     await expect(summary).toContainText('Stav tachometra: 50 120 km');
-    await page.getByRole('button', { name: 'Pridať výdavok vozidla Škoda Octavia' }).click();
+    await page.getByRole('button', { name: 'Pridať výdavok' }).click();
     await page.getByTestId('expense-price').fill('45');
     await page.getByTestId('expense-modal_confirm').click();
     await expect(latestToast(page, 'expenses-notice')).toHaveText('Výdavok bol pridaný.');

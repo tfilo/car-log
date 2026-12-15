@@ -29,10 +29,9 @@
             "attention": "Vyžaduje pozornosť: {{count}}",
             "unknown": "–"
         },
-        "addRefueling": "Tankovanie",
-        "addExpense": "Výdavok",
-        "addRefuelingFor": "Pridať tankovanie vozidla {{name}}",
-        "addExpenseFor": "Pridať výdavok vozidla {{name}}"
+        "addRefuelingFor": "Pridať tankovanie",
+        "addExpenseFor": "Pridať výdavok",
+        "openRefuelings": "Otvoriť tankovanie vozidla {{name}}"
     },
     "validation": {
         "required": "Toto pole je povinné.",

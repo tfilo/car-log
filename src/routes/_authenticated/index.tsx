@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
-import { PlusIcon } from '@heroicons/react/16/solid';
+import { BanknotesIcon, BeakerIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { Button, Card, Column, createColumns, Flex, Grid, Notice, Page, Section, Table } from '@tfilo/tope-ui';
+import { createColumns, Grid, Notice, Page, Section, Table } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { StatusTag } from '../../categories/status-tag';
 import { dashboardFn } from '../../dashboard/dashboard.functions';
@@ -9,6 +9,7 @@ import type { AttentionItem, Dashboard, VehicleSummary } from '../../dashboard/d
 import { formatCost, formatOdometer } from '../../format';
 import { runAction } from '../../run-action';
 import { NoVehicles } from '../../vehicles/no-vehicles';
+import { vehicleName } from '../../vehicles/vehicle-name';
 import { vehiclePictureUrl } from '../../vehicles/vehicle-picture-url';
 import { vehiclesErrorKey } from '../../vehicles/vehicles-error-key';
 
@@ -18,10 +19,6 @@ export const Route = createFileRoute('/_authenticated/')({
     loader: () => runAction(() => dashboardFn()),
     component: DashboardPage
 });
-
-function vehicleName(vehicle: Pick<VehicleSummary, 'manufacturer' | 'model'>) {
-    return `${vehicle.manufacturer} ${vehicle.model}`;
-}
 
 function DashboardPage() {
     const { t } = useTranslation();
@@ -72,18 +69,6 @@ function DashboardContent({ dashboard }: Readonly<{ dashboard: Dashboard }>) {
         }
     ]);
 
-    /** The latest Odometer reading, the Cost per 100 km over the last 12 months and the Categories needing attention. */
-    const describe = (vehicle: VehicleSummary) =>
-        [
-            t('dashboard.summary.odometer', {
-                odometer: vehicle.latestOdometer === null ? t('dashboard.summary.unknown') : formatOdometer(vehicle.latestOdometer)
-            }),
-            t('dashboard.summary.costPer100Km', {
-                cost: vehicle.costPer100Km === null ? t('dashboard.summary.unknown') : formatCost(vehicle.costPer100Km)
-            }),
-            t('dashboard.summary.attention', { count: vehicle.attentionCount })
-        ].join(' · ');
-
     return (
         <>
             <Section title={t('dashboard.attention.title')}>
@@ -105,44 +90,76 @@ function DashboardContent({ dashboard }: Readonly<{ dashboard: Dashboard }>) {
                 )}
             </Section>
             <Section title={t('dashboard.vehicles')}>
-                <Grid data-testid='dashboard-vehicles'>
+                <Grid
+                    data-testid='dashboard-vehicles'
+                    maxRows={2}
+                >
                     {dashboard.vehicles.map((vehicle) => (
-                        // A Card holds no buttons, so the quick-add buttons sit under it in the same cell.
-                        <Column
+                        <VehicleSummarySection
                             key={vehicle.id}
-                            className='flex flex-col gap-sm'
-                        >
-                            <Card
-                                data-testid={`dashboard-vehicle-${vehicle.id}`}
-                                title={vehicleName(vehicle)}
-                                description={describe(vehicle)}
-                                imageUrl={vehicle.pictureId ? vehiclePictureUrl(vehicle.pictureId) : undefined}
-                                onClick={() => router.navigate({ to: '/refuelings', search: { vehicleId: vehicle.id } })}
-                            />
-                            <Flex>
-                                <Button
-                                    data-testid={`dashboard-add-refueling-${vehicle.id}`}
-                                    icon={PlusIcon}
-                                    variant='outline'
-                                    aria-label={t('dashboard.addRefuelingFor', { name: vehicleName(vehicle) })}
-                                    onClick={() => router.navigate({ to: '/refuelings', search: { vehicleId: vehicle.id, add: true } })}
-                                >
-                                    {t('dashboard.addRefueling')}
-                                </Button>
-                                <Button
-                                    data-testid={`dashboard-add-expense-${vehicle.id}`}
-                                    icon={PlusIcon}
-                                    variant='outline'
-                                    aria-label={t('dashboard.addExpenseFor', { name: vehicleName(vehicle) })}
-                                    onClick={() => router.navigate({ to: '/expenses', search: { vehicleId: vehicle.id, add: true } })}
-                                >
-                                    {t('dashboard.addExpense')}
-                                </Button>
-                            </Flex>
-                        </Column>
+                            vehicle={vehicle}
+                        />
                     ))}
                 </Grid>
             </Section>
         </>
+    );
+}
+
+/**
+ * One Vehicle's summary: its quick-add buttons next to its name, then its picture, if any, and its figures. Clicking the
+ * picture or the figures opens Tankovanie with the Vehicle.
+ */
+function VehicleSummarySection({ vehicle }: Readonly<{ vehicle: VehicleSummary }>) {
+    const { t } = useTranslation();
+    const router = useRouter();
+    const name = vehicleName(vehicle);
+    const unknown = t('dashboard.summary.unknown');
+
+    return (
+        <Section
+            title={name}
+            titleType='h3'
+            actions={[
+                {
+                    icon: BeakerIcon,
+                    title: t('dashboard.addRefuelingFor', { name }),
+                    onClick: () => router.navigate({ to: '/refuelings', search: { vehicleId: vehicle.id, add: true } })
+                },
+                {
+                    icon: BanknotesIcon,
+                    title: t('dashboard.addExpenseFor', { name }),
+                    onClick: () => router.navigate({ to: '/expenses', search: { vehicleId: vehicle.id, add: true } })
+                }
+            ]}
+        >
+            <button
+                type='button'
+                data-testid={`dashboard-vehicle-${vehicle.id}`}
+                aria-label={t('dashboard.openRefuelings', { name })}
+                className='flex cursor-pointer flex-col gap-sm rounded-md text-left hover:bg-secondary-extra-light focus-visible:outline-2 focus-visible:outline-primary'
+                onClick={() => router.navigate({ to: '/refuelings', search: { vehicleId: vehicle.id } })}
+            >
+                {vehicle.pictureId && (
+                    <img
+                        data-testid={`dashboard-vehicle-picture-${vehicle.id}`}
+                        src={vehiclePictureUrl(vehicle.pictureId)}
+                        alt={t('vehicles.picture.alt', { name })}
+                        className='max-h-[12rem] w-full rounded-md object-cover'
+                    />
+                )}
+                <p>
+                    {t('dashboard.summary.odometer', {
+                        odometer: vehicle.latestOdometer === null ? unknown : formatOdometer(vehicle.latestOdometer)
+                    })}
+                </p>
+                <p>
+                    {t('dashboard.summary.costPer100Km', {
+                        cost: vehicle.costPer100Km === null ? unknown : formatCost(vehicle.costPer100Km)
+                    })}
+                </p>
+                <p>{t('dashboard.summary.attention', { count: vehicle.attentionCount })}</p>
+            </button>
+        </Section>
     );
 }
