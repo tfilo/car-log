@@ -54,7 +54,7 @@
         "@tanstack/react-router-devtools": "1.167.4",
         "@tanstack/react-router-ssr-query": "1.167.3",
         "@tanstack/react-start": "1.170.0",
-        "@tfilo/tope-ui": "1.2.0",
+        "@tfilo/tope-ui": "1.3.0",
         "handlebars": "4.7.10",
         "heic-decode": "2.1.0",
         "i18next": "27.2.11",
