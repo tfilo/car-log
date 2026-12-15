@@ -111,8 +111,10 @@ export function CategoryFormModal({
                         )}
                     </form.AppField>
                 </Column>
+                <Column colspan={2}>
+                    <Notice>{t('categories.form.serviceIntervalHint')}</Notice>
+                </Column>
             </Grid>
-            <Notice>{t('categories.form.serviceIntervalHint')}</Notice>
         </FormModal>
     );
 }

@@ -58,12 +58,12 @@ export function UsernameChangeForm({ username }: Readonly<{ username: string }>)
                                 <field.Input
                                     data-testid='profile-username'
                                     label={t('profile.username.username')}
-                                    placeholder={t('profile.username.usernameHint')}
                                     autoComplete='username'
                                     required
                                 />
                             )}
                         </form.AppField>
+                        <p className='text-sm text-secondary'>{t('profile.username.usernameHint')}</p>
                     </Column>
                     <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
                         {(error) => (

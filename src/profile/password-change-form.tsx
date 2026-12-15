@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Column, Flex, Grid, Notice, Section, useAppForm } from '@tfilo/tope-ui';
+import { Column, Flex, Grid, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { usePasswordVisibility } from '../auth/use-password-visibility';
 import { FormError } from '../components/form-error';
@@ -61,7 +61,6 @@ export function PasswordChangeForm({ username }: Readonly<{ username: string }>)
                 title={t('profile.password.title')}
                 hasBorder
             >
-                <Notice>{t('profile.password.passwordHint')}</Notice>
                 <Grid maxRows={1}>
                     <Column>
                         <form.AppField name='currentPassword'>
@@ -88,6 +87,7 @@ export function PasswordChangeForm({ username }: Readonly<{ username: string }>)
                                 />
                             )}
                         </form.AppField>
+                        <p className='text-sm text-secondary'>{t('profile.password.passwordHint')}</p>
                     </Column>
                     <Column>
                         <form.AppField name='passwordConfirmation'>

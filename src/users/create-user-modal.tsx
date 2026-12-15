@@ -67,8 +67,10 @@ export function CreateUserModal({
             error={submitError}
             errorTestId='users-create-error'
         >
-            <Notice>{t('users.createModal.intro')}</Notice>
             <Grid maxRows={1}>
+                <Column>
+                    <Notice>{t('users.createModal.intro')}</Notice>
+                </Column>
                 <Column>
                     <form.AppField name='email'>
                         {(field) => (
