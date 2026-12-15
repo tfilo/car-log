@@ -85,7 +85,7 @@ function VehiclesPage() {
                                         data-testid={`vehicle-card-${vehicle.id}`}
                                         title={vehicleName(vehicle)}
                                         description={describe(vehicle)}
-                                        imageUrl={vehicle.pictureId ? vehiclePictureUrl(vehicle.pictureId, 'small') : undefined}
+                                        imageUrl={vehicle.pictureId ? vehiclePictureUrl(vehicle.pictureId) : undefined}
                                         onClick={() => router.navigate({ to: '/vehicles/$vehicleId', params: { vehicleId: vehicle.id } })}
                                         actionIcon={TrashIcon}
                                         actionLabel={t('vehicles.deleteAction')}

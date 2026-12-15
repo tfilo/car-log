@@ -263,19 +263,15 @@ describe('parseVehiclePictureUpload', () => {
 describe('vehiclePictureParamsSchema', () => {
     const PICTURE_ID = '0193a5e2-7c1d-7000-8000-000000000001';
 
-    it.each(['large', 'small'])('accepts the %s size', (size) => {
-        expect(vehiclePictureParamsSchema.parse({ pictureId: PICTURE_ID, size })).toEqual({ pictureId: PICTURE_ID, size });
+    it('accepts a picture id', () => {
+        expect(vehiclePictureParamsSchema.parse({ pictureId: PICTURE_ID })).toEqual({ pictureId: PICTURE_ID });
     });
 
     it.each([
-        ['a picture id that is not a UUID', { pictureId: 'abc', size: 'large' }],
-        ['a picture id with a path in it', { pictureId: `../${PICTURE_ID}`, size: 'large' }],
-        ['a picture id with an extra character', { pictureId: `${PICTURE_ID}0`, size: 'large' }],
-        ['an unknown size', { pictureId: PICTURE_ID, size: 'medium' }],
-        ['a size in capitals', { pictureId: PICTURE_ID, size: 'LARGE' }],
-        ['a size given in pixels', { pictureId: PICTURE_ID, size: '1200' }],
-        ['no size', { pictureId: PICTURE_ID }],
-        ['no picture id', { size: 'small' }]
+        ['a picture id that is not a UUID', { pictureId: 'abc' }],
+        ['a picture id with a path in it', { pictureId: `../${PICTURE_ID}` }],
+        ['a picture id with an extra character', { pictureId: `${PICTURE_ID}0` }],
+        ['no picture id', {}]
     ])('refuses %s', (_, params) => {
         expect(vehiclePictureParamsSchema.safeParse(params).success).toBe(false);
     });

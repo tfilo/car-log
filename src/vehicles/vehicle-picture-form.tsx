@@ -91,7 +91,7 @@ export function VehiclePictureForm({
                 {pictureId ? (
                     <img
                         data-testid='vehicle-picture'
-                        src={vehiclePictureUrl(pictureId, 'large')}
+                        src={vehiclePictureUrl(pictureId)}
                         alt={t('vehicles.picture.alt', { name: vehicleName })}
                         className='size-auto max-h-[24rem] max-w-full rounded-md'
                     />
