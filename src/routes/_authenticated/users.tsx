@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { ArrowDownIcon, ArrowUpIcon, CheckIcon, NoSymbolIcon, PlayIcon, PlusIcon, XMarkIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
-import { Button, Flex, Modal, Page, Table, Tag, createColumns } from '@tfilo/tope-ui';
+import { Button, createColumns, Flex, Modal, Notice, Page, Table, Tag } from '@tfilo/tope-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usersErrorKey } from '../../users/users-error-key';
@@ -19,6 +19,7 @@ import {
 import type { NotifiedOutcome, UserListItem } from '../../users/users.server';
 import { DeleteButton } from '../../components/delete-button';
 import { FormError } from '../../components/form-error';
+import { LiveNotice } from '../../components/live-notice';
 import { MobileRow } from '../../components/mobile-row';
 import { Role, UserState } from '../../generated/prisma/enums';
 import { runAction, type ActionOutcome } from '../../run-action';
@@ -236,22 +237,14 @@ function UsersPage() {
                             {t('users.create')}
                         </Button>
                     </Flex>
-                    {notice?.kind === 'success' && (
-                        <p
-                            role='status'
-                            data-testid='users-notice'
-                        >
-                            {notice.message}
-                        </p>
-                    )}
+                    {notice?.kind === 'success' && <LiveNotice data-testid='users-notice'>{notice.message}</LiveNotice>}
                     {notice?.kind === 'warning' && (
-                        <p
-                            role='alert'
-                            className='text-warning'
+                        <LiveNotice
+                            variant='warning'
                             data-testid='users-warning'
                         >
                             {notice.message}
-                        </p>
+                        </LiveNotice>
                     )}
                     {notice?.kind === 'error' && (
                         <FormError
@@ -278,7 +271,7 @@ function UsersPage() {
                             )}
                         />
                     ) : (
-                        <p>{t('users.empty')}</p>
+                        <Notice>{t('users.empty')}</Notice>
                     )}
                 </>
             ) : (

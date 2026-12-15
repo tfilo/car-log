@@ -1,5 +1,5 @@
 import { useSelector } from '@tanstack/react-form';
-import { Column, Grid, useAppForm } from '@tfilo/tope-ui';
+import { Column, Grid, Notice, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { FormModal } from '../components/form-modal';
 import { runAction } from '../run-action';
@@ -112,7 +112,7 @@ export function CategoryFormModal({
                     </form.AppField>
                 </Column>
             </Grid>
-            <p className='text-sm text-secondary'>{t('categories.form.serviceIntervalHint')}</p>
+            <Notice>{t('categories.form.serviceIntervalHint')}</Notice>
         </FormModal>
     );
 }

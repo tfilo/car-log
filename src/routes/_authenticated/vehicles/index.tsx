@@ -1,10 +1,11 @@
 /* eslint-disable react-refresh/only-export-components */
 import { PlusIcon, TrashIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { Button, Card, Flex, Grid, Modal, Page } from '@tfilo/tope-ui';
+import { Button, Card, Flex, Grid, Modal, Notice, Page } from '@tfilo/tope-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormError } from '../../../components/form-error';
+import { LiveNotice } from '../../../components/live-notice';
 import { runAction } from '../../../run-action';
 import { vehiclePictureUrl } from '../../../vehicles/vehicle-picture-url';
 import { vehiclesErrorKey } from '../../../vehicles/vehicles-error-key';
@@ -63,14 +64,7 @@ function VehiclesPage() {
                             {t('vehicles.add')}
                         </Button>
                     </Flex>
-                    {notice?.kind === 'success' && (
-                        <p
-                            role='status'
-                            data-testid='vehicles-notice'
-                        >
-                            {notice.message}
-                        </p>
-                    )}
+                    {notice?.kind === 'success' && <LiveNotice data-testid='vehicles-notice'>{notice.message}</LiveNotice>}
                     {notice?.kind === 'error' && (
                         <FormError
                             data-testid='vehicles-error'
@@ -94,7 +88,7 @@ function VehiclesPage() {
                             ))}
                         </Grid>
                     ) : (
-                        <p data-testid='vehicles-empty'>{t('vehicles.empty')}</p>
+                        <Notice data-testid='vehicles-empty'>{t('vehicles.empty')}</Notice>
                     )}
                 </>
             ) : (

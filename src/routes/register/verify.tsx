@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useRef, useState } from 'react';
 import { Link, createFileRoute, redirect } from '@tanstack/react-router';
-import { Button, Column, Flex, Grid, Page, Section, useAppForm } from '@tfilo/tope-ui';
+import { Button, Column, Flex, Grid, Notice, Page, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { checkRegistrationTokenFn, completeRegistrationFn } from '../../auth/auth.functions';
@@ -98,9 +98,12 @@ function VerifyPage() {
                 title={t('auth.verify.title')}
                 action={<LoginButton label={t('auth.verify.toLogin')} />}
             >
-                <p data-testid='verify-created'>
+                <Notice
+                    variant={createdState === UserState.ACTIVE ? 'success' : 'info'}
+                    data-testid='verify-created'
+                >
                     {createdState === UserState.ACTIVE ? t('auth.verify.created') : t('auth.verify.createdPending')}
-                </p>
+                </Notice>
             </MessagePage>
         );
     }
@@ -118,7 +121,7 @@ function VerifyPage() {
                 title={t('auth.verify.title')}
             >
                 <Section>
-                    <p>{t('auth.verify.intro', { email: tokenCheck.value.email })}</p>
+                    <Notice>{t('auth.verify.intro', { email: tokenCheck.value.email })}</Notice>
                     <Grid maxRows={1}>
                         <Column>
                             <form.AppField name='username'>
@@ -145,7 +148,7 @@ function VerifyPage() {
                                     />
                                 )}
                             </form.AppField>
-                            <p className='pt-sm text-sm text-secondary'>{t('auth.verify.passwordHint')}</p>
+                            <Notice>{t('auth.verify.passwordHint')}</Notice>
                         </Column>
                         <Column>
                             <form.AppField name='passwordConfirmation'>

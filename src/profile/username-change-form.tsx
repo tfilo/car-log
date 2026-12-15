@@ -3,6 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import { Column, Flex, Grid, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { FormError } from '../components/form-error';
+import { LiveNotice } from '../components/live-notice';
 import { runAction } from '../run-action';
 import { profileErrorKey } from './profile-error-key';
 import { ProfileErrorCode } from './profile.errors';
@@ -73,12 +74,7 @@ export function UsernameChangeForm({ username }: Readonly<{ username: string }>)
                         )}
                     </form.Subscribe>
                     {changedTo && (
-                        <p
-                            role='status'
-                            data-testid='profile-username-done'
-                        >
-                            {t('profile.username.done', { username: changedTo })}
-                        </p>
+                        <LiveNotice data-testid='profile-username-done'>{t('profile.username.done', { username: changedTo })}</LiveNotice>
                     )}
                 </Grid>
                 <Flex>

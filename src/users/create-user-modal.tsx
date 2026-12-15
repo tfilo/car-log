@@ -1,5 +1,5 @@
 import { useSelector } from '@tanstack/react-form';
-import { Column, Grid, useAppForm } from '@tfilo/tope-ui';
+import { Column, Grid, Notice, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { FormModal } from '../components/form-modal';
 import { Role } from '../generated/prisma/enums';
@@ -67,7 +67,7 @@ export function CreateUserModal({
             error={submitError}
             errorTestId='users-create-error'
         >
-            <p>{t('users.createModal.intro')}</p>
+            <Notice>{t('users.createModal.intro')}</Notice>
             <Grid maxRows={1}>
                 <Column>
                     <form.AppField name='email'>

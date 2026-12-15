@@ -1,10 +1,11 @@
 import { PlusIcon } from '@heroicons/react/16/solid';
 import { useRouter } from '@tanstack/react-router';
-import { Button, Flex, Modal, Section, Table, Tag, createColumns } from '@tfilo/tope-ui';
+import { Button, createColumns, Flex, Modal, Notice, Section, Table, Tag } from '@tfilo/tope-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeleteButton } from '../components/delete-button';
 import { FormError } from '../components/form-error';
+import { LiveNotice } from '../components/live-notice';
 import { MobileRow } from '../components/mobile-row';
 import { formatKm, NBSP } from '../format';
 import { runAction } from '../run-action';
@@ -137,7 +138,7 @@ export function CategoriesSection({ vehicleId, categories }: Readonly<{ vehicleI
     return (
         <Section title={t('categories.title')}>
             {categories.length === 0 ? (
-                <p data-testid='categories-empty'>{t('categories.empty')}</p>
+                <Notice data-testid='categories-empty'>{t('categories.empty')}</Notice>
             ) : (
                 <Table
                     data-testid='categories-table'
@@ -168,14 +169,7 @@ export function CategoriesSection({ vehicleId, categories }: Readonly<{ vehicleI
                     )}
                 />
             )}
-            {notice?.kind === 'success' && (
-                <p
-                    role='status'
-                    data-testid='categories-notice'
-                >
-                    {notice.message}
-                </p>
-            )}
+            {notice?.kind === 'success' && <LiveNotice data-testid='categories-notice'>{notice.message}</LiveNotice>}
             {notice?.kind === 'error' && (
                 <FormError
                     data-testid='categories-error'

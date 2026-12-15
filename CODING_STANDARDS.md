@@ -28,6 +28,7 @@ Rules applied when reviewing a change.
 
 ## User interface
 
+- **A message to the User is a tope-ui `Notice`, not a plain paragraph.** That covers intros and hints before a form, empty states, confirmations, warnings and errors. Use `variant='success'` for a done action, `'warning'` for an irreversible one and `'danger'` for a refusal or failure. A message that appears after an action uses `LiveNotice` (`src/components/live-notice.tsx`), and a form's error uses `FormError`, which is built on it: `Notice` alone is not announced to screen readers. A confirmation `Modal`'s own `body` stays plain text.
 - **A Table's row actions sit in a last column that is pinned to the right edge.** The column's `header` is the translated "actions" title and its `additionalClassName` is `'w-none whitespace-nowrap border-l text-right sticky right-none bg-white'`. The column then only takes the buttons' width, stays visible while the Table scrolls sideways, and its white background hides the cells that scroll beneath it.
 - **Clicking a Table row opens that row's detail, or its edit `Modal`.** Use the Table's `onRowClick` for this, not an edit or detail button in the actions column.
 - **A Table with more than 3 columns, or with long content that does not wrap, provides `renderMobileRow`.** It lays the row out for phones and other narrow screens.

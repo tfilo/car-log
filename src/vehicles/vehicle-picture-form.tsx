@@ -1,9 +1,10 @@
 import { TrashIcon } from '@heroicons/react/16/solid';
 import { useRouter } from '@tanstack/react-router';
-import { Column, Flex, Grid, Modal, Section, useAppForm } from '@tfilo/tope-ui';
+import { Column, Flex, Grid, Modal, Notice, Section, useAppForm } from '@tfilo/tope-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormError } from '../components/form-error';
+import { LiveNotice } from '../components/live-notice';
 import { runAction } from '../run-action';
 import { vehiclePictureUrl } from './vehicle-picture-url';
 import { vehiclesErrorKey } from './vehicles-error-key';
@@ -96,7 +97,7 @@ export function VehiclePictureForm({
                         className='size-auto max-h-[24rem] max-w-full rounded-md'
                     />
                 ) : (
-                    <p data-testid='vehicle-picture-none'>{t('vehicles.picture.none')}</p>
+                    <Notice data-testid='vehicle-picture-none'>{t('vehicles.picture.none')}</Notice>
                 )}
                 <Grid maxRows={1}>
                     <Column>
@@ -112,7 +113,7 @@ export function VehiclePictureForm({
                                 />
                             )}
                         </form.AppField>
-                        <p>{t('vehicles.picture.hint')}</p>
+                        <Notice>{t('vehicles.picture.hint')}</Notice>
                     </Column>
                 </Grid>
                 <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
@@ -127,14 +128,7 @@ export function VehiclePictureForm({
                     message={removeError}
                     data-testid='vehicle-picture-remove-error'
                 />
-                {notice && (
-                    <p
-                        role='status'
-                        data-testid='vehicle-picture-notice'
-                    >
-                        {notice}
-                    </p>
-                )}
+                {notice && <LiveNotice data-testid='vehicle-picture-notice'>{notice}</LiveNotice>}
                 <Flex>
                     <form.AppForm>
                         <form.SubscribeButton data-testid='vehicle-picture-submit'>{t('vehicles.picture.upload')}</form.SubscribeButton>

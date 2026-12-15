@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Column, Flex, Grid, Section, useAppForm } from '@tfilo/tope-ui';
+import { Column, Flex, Grid, Notice, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { usePasswordVisibility } from '../auth/use-password-visibility';
 import { FormError } from '../components/form-error';
+import { LiveNotice } from '../components/live-notice';
 import { runAction } from '../run-action';
 import { profileErrorKey } from './profile-error-key';
 import { ProfileErrorCode } from './profile.errors';
@@ -60,7 +61,7 @@ export function PasswordChangeForm({ username }: Readonly<{ username: string }>)
                 title={t('profile.password.title')}
                 hasBorder
             >
-                <p>{t('profile.password.passwordHint')}</p>
+                <Notice>{t('profile.password.passwordHint')}</Notice>
                 <Grid maxRows={1}>
                     <Column>
                         <form.AppField name='currentPassword'>
@@ -109,14 +110,7 @@ export function PasswordChangeForm({ username }: Readonly<{ username: string }>)
                             />
                         )}
                     </form.Subscribe>
-                    {done && (
-                        <p
-                            role='status'
-                            data-testid='profile-password-done'
-                        >
-                            {t('profile.password.done')}
-                        </p>
-                    )}
+                    {done && <LiveNotice data-testid='profile-password-done'>{t('profile.password.done')}</LiveNotice>}
                 </Grid>
                 <Flex>
                     <form.AppForm>

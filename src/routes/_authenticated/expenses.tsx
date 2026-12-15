@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { PlusIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
-import { Button, Flex, Modal, Page, Table, createColumns } from '@tfilo/tope-ui';
+import { Button, createColumns, Flex, Modal, Notice, Page, Table } from '@tfilo/tope-ui';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { categoriesErrorKey } from '../../categories/categories-error-key';
@@ -10,6 +10,7 @@ import type { CategoryListItem } from '../../categories/categories.server';
 import { ChoiceSelect } from '../../components/choice-select';
 import { DeleteButton } from '../../components/delete-button';
 import { FormError } from '../../components/form-error';
+import { LiveNotice } from '../../components/live-notice';
 import { MobileRow } from '../../components/mobile-row';
 import { ExpenseFormModal } from '../../expenses/expense-form-modal';
 import { expensesErrorMessage } from '../../expenses/expenses-error-message';
@@ -212,7 +213,7 @@ function VehicleExpenses({
                     </Flex>
                 ) : (
                     <>
-                        <p data-testid='expenses-no-categories'>{t('expenses.noCategories')}</p>
+                        <Notice data-testid='expenses-no-categories'>{t('expenses.noCategories')}</Notice>
                         <Flex>
                             <Button
                                 data-testid='expenses-go-to-categories'
@@ -224,14 +225,7 @@ function VehicleExpenses({
                     </>
                 )}
             </Flex>
-            {notice?.kind === 'success' && (
-                <p
-                    role='status'
-                    data-testid='expenses-notice'
-                >
-                    {notice.message}
-                </p>
-            )}
+            {notice?.kind === 'success' && <LiveNotice data-testid='expenses-notice'>{notice.message}</LiveNotice>}
             {notice?.kind === 'error' && (
                 <FormError
                     data-testid='expenses-error'
@@ -271,7 +265,7 @@ function VehicleExpenses({
                     </MobileRow>
                 )}
             />
-            {total === 0 && <p data-testid='expenses-empty'>{t('expenses.empty')}</p>}
+            {total === 0 && <Notice data-testid='expenses-empty'>{t('expenses.empty')}</Notice>}
             {openForm && (
                 <ExpenseFormModal
                     vehicleId={vehicle.id}

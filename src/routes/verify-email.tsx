@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useState } from 'react';
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
-import { Button } from '@tfilo/tope-ui';
+import { Button, Notice } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { FormError } from '../components/form-error';
@@ -56,7 +56,12 @@ function VerifyEmailPage() {
                 title={t('profile.verifyEmail.title')}
                 action={<ContinueButton />}
             >
-                <p data-testid='verify-email-done'>{t('profile.verifyEmail.done', { email: confirmedEmail })}</p>
+                <Notice
+                    variant='success'
+                    data-testid='verify-email-done'
+                >
+                    {t('profile.verifyEmail.done', { email: confirmedEmail })}
+                </Notice>
             </MessagePage>
         );
     }
@@ -104,7 +109,7 @@ function VerifyEmailPage() {
                 </Button>
             }
         >
-            <p>{t('profile.verifyEmail.intro', { email: tokenCheck.value.email })}</p>
+            <Notice>{t('profile.verifyEmail.intro', { email: tokenCheck.value.email })}</Notice>
             {error && (
                 <FormError
                     message={t(profileErrorKey(error))}

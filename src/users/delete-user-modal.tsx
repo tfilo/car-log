@@ -1,5 +1,5 @@
 import { useSelector } from '@tanstack/react-form';
-import { useAppForm } from '@tfilo/tope-ui';
+import { Notice, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { FormModal } from '../components/form-modal';
 import { runAction } from '../run-action';
@@ -49,7 +49,7 @@ export function DeleteUserModal({
             error={submitError}
             errorTestId='users-delete-error'
         >
-            <p>{t('users.deleteModal.body', { username: user.username })}</p>
+            <Notice variant='warning'>{t('users.deleteModal.body', { username: user.username })}</Notice>
             <form.AppField name='username'>
                 {(field) => (
                     <field.Input

@@ -1,12 +1,13 @@
 /* eslint-disable react-refresh/only-export-components */
 import { PlusIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { Button, Flex, Modal, Page, Table, Tag, createColumns } from '@tfilo/tope-ui';
+import { Button, createColumns, Flex, Modal, Notice, Page, Table, Tag } from '@tfilo/tope-ui';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChoiceSelect } from '../../components/choice-select';
 import { DeleteButton } from '../../components/delete-button';
 import { FormError } from '../../components/form-error';
+import { LiveNotice } from '../../components/live-notice';
 import { MobileRow } from '../../components/mobile-row';
 import type { Fuel } from '../../generated/prisma/enums';
 import { RefuelingFormModal } from '../../refuelings/refueling-form-modal';
@@ -232,14 +233,7 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                     </Button>
                 </Flex>
             </Flex>
-            {notice?.kind === 'success' && (
-                <p
-                    role='status'
-                    data-testid='refuelings-notice'
-                >
-                    {notice.message}
-                </p>
-            )}
+            {notice?.kind === 'success' && <LiveNotice data-testid='refuelings-notice'>{notice.message}</LiveNotice>}
             {notice?.kind === 'error' && (
                 <FormError
                     data-testid='refuelings-error'
@@ -290,7 +284,7 @@ function VehicleRefuelings({ vehicles, vehicle }: Readonly<{ vehicles: VehicleLi
                     </MobileRow>
                 )}
             />
-            {total === 0 && <p data-testid='refuelings-empty'>{t('refuelings.empty')}</p>}
+            {total === 0 && <Notice data-testid='refuelings-empty'>{t('refuelings.empty')}</Notice>}
             {openForm && (
                 <RefuelingFormModal
                     vehicleId={vehicle.id}

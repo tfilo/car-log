@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useState } from 'react';
 import { Link, createFileRoute, redirect } from '@tanstack/react-router';
-import { Button, Column, Flex, Grid, Page, Section, useAppForm } from '@tfilo/tope-ui';
+import { Button, Column, Flex, Grid, Notice, Page, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { requestPasswordResetFn } from '../auth/auth.functions';
 import { passwordResetRequestSchema } from '../auth/auth.schema';
@@ -65,7 +65,7 @@ function ForgotPasswordPage() {
                 action={backToLogin}
             >
                 {/* The same message whether or not the User exists, so the page does not reveal who is a User. */}
-                <p data-testid='forgot-password-sent'>{t('auth.forgotPassword.sent')}</p>
+                <Notice data-testid='forgot-password-sent'>{t('auth.forgotPassword.sent')}</Notice>
             </MessagePage>
         );
     }
@@ -83,7 +83,7 @@ function ForgotPasswordPage() {
                 title={t('auth.forgotPassword.title')}
             >
                 <Section>
-                    <p>{t('auth.forgotPassword.intro')}</p>
+                    <Notice>{t('auth.forgotPassword.intro')}</Notice>
                     <Grid maxRows={1}>
                         <Column>
                             <form.AppField name='identifier'>

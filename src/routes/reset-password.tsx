@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useState } from 'react';
 import { Link, createFileRoute, redirect } from '@tanstack/react-router';
-import { Button, Column, Flex, Grid, Page, Section, useAppForm } from '@tfilo/tope-ui';
+import { Button, Column, Flex, Grid, Notice, Page, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { checkPasswordResetTokenFn, resetPasswordFn } from '../auth/auth.functions';
@@ -91,7 +91,12 @@ function ResetPasswordPage() {
                     </Button>
                 }
             >
-                <p data-testid='reset-password-done'>{t('auth.resetPassword.done')}</p>
+                <Notice
+                    variant='success'
+                    data-testid='reset-password-done'
+                >
+                    {t('auth.resetPassword.done')}
+                </Notice>
             </MessagePage>
         );
     }
@@ -116,8 +121,8 @@ function ResetPasswordPage() {
                 title={t('auth.resetPassword.title')}
             >
                 <Section>
-                    <p>{t('auth.resetPassword.intro', { username: tokenCheck.value.username })}</p>
-                    <p>{t('auth.resetPassword.passwordHint')}</p>
+                    <Notice>{t('auth.resetPassword.intro', { username: tokenCheck.value.username })}</Notice>
+                    <Notice>{t('auth.resetPassword.passwordHint')}</Notice>
                     <Grid maxRows={1}>
                         <Column>
                             <form.AppField name='password'>

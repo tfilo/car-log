@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useState } from 'react';
 import { Link, createFileRoute, redirect } from '@tanstack/react-router';
-import { Button, Column, Flex, Grid, Page, Section, useAppForm } from '@tfilo/tope-ui';
+import { Button, Column, Flex, Grid, Notice, Page, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { getRegistrationEnabled, startRegistrationFn } from '../../auth/auth.functions';
 import { registrationStartSchema } from '../../auth/auth.schema';
@@ -67,7 +67,12 @@ function RegisterPage() {
                 title={t('auth.register.title')}
                 action={backToLogin}
             >
-                <p data-testid='register-email-sent'>{t('auth.register.emailSent', { email: sentTo })}</p>
+                <Notice
+                    variant='success'
+                    data-testid='register-email-sent'
+                >
+                    {t('auth.register.emailSent', { email: sentTo })}
+                </Notice>
             </MessagePage>
         );
     }

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Column, Flex, Grid, Section, useAppForm } from '@tfilo/tope-ui';
+import { Column, Flex, Grid, Notice, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { usePasswordVisibility } from '../auth/use-password-visibility';
 import { FormError } from '../components/form-error';
+import { LiveNotice } from '../components/live-notice';
 import { runAction } from '../run-action';
 import { profileErrorKey } from './profile-error-key';
 import { ProfileErrorCode } from './profile.errors';
@@ -66,7 +67,7 @@ export function EmailChangeForm({ username, email }: Readonly<{ username: string
                 title={t('profile.email.title')}
                 hasBorder
             >
-                <p data-testid='profile-email-current'>{t('profile.email.current', { email })}</p>
+                <Notice data-testid='profile-email-current'>{t('profile.email.current', { email })}</Notice>
                 <Grid maxRows={1}>
                     <Column>
                         <form.AppField name='email'>
@@ -102,14 +103,7 @@ export function EmailChangeForm({ username, email }: Readonly<{ username: string
                             />
                         )}
                     </form.Subscribe>
-                    {sentTo && (
-                        <p
-                            role='status'
-                            data-testid='profile-email-sent'
-                        >
-                            {t('profile.email.sent', { email: sentTo })}
-                        </p>
-                    )}
+                    {sentTo && <LiveNotice data-testid='profile-email-sent'>{t('profile.email.sent', { email: sentTo })}</LiveNotice>}
                 </Grid>
                 <Flex>
                     <form.AppForm>
