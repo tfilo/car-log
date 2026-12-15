@@ -89,19 +89,17 @@ function DashboardContent({ dashboard }: Readonly<{ dashboard: Dashboard }>) {
                     </Notice>
                 )}
             </Section>
-            <Section title={t('dashboard.vehicles')}>
-                <Grid
-                    data-testid='dashboard-vehicles'
-                    maxRows={2}
-                >
-                    {dashboard.vehicles.map((vehicle) => (
-                        <VehicleSummarySection
-                            key={vehicle.id}
-                            vehicle={vehicle}
-                        />
-                    ))}
-                </Grid>
-            </Section>
+            <Grid
+                data-testid='dashboard-vehicles'
+                maxRows={2}
+            >
+                {dashboard.vehicles.map((vehicle) => (
+                    <VehicleSummarySection
+                        key={vehicle.id}
+                        vehicle={vehicle}
+                    />
+                ))}
+            </Grid>
         </>
     );
 }
@@ -119,7 +117,6 @@ function VehicleSummarySection({ vehicle }: Readonly<{ vehicle: VehicleSummary }
     return (
         <Section
             title={name}
-            titleType='h3'
             actions={[
                 {
                     icon: BeakerIcon,

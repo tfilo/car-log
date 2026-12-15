@@ -22,7 +22,6 @@
                 "status": "Stav"
             }
         },
-        "vehicles": "Vozidlá",
         "summary": {
             "odometer": "Stav tachometra: {{odometer}}",
             "costPer100Km": "Náklady na 100 km za 12 mesiacov: {{cost}}",
