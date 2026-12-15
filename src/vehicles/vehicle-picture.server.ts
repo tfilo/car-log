@@ -1,7 +1,6 @@
-// The files of Vehicle profile pictures under UPLOAD_DIR, outside the public folder. Each picture is two WebP files
-// named after its picture id and its picture size: `<id>-large.webp` and `<id>-small.webp`. The configuration sets the
-// most pixels each size's longer side may have. Only the vehicle services call this module; they check who owns the
-// Vehicle.
+// The files of Vehicle profile pictures under UPLOAD_DIR, outside the public folder. Each picture is one WebP file named
+// after its picture id: `<id>.webp`. The configuration sets the most pixels its longer side may have. Only the vehicle
+// services call this module; they check who owns the Vehicle.
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -9,20 +8,14 @@ import decodeHeic from 'heic-decode';
 import sharp, { type Metadata, type SharpOptions } from 'sharp';
 import { getEnv } from '../config/env.server';
 import { VehiclesError, VehiclesErrorCode } from './vehicles.errors';
-import { MAX_PICTURE_BYTES, pictureIdSchema, type PictureId, type PictureSize } from './vehicles.schema';
+import { MAX_PICTURE_BYTES, pictureIdSchema, type PictureId } from './vehicles.schema';
 
 function pictureDir(): string {
     return join(getEnv().uploadDir, 'vehicles');
 }
 
-function picturePath(pictureId: PictureId, size: PictureSize): string {
-    return join(pictureDir(), `${pictureId}-${size}.webp`);
-}
-
-/** The most pixels the longer side of a picture may have in `size`. */
-function longerSideLimit(size: PictureSize): number {
-    const { largeSize, smallSize } = getEnv().vehiclePicture;
-    return size === 'large' ? largeSize : smallSize;
+function picturePath(pictureId: PictureId): string {
+    return join(pictureDir(), `${pictureId}.webp`);
 }
 
 /**
@@ -91,7 +84,7 @@ async function toWebp({ input, options }: Decoded, limit: number): Promise<Buffe
 }
 
 /**
- * Processes an uploaded picture and stores both sizes under a new picture id, which it returns. Refuses a file larger
+ * Processes an uploaded picture and stores it under a new picture id, which it returns. Refuses a file larger
  * than MAX_PICTURE_BYTES, a picture of more than MAX_PIXELS, and anything that is not a readable JPEG, PNG, WebP or HEIC
  * picture.
  */
@@ -100,25 +93,23 @@ export async function storePicture(upload: Blob): Promise<PictureId> {
     if (upload.size > MAX_PICTURE_BYTES) {
         throw new VehiclesError(VehiclesErrorCode.PICTURE_TOO_LARGE);
     }
-    const decoded = await decode(Buffer.from(await upload.arrayBuffer()));
-    const [large, small] = await Promise.all([toWebp(decoded, longerSideLimit('large')), toWebp(decoded, longerSideLimit('small'))]);
+    const webp = await toWebp(await decode(Buffer.from(await upload.arrayBuffer())), getEnv().vehiclePictureSize);
     const pictureId = pictureIdSchema.parse(randomUUID());
     await mkdir(pictureDir(), { recursive: true });
     try {
-        await writeFile(picturePath(pictureId, 'large'), large);
-        await writeFile(picturePath(pictureId, 'small'), small);
+        await writeFile(picturePath(pictureId), webp);
     } catch (error) {
-        // No Vehicle refers to the picture yet: a file written before the failure would be left behind for good.
+        // No Vehicle refers to the picture yet: a partly written file would be left behind for good.
         await deletePictures([pictureId]);
         throw error;
     }
     return pictureId;
 }
 
-/** One size of a stored picture, as WebP bytes, or null when its file is gone: the picture was just replaced or removed. */
-export async function readPicture(pictureId: PictureId, size: PictureSize): Promise<Buffer | null> {
+/** A stored picture, as WebP bytes, or null when its file is gone: the picture was just replaced or removed. */
+export async function readPicture(pictureId: PictureId): Promise<Buffer | null> {
     try {
-        return await readFile(picturePath(pictureId, size));
+        return await readFile(picturePath(pictureId));
     } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
             return null;
@@ -128,13 +119,12 @@ export async function readPicture(pictureId: PictureId, size: PictureSize): Prom
 }
 
 /**
- * Deletes the files of each picture. It runs after the database no longer refers to them, so a file that cannot be
+ * Deletes the file of each picture. It runs after the database no longer refers to them, so a file that cannot be
  * deleted is logged and left behind rather than failing an operation that has already succeeded.
  */
 export async function deletePictures(pictureIds: PictureId[]): Promise<void> {
-    const paths = pictureIds.flatMap((pictureId) => [picturePath(pictureId, 'large'), picturePath(pictureId, 'small')]);
     await Promise.all(
-        paths.map((path) =>
+        pictureIds.map(picturePath).map((path) =>
             rm(path, { force: true }).catch((error: unknown) => {
                 console.error(`Could not delete the picture file ${path}`, error);
             })

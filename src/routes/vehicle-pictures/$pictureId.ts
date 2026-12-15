@@ -9,9 +9,9 @@ function refuse(status: 401 | 404): Response {
     return new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
-// One size of a Vehicle's picture, for its owner only: anyone not logged in gets 401, and anyone else 404, as if the
+// A Vehicle's picture, for its owner only: anyone not logged in gets 401, and anyone else 404, as if the
 // picture did not exist. A picture id is never reused, so the owner's browser may keep the file for good.
-export const Route = createFileRoute('/vehicle-pictures/$pictureId/$size')({
+export const Route = createFileRoute('/vehicle-pictures/$pictureId')({
     server: {
         handlers: {
             GET: async ({ params }) => {
@@ -24,7 +24,7 @@ export const Route = createFileRoute('/vehicle-pictures/$pictureId/$size')({
                     return refuse(401);
                 }
                 try {
-                    const picture = await readVehiclePicture(user, parsed.data.pictureId, parsed.data.size);
+                    const picture = await readVehiclePicture(user, parsed.data.pictureId);
                     return new Response(new Uint8Array(picture), {
                         headers: {
                             'Content-Type': 'image/webp',

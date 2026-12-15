@@ -90,7 +90,7 @@ async function storedFiles(): Promise<string[]> {
 }
 
 describe('setVehiclePicture', () => {
-    it('turns the picture upright, strips its metadata and stores it as WebP at most 1200 px and 640 px on its longer side', async () => {
+    it('turns the picture upright, strips its metadata and stores it as WebP at most 800 px on its longer side', async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
 
@@ -98,17 +98,14 @@ describe('setVehiclePicture', () => {
 
         const { pictureId } = await getVehicle(jana, vehicleId);
         expect(pictureId).not.toBeNull();
-        const large = await sharp(await readVehiclePicture(jana, pictureId!, 'large')).metadata();
+        const picture = await sharp(await readVehiclePicture(jana, pictureId!)).metadata();
         // Upright, the photo is 1600 × 3200: its height is the longer side, so the height is limited.
-        expect(large).toMatchObject({ format: 'webp', width: 600, height: 1200 });
-        expect(large.exif).toBeUndefined();
-        expect(large.xmp).toBeUndefined();
-        expect(large.icc).toBeUndefined();
-        expect(large.orientation).toBeUndefined();
-        const small = await sharp(await readVehiclePicture(jana, pictureId!, 'small')).metadata();
-        expect(small).toMatchObject({ format: 'webp', width: 320, height: 640 });
-        expect(small.exif).toBeUndefined();
-        expect(await storedFiles()).toEqual([`${pictureId}-large.webp`, `${pictureId}-small.webp`].sort());
+        expect(picture).toMatchObject({ format: 'webp', width: 400, height: 800 });
+        expect(picture.exif).toBeUndefined();
+        expect(picture.xmp).toBeUndefined();
+        expect(picture.icc).toBeUndefined();
+        expect(picture.orientation).toBeUndefined();
+        expect(await storedFiles()).toEqual([`${pictureId}.webp`]);
     });
 
     it('refuses a Vehicle that does not exist, and stores nothing', async () => {
@@ -131,7 +128,7 @@ async function pictureOf(owner: SessionUser, vehicleId: string): Promise<Picture
 }
 
 function filesOf(pictureId: string): string[] {
-    return [`${pictureId}-large.webp`, `${pictureId}-small.webp`].sort();
+    return [`${pictureId}.webp`];
 }
 
 /** A plain picture of `format`, 600 × 400 pixels. */
@@ -170,8 +167,8 @@ describe('accepted and refused uploads', () => {
 
         await setVehiclePicture(jana, vehicleId, asUpload(await plainPicture(format)), NOW);
 
-        const small = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId), 'small')).metadata();
-        expect(small).toMatchObject({ format: 'webp', width: 600, height: 400 });
+        const picture = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId))).metadata();
+        expect(picture).toMatchObject({ format: 'webp', width: 600, height: 400 });
     });
 
     it('accepts a HEIC photo, turns it upright and strips its metadata', async () => {
@@ -182,13 +179,11 @@ describe('accepted and refused uploads', () => {
 
         await setVehiclePicture(jana, vehicleId, asUpload(heic), NOW);
 
-        // The photo is 200 × 400 once upright: smaller than both sizes, so neither is enlarged.
-        const large = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId), 'large')).metadata();
-        expect(large).toMatchObject({ format: 'webp', width: 200, height: 400 });
-        expect(large.exif).toBeUndefined();
-        expect(large.xmp).toBeUndefined();
-        const small = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId), 'small')).metadata();
-        expect(small).toMatchObject({ format: 'webp', width: 200, height: 400 });
+        // The photo is 200 × 400 once upright: smaller than the limit, so it is not enlarged.
+        const picture = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId))).metadata();
+        expect(picture).toMatchObject({ format: 'webp', width: 200, height: 400 });
+        expect(picture.exif).toBeUndefined();
+        expect(picture.xmp).toBeUndefined();
     });
 
     it.each([
@@ -217,8 +212,8 @@ describe('accepted and refused uploads', () => {
 
         await setVehiclePicture(jana, vehicleId, asUpload(await solidPicture(8000, 8000, 'png')), NOW);
 
-        const large = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId), 'large')).metadata();
-        expect(large).toMatchObject({ width: 1200, height: 1200 });
+        const picture = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId))).metadata();
+        expect(picture).toMatchObject({ width: 800, height: 800 });
     });
 
     it.each([
@@ -256,37 +251,31 @@ describe('accepted and refused uploads', () => {
     });
 });
 
-describe('picture sizes', () => {
-    /** The dimensions of both stored sizes of `upload`. */
-    async function storedSizes(upload: Buffer): Promise<{ large: [number, number]; small: [number, number] }> {
+describe('picture size', () => {
+    /** The width and height of the stored picture of `upload`. */
+    async function storedSize(upload: Buffer): Promise<[number, number]> {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
         await setVehiclePicture(jana, vehicleId, asUpload(upload), NOW);
-        const pictureId = await pictureOf(jana, vehicleId);
-        const large = await sharp(await readVehiclePicture(jana, pictureId, 'large')).metadata();
-        const small = await sharp(await readVehiclePicture(jana, pictureId, 'small')).metadata();
-        return { large: [large.width, large.height], small: [small.width, small.height] };
+        const { width, height } = await sharp(await readVehiclePicture(jana, await pictureOf(jana, vehicleId))).metadata();
+        return [width, height];
     }
 
     it('limits a landscape picture by its width', async () => {
-        expect(await storedSizes(await solidPicture(1600, 1200, 'jpeg'))).toEqual({ large: [1200, 900], small: [640, 480] });
+        expect(await storedSize(await solidPicture(1600, 1200, 'jpeg'))).toEqual([800, 600]);
     });
 
     it('limits a portrait picture by its height', async () => {
-        expect(await storedSizes(await solidPicture(1200, 1600, 'jpeg'))).toEqual({ large: [900, 1200], small: [480, 640] });
+        expect(await storedSize(await solidPicture(1200, 1600, 'jpeg'))).toEqual([600, 800]);
     });
 
-    it('keeps a picture whose longer side is under 640 px at its own size in both sizes', async () => {
-        expect(await storedSizes(await solidPicture(400, 600, 'png'))).toEqual({ large: [400, 600], small: [400, 600] });
-    });
-
-    it('keeps a picture whose longer side is between 640 and 1200 px at its own size in the large size only', async () => {
-        expect(await storedSizes(await solidPicture(500, 1000, 'png'))).toEqual({ large: [500, 1000], small: [320, 640] });
+    it('keeps a picture whose longer side is under 800 px at its own size', async () => {
+        expect(await storedSize(await solidPicture(400, 600, 'png'))).toEqual([400, 600]);
     });
 });
 
 describe('replacing and removing a picture', () => {
-    it('replaces the picture under a new id and deletes the old files', async () => {
+    it('replaces the picture under a new id and deletes the old file', async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
         await setVehiclePicture(jana, vehicleId, asUpload(await phoneJpeg()), NOW);
@@ -297,10 +286,10 @@ describe('replacing and removing a picture', () => {
         const replacement = await pictureOf(jana, vehicleId);
         expect(replacement).not.toBe(old);
         expect(await storedFiles()).toEqual(filesOf(replacement));
-        await expect(readVehiclePicture(jana, old, 'small')).rejects.toMatchObject({ code: VehiclesErrorCode.PICTURE_NOT_FOUND });
+        await expect(readVehiclePicture(jana, old)).rejects.toMatchObject({ code: VehiclesErrorCode.PICTURE_NOT_FOUND });
     });
 
-    it('removes the picture and deletes its files', async () => {
+    it('removes the picture and deletes its file', async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);
         await setVehiclePicture(jana, vehicleId, asUpload(await phoneJpeg()), NOW);
@@ -310,7 +299,7 @@ describe('replacing and removing a picture', () => {
 
         expect((await getVehicle(jana, vehicleId)).pictureId).toBeNull();
         expect(await storedFiles()).toEqual([]);
-        await expect(readVehiclePicture(jana, pictureId, 'large')).rejects.toMatchObject({ code: VehiclesErrorCode.PICTURE_NOT_FOUND });
+        await expect(readVehiclePicture(jana, pictureId)).rejects.toMatchObject({ code: VehiclesErrorCode.PICTURE_NOT_FOUND });
     });
 
     it('accepts removing a picture from a Vehicle that has none', async () => {
@@ -339,7 +328,7 @@ describe('ownership', () => {
         await setVehiclePicture(jana, vehicleId, asUpload(await phoneJpeg()), NOW);
         const pictureId = await pictureOf(jana, vehicleId);
 
-        await expect(readVehiclePicture(peter, pictureId, 'large')).rejects.toMatchObject({ code: VehiclesErrorCode.PICTURE_NOT_FOUND });
+        await expect(readVehiclePicture(peter, pictureId)).rejects.toMatchObject({ code: VehiclesErrorCode.PICTURE_NOT_FOUND });
         await expect(setVehiclePicture(peter, vehicleId, asUpload(await phoneJpeg()), NOW)).rejects.toMatchObject({
             code: VehiclesErrorCode.VEHICLE_NOT_FOUND
         });
@@ -347,7 +336,7 @@ describe('ownership', () => {
 
         expect(await pictureOf(jana, vehicleId)).toBe(pictureId);
         expect(await storedFiles()).toEqual(filesOf(pictureId));
-        expect(await readVehiclePicture(jana, pictureId, 'small')).toBeInstanceOf(Buffer);
+        expect(await readVehiclePicture(jana, pictureId)).toBeInstanceOf(Buffer);
     });
 
     it("does not take a Vehicle's id for a picture id", async () => {
@@ -357,7 +346,7 @@ describe('ownership', () => {
 
         // The typecheck refuses it, and so does the service if it gets one anyway.
         // @ts-expect-error A Vehicle's id is not a PictureId.
-        await expect(readVehiclePicture(jana, vehicleId, 'large')).rejects.toMatchObject({ code: VehiclesErrorCode.PICTURE_NOT_FOUND });
+        await expect(readVehiclePicture(jana, vehicleId)).rejects.toMatchObject({ code: VehiclesErrorCode.PICTURE_NOT_FOUND });
     });
 
     it("refuses an upload for someone else's Vehicle before looking at the file", async () => {
@@ -377,14 +366,14 @@ describe('ownership', () => {
         const vehicleId = await createOctavia(jana);
         await setVehiclePicture(jana, vehicleId, asUpload(await phoneJpeg()), NOW);
 
-        await expect(readVehiclePicture(admin, await pictureOf(jana, vehicleId), 'small')).rejects.toMatchObject({
+        await expect(readVehiclePicture(admin, await pictureOf(jana, vehicleId))).rejects.toMatchObject({
             code: VehiclesErrorCode.PICTURE_NOT_FOUND
         });
     });
 });
 
 describe('deleting the owner of a picture', () => {
-    it('deletes the picture files with the Vehicle', async () => {
+    it('deletes the picture file with the Vehicle', async () => {
         const jana = await createUser('jana');
         const octavia = await createOctavia(jana);
         const fabia = await createOctavia(jana);

@@ -27,7 +27,7 @@ describe('parseEnv', () => {
                 from: 'Denník vozidla <noreply@example.com>'
             },
             uploadDir: '/data/uploads',
-            vehiclePicture: { largeSize: 1200, smallSize: 640 }
+            vehiclePictureSize: 800
         });
     });
 
@@ -56,49 +56,21 @@ describe('parseEnv', () => {
         expect(parseEnv({ ...validSource, APP_URL: 'https://car-log.example.com/' }).appUrl).toBe('https://car-log.example.com');
     });
 
-    describe('vehicle picture sizes', () => {
-        it('defaults to 1200 px large and 640 px small when unset', () => {
-            expect(parseEnv(validSource).vehiclePicture).toEqual({ largeSize: 1200, smallSize: 640 });
+    describe('vehicle picture size', () => {
+        it('defaults to 800 px when unset', () => {
+            expect(parseEnv(validSource).vehiclePictureSize).toBe(800);
         });
 
-        it('treats empty values as unset', () => {
-            const env = parseEnv({ ...validSource, VEHICLE_PICTURE_LARGE_SIZE: '', VEHICLE_PICTURE_SMALL_SIZE: '' });
-
-            expect(env.vehiclePicture).toEqual({ largeSize: 1200, smallSize: 640 });
+        it('treats an empty value as unset', () => {
+            expect(parseEnv({ ...validSource, VEHICLE_PICTURE_SIZE: '' }).vehiclePictureSize).toBe(800);
         });
 
-        it('reads custom limits as numbers', () => {
-            const env = parseEnv({ ...validSource, VEHICLE_PICTURE_LARGE_SIZE: '2000', VEHICLE_PICTURE_SMALL_SIZE: '800' });
-
-            expect(env.vehiclePicture).toEqual({ largeSize: 2000, smallSize: 800 });
-        });
-
-        it('accepts a small limit equal to the large limit', () => {
-            const env = parseEnv({ ...validSource, VEHICLE_PICTURE_LARGE_SIZE: '800', VEHICLE_PICTURE_SMALL_SIZE: '800' });
-
-            expect(env.vehiclePicture).toEqual({ largeSize: 800, smallSize: 800 });
+        it('reads a custom limit as a number', () => {
+            expect(parseEnv({ ...validSource, VEHICLE_PICTURE_SIZE: '1200' }).vehiclePictureSize).toBe(1200);
         });
 
         it.each(['0', '-640', '640.5', 'abc', '640px'])('rejects %s as a limit, naming the variable', (value) => {
-            expect(() => parseEnv({ ...validSource, VEHICLE_PICTURE_LARGE_SIZE: value })).toThrow(/VEHICLE_PICTURE_LARGE_SIZE/);
-            expect(() => parseEnv({ ...validSource, VEHICLE_PICTURE_SMALL_SIZE: value })).toThrow(/VEHICLE_PICTURE_SMALL_SIZE/);
-        });
-
-        it('names both invalid limits in one error', () => {
-            const parse = () => parseEnv({ ...validSource, VEHICLE_PICTURE_LARGE_SIZE: '0', VEHICLE_PICTURE_SMALL_SIZE: 'abc' });
-
-            expect(parse).toThrow(/VEHICLE_PICTURE_LARGE_SIZE/);
-            expect(parse).toThrow(/VEHICLE_PICTURE_SMALL_SIZE/);
-        });
-
-        it('rejects a small limit larger than the large limit', () => {
-            expect(() => parseEnv({ ...validSource, VEHICLE_PICTURE_LARGE_SIZE: '600', VEHICLE_PICTURE_SMALL_SIZE: '640' })).toThrow(
-                /VEHICLE_PICTURE_SMALL_SIZE/
-            );
-        });
-
-        it('rejects a small limit larger than the default large limit', () => {
-            expect(() => parseEnv({ ...validSource, VEHICLE_PICTURE_SMALL_SIZE: '1201' })).toThrow(/VEHICLE_PICTURE_SMALL_SIZE/);
+            expect(() => parseEnv({ ...validSource, VEHICLE_PICTURE_SIZE: value })).toThrow(/VEHICLE_PICTURE_SIZE/);
         });
     });
 });

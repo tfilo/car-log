@@ -6,7 +6,7 @@ import { Prisma, type Fuel } from '../generated/prisma/client';
 import { FUELS } from './fuel';
 import { deletePictures, readPicture, storePicture } from './vehicle-picture.server';
 import { VehiclesError, VehiclesErrorCode } from './vehicles.errors';
-import type { PictureId, PictureSize, VehicleInput } from './vehicles.schema';
+import type { PictureId, VehicleInput } from './vehicles.schema';
 
 // Every query here is limited to the acting User's own Vehicles. Nobody else, an Admin included, can see or change them.
 
@@ -148,7 +148,7 @@ async function deleteVehiclesReturningPictures(
 
 /**
  * Deletes one of the User's Vehicles and, through the database's cascading deletes, everything that belongs to it.
- * Its picture files are deleted once the Vehicle is gone.
+ * Its picture file is deleted once the Vehicle is gone.
  */
 export async function deleteVehicle(actor: SessionUser, vehicleId: string): Promise<void> {
     const { count, pictureIds } = await deleteVehiclesReturningPictures(
@@ -189,8 +189,7 @@ async function swapPicture(actor: SessionUser, vehicleId: string, pictureId: Pic
 
 /**
  * Sets the profile picture of one of the User's Vehicles: the upload is turned upright, stripped of all metadata and
- * stored as WebP in a large and a small size, each limited on its longer side, never enlarged. The files of the
- * picture it replaces are deleted.
+ * stored as WebP, limited on its longer side, never enlarged. The file of the picture it replaces is deleted.
  */
 export async function setVehiclePicture(actor: SessionUser, vehicleId: string, upload: Blob, now: string): Promise<void> {
     // Checked before the costly processing too, so nobody can make the server process pictures for someone else's Vehicle.
@@ -208,19 +207,19 @@ export async function setVehiclePicture(actor: SessionUser, vehicleId: string, u
     await deletePictures(previous ? [previous] : []);
 }
 
-/** Removes the profile picture of one of the User's Vehicles and deletes its files. */
+/** Removes the profile picture of one of the User's Vehicles and deletes its file. */
 export async function removeVehiclePicture(actor: SessionUser, vehicleId: string, now: string): Promise<void> {
     const previous = await swapPicture(actor, vehicleId, null, now);
     await deletePictures(previous ? [previous] : []);
 }
 
 /**
- * One size of a picture of one of the User's Vehicles, as WebP bytes. A picture of someone else's Vehicle, or one that
+ * The picture of one of the User's Vehicles, as WebP bytes. A picture of someone else's Vehicle, or one that
  * is no longer any Vehicle's, is refused as if it did not exist.
  */
-export async function readVehiclePicture(actor: SessionUser, pictureId: PictureId, size: PictureSize): Promise<Buffer> {
+export async function readVehiclePicture(actor: SessionUser, pictureId: PictureId): Promise<Buffer> {
     const vehicle = await db.vehicle.findFirst({ where: { pictureId, userId: actor.id }, select: { id: true } });
-    const picture = vehicle ? await readPicture(pictureId, size) : null;
+    const picture = vehicle ? await readPicture(pictureId) : null;
     if (!picture) {
         throw new VehiclesError(VehiclesErrorCode.PICTURE_NOT_FOUND);
     }

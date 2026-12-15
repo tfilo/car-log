@@ -21,10 +21,10 @@ import { Route as AuthenticatedRefuelingsRouteImport } from './routes/_authentic
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as RegisterIndexRouteImport } from './routes/register/index'
 import { Route as RegisterVerifyRouteImport } from './routes/register/verify'
+import { Route as VehiclePicturesPictureIdRouteImport } from './routes/vehicle-pictures/$pictureId'
 import { Route as AuthenticatedVehiclesIndexRouteImport } from './routes/_authenticated/vehicles/index'
 import { Route as AuthenticatedVehiclesVehicleIdRouteImport } from './routes/_authenticated/vehicles/$vehicleId'
 import { Route as AuthenticatedVehiclesNewRouteImport } from './routes/_authenticated/vehicles/new'
-import { Route as VehiclePicturesPictureIdSizeRouteImport } from './routes/vehicle-pictures/$pictureId.$size'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -85,6 +85,12 @@ const RegisterVerifyRoute = RegisterVerifyRouteImport.update({
   path: '/register/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VehiclePicturesPictureIdRoute =
+  VehiclePicturesPictureIdRouteImport.update({
+    id: '/vehicle-pictures/$pictureId',
+    path: '/vehicle-pictures/$pictureId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedVehiclesIndexRoute =
   AuthenticatedVehiclesIndexRouteImport.update({
     id: '/vehicles/',
@@ -103,12 +109,6 @@ const AuthenticatedVehiclesNewRoute =
     path: '/vehicles/new',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const VehiclePicturesPictureIdSizeRoute =
-  VehiclePicturesPictureIdSizeRouteImport.update({
-    id: '/vehicle-pictures/$pictureId/$size',
-    path: '/vehicle-pictures/$pictureId/$size',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -121,10 +121,10 @@ export interface FileRoutesByFullPath {
   '/refuelings': typeof AuthenticatedRefuelingsRoute
   '/users': typeof AuthenticatedUsersRoute
   '/register/verify': typeof RegisterVerifyRoute
+  '/vehicle-pictures/$pictureId': typeof VehiclePicturesPictureIdRoute
   '/register/': typeof RegisterIndexRoute
   '/vehicles/$vehicleId': typeof AuthenticatedVehiclesVehicleIdRoute
   '/vehicles/new': typeof AuthenticatedVehiclesNewRoute
-  '/vehicle-pictures/$pictureId/$size': typeof VehiclePicturesPictureIdSizeRoute
   '/vehicles/': typeof AuthenticatedVehiclesIndexRoute
 }
 export interface FileRoutesByTo {
@@ -137,11 +137,11 @@ export interface FileRoutesByTo {
   '/refuelings': typeof AuthenticatedRefuelingsRoute
   '/users': typeof AuthenticatedUsersRoute
   '/register/verify': typeof RegisterVerifyRoute
+  '/vehicle-pictures/$pictureId': typeof VehiclePicturesPictureIdRoute
   '/': typeof AuthenticatedIndexRoute
   '/register': typeof RegisterIndexRoute
   '/vehicles/$vehicleId': typeof AuthenticatedVehiclesVehicleIdRoute
   '/vehicles/new': typeof AuthenticatedVehiclesNewRoute
-  '/vehicle-pictures/$pictureId/$size': typeof VehiclePicturesPictureIdSizeRoute
   '/vehicles': typeof AuthenticatedVehiclesIndexRoute
 }
 export interface FileRoutesById {
@@ -156,11 +156,11 @@ export interface FileRoutesById {
   '/_authenticated/refuelings': typeof AuthenticatedRefuelingsRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/register/verify': typeof RegisterVerifyRoute
+  '/vehicle-pictures/$pictureId': typeof VehiclePicturesPictureIdRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/register/': typeof RegisterIndexRoute
   '/_authenticated/vehicles/$vehicleId': typeof AuthenticatedVehiclesVehicleIdRoute
   '/_authenticated/vehicles/new': typeof AuthenticatedVehiclesNewRoute
-  '/vehicle-pictures/$pictureId/$size': typeof VehiclePicturesPictureIdSizeRoute
   '/_authenticated/vehicles/': typeof AuthenticatedVehiclesIndexRoute
 }
 export interface FileRouteTypes {
@@ -176,10 +176,10 @@ export interface FileRouteTypes {
     | '/refuelings'
     | '/users'
     | '/register/verify'
+    | '/vehicle-pictures/$pictureId'
     | '/register/'
     | '/vehicles/$vehicleId'
     | '/vehicles/new'
-    | '/vehicle-pictures/$pictureId/$size'
     | '/vehicles/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -192,11 +192,11 @@ export interface FileRouteTypes {
     | '/refuelings'
     | '/users'
     | '/register/verify'
+    | '/vehicle-pictures/$pictureId'
     | '/'
     | '/register'
     | '/vehicles/$vehicleId'
     | '/vehicles/new'
-    | '/vehicle-pictures/$pictureId/$size'
     | '/vehicles'
   id:
     | '__root__'
@@ -210,11 +210,11 @@ export interface FileRouteTypes {
     | '/_authenticated/refuelings'
     | '/_authenticated/users'
     | '/register/verify'
+    | '/vehicle-pictures/$pictureId'
     | '/_authenticated/'
     | '/register/'
     | '/_authenticated/vehicles/$vehicleId'
     | '/_authenticated/vehicles/new'
-    | '/vehicle-pictures/$pictureId/$size'
     | '/_authenticated/vehicles/'
   fileRoutesById: FileRoutesById
 }
@@ -225,8 +225,8 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   RegisterVerifyRoute: typeof RegisterVerifyRoute
+  VehiclePicturesPictureIdRoute: typeof VehiclePicturesPictureIdRoute
   RegisterIndexRoute: typeof RegisterIndexRoute
-  VehiclePicturesPictureIdSizeRoute: typeof VehiclePicturesPictureIdSizeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -315,6 +315,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RegisterVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/vehicle-pictures/$pictureId': {
+      id: '/vehicle-pictures/$pictureId'
+      path: '/vehicle-pictures/$pictureId'
+      fullPath: '/vehicle-pictures/$pictureId'
+      preLoaderRoute: typeof VehiclePicturesPictureIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/vehicles/': {
       id: '/_authenticated/vehicles/'
       path: '/vehicles'
@@ -335,13 +342,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/vehicles/new'
       preLoaderRoute: typeof AuthenticatedVehiclesNewRouteImport
       parentRoute: typeof AuthenticatedRoute
-    }
-    '/vehicle-pictures/$pictureId/$size': {
-      id: '/vehicle-pictures/$pictureId/$size'
-      path: '/vehicle-pictures/$pictureId/$size'
-      fullPath: '/vehicle-pictures/$pictureId/$size'
-      preLoaderRoute: typeof VehiclePicturesPictureIdSizeRouteImport
-      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -379,8 +379,8 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   RegisterVerifyRoute: RegisterVerifyRoute,
+  VehiclePicturesPictureIdRoute: VehiclePicturesPictureIdRoute,
   RegisterIndexRoute: RegisterIndexRoute,
-  VehiclePicturesPictureIdSizeRoute: VehiclePicturesPictureIdSizeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
