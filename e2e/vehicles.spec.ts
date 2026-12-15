@@ -77,6 +77,13 @@ test('a User gives a Vehicle a HEIC picture, sees it on its card, replaces it an
     const picture = page.getByTestId('vehicle-picture');
     // The fixture is 200 px wide once upright, and pictures are never enlarged.
     await expect(picture).toHaveJSProperty('naturalWidth', 200);
+    // Shown in its own aspect ratio, not stretched to the Section's width.
+    const shown = (await picture.boundingBox())!;
+    const natural = await picture.evaluate((img: HTMLImageElement) => img.naturalWidth / img.naturalHeight);
+    expect(shown.width / shown.height).toBeCloseTo(natural, 1);
+    // Centered in the Section.
+    const section = (await picture.locator('xpath=..').boundingBox())!;
+    expect(shown.x + shown.width / 2).toBeCloseTo(section.x + section.width / 2, 0);
     const firstUrl = await picture.getAttribute('src');
 
     // Someone who is not logged in is refused the picture.

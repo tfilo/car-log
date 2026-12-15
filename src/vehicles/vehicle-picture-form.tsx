@@ -93,7 +93,7 @@ export function VehiclePictureForm({
                         data-testid='vehicle-picture'
                         src={vehiclePictureUrl(pictureId)}
                         alt={t('vehicles.picture.alt', { name: vehicleName })}
-                        className='size-auto max-h-[24rem] max-w-full rounded-md'
+                        className='size-auto max-h-[24rem] max-w-full self-center rounded-md object-contain'
                     />
                 ) : (
                     <p data-testid='vehicle-picture-none'>{t('vehicles.picture.none')}</p>
