@@ -7,7 +7,7 @@ Use `Card` for an **image tile with a title and description** in a grid of items
 - With `onClick` the whole card is a `<button>` with hover and focus effects. Without it, it is a plain `<div>`.
 - The image is a CSS background, a built-in placeholder is used when `imageUrl` is empty.
 - Below the tablet breakpoint the card switches to a compact horizontal layout (small image on the left), unless `compactOnMobile` is `false`.
-- It is a standalone component with no form context. It has no `children`, content is given by props. Place cards in a `Grid` / `Column` layout.
+- It is a standalone component with no form context. It has no `children`, content is given by props. Place cards directly in a `Grid`, one `Card` per cell, with no `Column` around it.
 
 ## Import
 
