@@ -134,3 +134,16 @@ export async function checkPasswordResetToken(token: string, now: string): Promi
     const stored = await findUsableResetToken(db, token, now);
     return { username: stored.user.username };
 }
+
+/**
+ * Deletes every password link that can no longer be used: used ones, and those whose `expiresAt` has been reached, so
+ * the links of "Zabudnuté heslo" and of created Users do not pile up. These are the links `assertLinkTokenUsable`
+ * refuses as used or expired, with the same cut-off as `isReached`: a link expires at its `expiresAt`.
+ * Returns how many were deleted; running it again, or at the same time, only finds fewer.
+ */
+export async function deleteUnusablePasswordLinks(now: string): Promise<number> {
+    const { count } = await db.passwordResetToken.deleteMany({
+        where: { OR: [{ usedAt: { not: null } }, { expiresAt: { lte: toDbDateTime(now) } }] }
+    });
+    return count;
+}

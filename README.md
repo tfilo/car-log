@@ -68,7 +68,7 @@ All configuration is read and validated in one place, `src/config/env.server.ts`
 
 ### Cleanup of unusable data
 
-The app's server deletes data that can no longer be used: expired sessions, and email verification links (for Registration and email changes) that were used or have expired. It runs once when the server starts and then every hour, from the Nitro plugin `src/nitro/cleanup.server.ts`, so production needs no separate job or manual step. To change how often it runs, change `CLEANUP_INTERVAL_MS` there. Each run deletes only rows that are already unusable, so runs from several app instances at the same time are safe.
+The app's server deletes data that can no longer be used: expired sessions, and email verification links (for Registration and email changes) and password links (for "Zabudnuté heslo" and created Users) that were used or have expired. It runs once when the server starts and then every hour, from the Nitro plugin `src/nitro/cleanup.server.ts`, so production needs no separate job or manual step. To change how often it runs, change `CLEANUP_INTERVAL_MS` there. Each run deletes only rows that are already unusable, so runs from several app instances at the same time are safe.
 
 ### Development with Compose
 

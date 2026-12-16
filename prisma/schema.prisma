@@ -82,6 +82,9 @@ model PasswordResetToken {
   createdAt DateTime  @db.Timestamp(0)
 
   @@index([userId])
+  // Used and expired links are deleted by these two (deleteUnusablePasswordLinks).
+  @@index([expiresAt])
+  @@index([usedAt])
 }
 
 // A logged-in browser. Only a SHA-256 hash of the cookie's token is stored.

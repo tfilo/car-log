@@ -1,5 +1,6 @@
 import { definePlugin } from 'nitro';
 import { deleteUnusableVerificationLinks } from '../auth/link-token.server';
+import { deleteUnusablePasswordLinks } from '../auth/password-reset.server';
 import { deleteExpiredSessions } from '../auth/session.server';
 import { wallClockNow } from '../wall-clock';
 
@@ -9,7 +10,8 @@ const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 /** Each delete a run makes, with the description its failure is logged with. */
 const CLEANUPS: [description: string, deleteUnusable: (now: string) => Promise<number>][] = [
     ['expired sessions', deleteExpiredSessions],
-    ['used and expired email verification links', deleteUnusableVerificationLinks]
+    ['used and expired email verification links', deleteUnusableVerificationLinks],
+    ['used and expired password links', deleteUnusablePasswordLinks]
 ];
 
 /** Runs each of CLEANUPS on its own: a failure is logged without skipping the rest, and the next run tries again. */
