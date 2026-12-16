@@ -3,8 +3,11 @@
 import { z } from 'zod';
 import { i18n } from '../i18n';
 
-/** A Zod error option that translates `key` each time a value is validated. */
-export const translated = (key: string) => () => i18n.t(key);
+/** A Zod error option that translates `key`, with the values its message names, each time a value is validated. */
+export const translated =
+    (key: string, values: Record<string, unknown> = {}) =>
+    () =>
+        i18n.t(key, values);
 
 /** An email address, trimmed of surrounding spaces. Uniqueness ignores letter case (citext). */
 export const emailSchema = z

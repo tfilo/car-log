@@ -1,0 +1,275 @@
+import { describe, expect, it } from 'vitest';
+import { checkImportFile, type ImportIssue } from './import-check';
+
+/** A valid refueling-log file with one Vehicle, with any of the Vehicle's values changed. */
+function fileWith(vehicle: Record<string, unknown> = {}, top: Record<string, unknown> = {}): string {
+    return JSON.stringify({
+        format: 'refueling-log',
+        version: 1,
+        vehicles: [
+            {
+                manufacturer: 'Škoda',
+                model: 'Octavia',
+                firstRegistration: '2019-03-05',
+                licensePlate: 'BA123XY',
+                vin: null,
+                colour: 'Modrá',
+                fuels: ['PETROL', 'LPG'],
+                refuelings: [refueling()],
+                expenses: [expense()],
+                ...vehicle
+            }
+        ],
+        ...top
+    });
+}
+
+function refueling(change: Record<string, unknown> = {}) {
+    return {
+        fuel: 'PETROL',
+        amount: '40.50',
+        totalCost: '65.20',
+        odometer: 50120,
+        dateTime: '2026-03-01T14:05:00',
+        fullTank: true,
+        missed: false,
+        ...change
+    };
+}
+
+function expense(change: Record<string, unknown> = {}) {
+    return {
+        expenseType: 'STK',
+        price: '45.50',
+        odometer: 50200,
+        dateTime: '2026-03-02T09:00:00',
+        description: 'Emisná kontrola',
+        ...change
+    };
+}
+
+function issuesOf(content: string): ImportIssue[] {
+    const result = checkImportFile(content);
+    if (result.ok) {
+        throw new Error('Expected the file to be refused');
+    }
+    return result.issues;
+}
+
+const firstRefueling = { vehicle: 0, record: { kind: 'REFUELING', index: 0 } };
+const firstExpense = { vehicle: 0, record: { kind: 'EXPENSE', index: 0 } };
+
+describe('checkImportFile', () => {
+    it('reads a valid file, trimming texts and turning empty optional texts into null', () => {
+        const result = checkImportFile(fileWith({ manufacturer: ' Škoda ', colour: '', expenses: [expense({ description: '  ' })] }));
+
+        expect(result).toEqual({
+            ok: true,
+            file: {
+                format: 'refueling-log',
+                version: 1,
+                vehicles: [
+                    {
+                        manufacturer: 'Škoda',
+                        model: 'Octavia',
+                        firstRegistration: '2019-03-05',
+                        licensePlate: 'BA123XY',
+                        vin: null,
+                        colour: null,
+                        fuels: ['PETROL', 'LPG'],
+                        refuelings: [refueling()],
+                        expenses: [expense({ description: null })]
+                    }
+                ]
+            }
+        });
+    });
+
+    it('refuses text that is not JSON', () => {
+        expect(issuesOf('{"format": ')).toEqual([{ vehicle: null, record: null, field: null, message: 'Súbor nie je platný JSON.' }]);
+    });
+
+    it.each([
+        ['an array', '[]'],
+        ['a number', '42'],
+        ['null', 'null'],
+        ['an object of another kind', JSON.stringify({ version: 1, vehicles: [] })],
+        ['another format', JSON.stringify({ format: 'car-log', version: 1, vehicles: [] })]
+    ])('refuses %s as not a Refueling Log export', (_, content) => {
+        expect(issuesOf(content)).toEqual([
+            {
+                vehicle: null,
+                record: null,
+                field: null,
+                message: 'Súbor nie je export z aplikácie Refueling Log: chýba v ňom "format": "refueling-log".'
+            }
+        ]);
+    });
+
+    it.each([2, 0, '1', null])('refuses version %j', (version) => {
+        expect(issuesOf(fileWith({}, { version }))).toEqual([
+            { vehicle: null, record: null, field: null, message: 'Táto verzia súboru nie je podporovaná. Podporovaná je verzia 1.' }
+        ]);
+    });
+
+    it('refuses a file without Vehicles', () => {
+        expect(issuesOf(fileWith({}, { vehicles: [] }))).toEqual([
+            { vehicle: null, record: null, field: 'vehicles', message: 'Súbor neobsahuje žiadne vozidlo.' }
+        ]);
+    });
+
+    it('refuses unknown and missing fields', () => {
+        const vehicle = JSON.parse(fileWith()).vehicles[0];
+        delete vehicle.vin;
+        const content = JSON.stringify({ format: 'refueling-log', version: 1, extra: true, vehicles: [{ ...vehicle, mileage: 1 }] });
+
+        expect(issuesOf(content)).toEqual([
+            { vehicle: null, record: null, field: null, message: 'Neznáme polia: extra.' },
+            { vehicle: 0, record: null, field: 'vin', message: 'Chýba povinné pole.' },
+            { vehicle: 0, record: null, field: null, message: 'Neznáme polia: mileage.' }
+        ]);
+    });
+
+    it('refuses GASOLINE, which the exporter maps to PETROL, and duplicate or missing Fuels', () => {
+        expect(issuesOf(fileWith({ fuels: ['GASOLINE'] }))).toContainEqual({
+            vehicle: 0,
+            record: null,
+            field: 'fuels.0',
+            message: 'Zadajte palivo PETROL, DIESEL, LPG, CNG, ELECTRICITY alebo HYDROGEN.'
+        });
+        expect(issuesOf(fileWith({ fuels: ['PETROL', 'PETROL'] }))).toEqual([
+            { vehicle: 0, record: null, field: 'fuels', message: 'Každé palivo môže byť v zozname iba raz.' }
+        ]);
+        expect(issuesOf(fileWith({ fuels: [], refuelings: [] }))).toEqual([
+            { vehicle: 0, record: null, field: 'fuels', message: 'Zadajte zoznam aspoň jedného paliva.' }
+        ]);
+    });
+
+    it('refuses empty and too long texts', () => {
+        expect(issuesOf(fileWith({ manufacturer: '  ', model: 'x'.repeat(65), licensePlate: 'x'.repeat(21) }))).toEqual([
+            { vehicle: 0, record: null, field: 'manufacturer', message: 'Hodnota nesmie byť prázdna.' },
+            { vehicle: 0, record: null, field: 'model', message: 'Text môže mať najviac 64 znakov.' },
+            { vehicle: 0, record: null, field: 'licensePlate', message: 'Text môže mať najviac 20 znakov.' }
+        ]);
+    });
+
+    it('refuses a text with the NUL character, which the database cannot store', () => {
+        expect(issuesOf(fileWith({ expenses: [expense({ description: 'a\u0000b' })] }))).toEqual([
+            { ...firstExpense, field: 'description', message: 'Text nesmie obsahovať znak NUL (\\u0000).' }
+        ]);
+    });
+
+    it.each(['2019-02-30', '2019-13-01', '2019-3-5', '05.03.2019', '2019-03-05T00:00:00', 20190305])(
+        'refuses the first registration %j',
+        (firstRegistration) => {
+            expect(issuesOf(fileWith({ firstRegistration }))).toEqual([
+                { vehicle: 0, record: null, field: 'firstRegistration', message: 'Zadajte platný dátum v tvare RRRR-MM-DD alebo null.' }
+            ]);
+        }
+    );
+
+    it.each([
+        '2026-02-30T10:00:00',
+        '2026-13-01T10:00:00',
+        '2026-03-01T25:00:00',
+        '2026-03-01T10:60:00',
+        '2026-03-01 14:05:00',
+        '2026-03-01T14:05',
+        '2026-03-01T14:05:00Z',
+        '2026-03-01T14:05:00.000+01:00',
+        null
+    ])('refuses the date and time %j', (dateTime) => {
+        expect(issuesOf(fileWith({ refuelings: [refueling({ dateTime })] }))).toEqual([
+            { ...firstRefueling, field: 'dateTime', message: 'Zadajte platný dátum a čas v tvare RRRR-MM-DDTHH:mm:ss.' }
+        ]);
+    });
+
+    it.each(['0', '0.000', '-1', '100000', '40.5001', '40,5', 40.5, ''])('refuses the amount %j', (amount) => {
+        expect(issuesOf(fileWith({ refuelings: [refueling({ amount })] }))).toEqual([
+            {
+                ...firstRefueling,
+                field: 'amount',
+                message: 'Zadajte množstvo ako text väčšie ako 0, najviac 99999.999 s najviac 3 desatinnými miestami za bodkou.'
+            }
+        ]);
+    });
+
+    it.each(['-1', '100000000', '1.001', '1,5', 12, null])('refuses the price %j', (price) => {
+        expect(issuesOf(fileWith({ expenses: [expense({ price })] }))).toEqual([
+            {
+                ...firstExpense,
+                field: 'price',
+                message: 'Zadajte sumu ako text od 0 do 99999999.99 s najviac 2 desatinnými miestami za bodkou.'
+            }
+        ]);
+    });
+
+    it.each([50120.4, -1, 10_000_000, '50120'])('refuses the Odometer reading %j, which must be rounded to whole km', (odometer) => {
+        expect(issuesOf(fileWith({ refuelings: [refueling({ odometer })] }))).toEqual([
+            { ...firstRefueling, field: 'odometer', message: 'Zadajte stav tachometra ako celé číslo km od 0 do 9 999 999.' }
+        ]);
+    });
+
+    it('accepts an Expense without an Odometer reading, a description or a cost', () => {
+        expect(checkImportFile(fileWith({ expenses: [expense({ odometer: null, description: null, price: '0' })] })).ok).toBe(true);
+    });
+
+    it('refuses a Refueling of a Fuel the Vehicle does not have', () => {
+        expect(issuesOf(fileWith({ fuels: ['DIESEL'] }))).toEqual([
+            { ...firstRefueling, field: 'fuel', message: 'Vozidlo toto palivo nepoužíva: chýba v jeho zozname fuels.' }
+        ]);
+    });
+
+    it('refuses a second Refueling of the same Fuel at the same date and time, but not of another Fuel', () => {
+        const refuelings = [refueling(), refueling({ fuel: 'LPG' }), refueling({ amount: '1' })];
+
+        expect(issuesOf(fileWith({ refuelings }))).toEqual([
+            {
+                vehicle: 0,
+                record: { kind: 'REFUELING', index: 2 },
+                field: 'dateTime',
+                message: 'Tankovanie tohto paliva s rovnakým dátumom a časom už v súbore je.'
+            }
+        ]);
+    });
+
+    it('refuses a later record with a lower Odometer reading, Refueling or Expense, in any order in the file', () => {
+        const refuelings = [refueling({ dateTime: '2026-04-01T08:00:00', odometer: 50100 }), refueling()];
+
+        expect(issuesOf(fileWith({ refuelings }))).toEqual([
+            {
+                vehicle: 0,
+                record: { kind: 'REFUELING', index: 0 },
+                field: 'odometer',
+                message: 'Stav tachometra musí byť ≥ 50\u00a0200 km (výdavok 2.3.2026 09:00).'
+            }
+        ]);
+    });
+
+    it('refuses records at the same date and time with different Odometer readings', () => {
+        const refuelings = [refueling(), refueling({ fuel: 'LPG', odometer: 50121 })];
+
+        expect(issuesOf(fileWith({ refuelings, expenses: [] }))).toEqual([
+            {
+                vehicle: 0,
+                record: { kind: 'REFUELING', index: 1 },
+                field: 'odometer',
+                message: 'Stav tachometra musí byť ≤ 50\u00a0120 km (tankovanie 1.3.2026 14:05).'
+            }
+        ]);
+    });
+
+    it('lists every problem of every Vehicle, in the order of the file', () => {
+        const valid = JSON.parse(fileWith()).vehicles[0];
+        const content = JSON.stringify({
+            format: 'refueling-log',
+            version: 1,
+            vehicles: [valid, { ...valid, fuels: ['DIESEL'], expenses: [expense({ odometer: 1 })] }]
+        });
+
+        expect(issuesOf(content)).toEqual([
+            { vehicle: 1, record: { kind: 'REFUELING', index: 0 }, field: 'fuel', message: expect.any(String) },
+            { vehicle: 1, record: { kind: 'EXPENSE', index: 0 }, field: 'odometer', message: expect.any(String) }
+        ]);
+    });
+});
