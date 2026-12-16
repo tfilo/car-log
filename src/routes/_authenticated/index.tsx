@@ -146,7 +146,8 @@ function DashboardContent({ dashboard }: Readonly<{ dashboard: Dashboard }>) {
 
 /**
  * One Vehicle's summary: its quick-add buttons next to its name, then its picture, if any, and its figures. Clicking the
- * picture or the figures opens Tankovanie with the Vehicle.
+ * picture or the figures opens Tankovanie with the Vehicle. A button holds only phrasing content, so its figures are
+ * `<span>`s, each on its own line in the button's column.
  */
 function VehicleSummarySection({ vehicle }: Readonly<{ vehicle: VehicleSummary }>) {
     const { t } = useTranslation();
@@ -185,17 +186,17 @@ function VehicleSummarySection({ vehicle }: Readonly<{ vehicle: VehicleSummary }
                         className='h-auto w-full rounded-md'
                     />
                 )}
-                <p>
+                <span>
                     {t('dashboard.summary.odometer', {
                         odometer: vehicle.latestOdometer === null ? unknown : formatOdometer(vehicle.latestOdometer)
                     })}
-                </p>
-                <p>
+                </span>
+                <span>
                     {t('dashboard.summary.costPer100Km', {
                         cost: vehicle.costPer100Km === null ? unknown : formatCost(vehicle.costPer100Km)
                     })}
-                </p>
-                <p>{t('dashboard.summary.attention', { count: vehicle.attentionCount })}</p>
+                </span>
+                <span>{t('dashboard.summary.attention', { count: vehicle.attentionCount })}</span>
             </button>
         </Section>
     );
