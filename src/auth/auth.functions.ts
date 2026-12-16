@@ -2,7 +2,7 @@
 // calls the auth services with the current wall-clock time, and turns a refused operation into an error code
 // that the page translates. Their bodies run only on the server.
 import { createServerFn } from '@tanstack/react-start';
-import { toResult } from '../action-result';
+import { toResult, type ActionResult } from '../action-result';
 import { getEnv } from '../config/env.server';
 import { wallClockNow } from '../wall-clock';
 import { getMailer } from '../mail/mailer.server';
@@ -46,12 +46,13 @@ export const loginFn = createServerFn({ method: 'POST' })
         })
     );
 
-export const logoutFn = createServerFn({ method: 'POST' }).handler(async () => {
+export const logoutFn = createServerFn({ method: 'POST' }).handler(async (): Promise<ActionResult<undefined, never>> => {
     const token = getSessionCookie();
     if (token) {
         await logout(token);
     }
     deleteSessionCookie();
+    return { ok: true, value: undefined };
 });
 
 export const startRegistrationFn = createServerFn({ method: 'POST' })

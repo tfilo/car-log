@@ -3,6 +3,9 @@ import { Header, type MenuItem } from '@tfilo/tope-ui';
 import { BanknotesIcon, BeakerIcon, ChartBarIcon, HomeIcon, TruckIcon, UsersIcon } from '@heroicons/react/16/solid';
 import { useTranslation } from 'react-i18next';
 import { logoutFn } from '../auth/auth.functions';
+import { authErrorKey } from '../auth/auth-error-key';
+import { runAction } from '../run-action';
+import { showToast } from './toast';
 import { Role } from '../generated/prisma/enums';
 
 /** The app's header with the main menu, Profile and Logout. Shown only to a logged-in User. */
@@ -63,7 +66,11 @@ export function AppHeader() {
     ];
 
     const handleLogout = async () => {
-        await logoutFn();
+        const result = await runAction(() => logoutFn());
+        if (!result.ok) {
+            showToast('error', t(authErrorKey(result.error)), { testId: 'logout-error' });
+            return;
+        }
         // Every navigation reloads the current User, so the header disappears on the login page.
         await router.navigate({ to: '/login' });
     };
