@@ -7,7 +7,7 @@ import { listExpenses } from '../expenses/expenses.server';
 import { listRefuelings } from '../refuelings/refuelings.server';
 import { createVehicle, getVehicle, listVehicles } from '../vehicles/vehicles.server';
 import { ImportErrorCode, type ImportError } from './import.errors';
-import { importRefuelingLog } from './import.server';
+import { importBackup } from './import.server';
 
 const NOW = '2026-12-12T10:00:00';
 
@@ -58,7 +58,7 @@ function vehicle(change: Record<string, unknown> = {}) {
 }
 
 function file(...vehicles: unknown[]): string {
-    return JSON.stringify({ format: 'refueling-log', version: 1, vehicles });
+    return JSON.stringify({ format: 'car-log-backup', version: 1, vehicles });
 }
 
 async function refusal(promise: Promise<unknown>): Promise<ImportError> {
@@ -70,11 +70,11 @@ async function refusal(promise: Promise<unknown>): Promise<ImportError> {
     );
 }
 
-describe('importRefuelingLog', () => {
+describe('importBackup', () => {
     it('adds each Vehicle of the file with its Fuels, Refuelings and Expenses', async () => {
         const jana = await createUser('jana');
 
-        expect(await importRefuelingLog(jana, file(vehicle()), NOW)).toEqual({ vehicles: 1, refuelings: 2, expenses: 3 });
+        expect(await importBackup(jana, file(vehicle()), NOW)).toEqual({ vehicles: 1, refuelings: 2, expenses: 3 });
 
         const [{ id: vehicleId }] = await listVehicles(jana);
         expect(await getVehicle(jana, vehicleId)).toEqual({
@@ -148,7 +148,7 @@ describe('importRefuelingLog', () => {
             expenses: [{ expenseType: 'Servis', price: '100', odometer: null, dateTime: '2026-01-01T08:00:00', description: null }]
         });
 
-        await importRefuelingLog(jana, file(vehicle(), felicia, vehicle({ model: 'Fabia', expenses: [] })), NOW);
+        await importBackup(jana, file(vehicle(), felicia, vehicle({ model: 'Fabia', expenses: [] })), NOW);
 
         const categories = await db.category.findMany({
             select: { name: true, serviceIntervalKm: true, serviceIntervalMonths: true, vehicle: { select: { model: true } } },
@@ -177,7 +177,7 @@ describe('importRefuelingLog', () => {
             NOW
         );
 
-        await importRefuelingLog(jana, file(vehicle()), NOW);
+        await importBackup(jana, file(vehicle()), NOW);
 
         expect((await listVehicles(jana)).map(({ id }) => id)).toHaveLength(2);
         expect(await db.refueling.count({ where: { vehicleId: existing.id } })).toBe(0);
@@ -188,7 +188,7 @@ describe('importRefuelingLog', () => {
         const jana = await createUser('jana');
         const broken = vehicle({ model: 'Fabia', fuels: ['DIESEL'] });
 
-        const error = await refusal(importRefuelingLog(jana, file(vehicle(), broken), NOW));
+        const error = await refusal(importBackup(jana, file(vehicle(), broken), NOW));
 
         expect(error.code).toBe(ImportErrorCode.INVALID_FILE);
         expect(error.issues.map(({ vehicle: at, record, field }) => ({ vehicle: at, record, field }))).toEqual([
@@ -210,7 +210,7 @@ describe('importRefuelingLog', () => {
         // The database refuses the second Vehicle's Expense, after the first Vehicle has been written.
         await db.$executeRaw`ALTER TABLE "Expense" ADD CONSTRAINT import_test_fails CHECK (description IS DISTINCT FROM 'fails')`;
         try {
-            await expect(importRefuelingLog(jana, file(vehicle(), fabia), NOW)).rejects.toThrow(/import_test_fails/);
+            await expect(importBackup(jana, file(vehicle(), fabia), NOW)).rejects.toThrow(/import_test_fails/);
         } finally {
             await db.$executeRaw`ALTER TABLE "Expense" DROP CONSTRAINT import_test_fails`;
         }

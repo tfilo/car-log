@@ -65,11 +65,11 @@ async function addVehicle(tx: Prisma.TransactionClient, actor: SessionUser, vehi
 }
 
 /**
- * Imports the text of a Refueling Log export as new Vehicles of the User; existing Vehicles are never changed. The
+ * Imports the text of a backup as new Vehicles of the User; existing Vehicles are never changed. The
  * whole file is checked first and written in one transaction: when anything is wrong, nothing is written and the
  * refusal lists every problem.
  */
-export async function importRefuelingLog(actor: SessionUser, content: string, now: string): Promise<ImportSummary> {
+export async function importBackup(actor: SessionUser, content: string, now: string): Promise<ImportSummary> {
     const check = checkImportFile(content);
     if (!check.ok) {
         throw new ImportError(ImportErrorCode.INVALID_FILE, check.issues);

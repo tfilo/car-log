@@ -9,9 +9,9 @@ test.beforeEach(async () => {
     await clearEmails();
 });
 
-/** A small Refueling Log export: one Vehicle with a Refueling and an Expense. */
-const EXPORT = {
-    format: 'refueling-log',
+/** A small backup: one Vehicle with a Refueling and an Expense. */
+const BACKUP = {
+    format: 'car-log-backup',
     version: 1,
     vehicles: [
         {
@@ -38,16 +38,16 @@ const EXPORT = {
     ]
 };
 
-test('a User imports a Refueling Log export on the Profile page and finds the new Vehicle', async ({ page, baseURL }) => {
+test('a User imports a backup on the Profile page and finds the new Vehicle', async ({ page, baseURL }) => {
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await submitLogin(page, 'jana');
     await page.getByTestId('header_profile').click();
     await expect(page.getByTestId('profile')).toBeVisible();
 
     await page.getByTestId('import-file_hidden-input').setInputFiles({
-        name: 'refueling-log.json',
+        name: 'car-log-backup.json',
         mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(EXPORT))
+        buffer: Buffer.from(JSON.stringify(BACKUP))
     });
     await page.getByTestId('import-submit').click();
     await expect(latestToast(page, 'import-done')).toHaveText('Import je hotový. Pridané vozidlá: 1, tankovania: 1, výdavky: 1.');

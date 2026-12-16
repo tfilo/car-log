@@ -1,5 +1,5 @@
-// The Import file: the old Refueling Log app's Vehicles, Refuelings and Expenses as versioned JSON, documented in
-// docs/import-format.md. Validated here on the server, where the messages are looked up when a value is validated.
+// The backup file the Import reads: a User's Vehicles, Refuelings and Expenses as versioned JSON, documented in
+// docs/backup-format.md. Validated here on the server, where the messages are looked up when a value is validated.
 import { z } from 'zod';
 import { translated } from '../auth/auth.schema';
 import { isCalendarDate, isWallClockDateTime } from '../calendar-date';
@@ -8,7 +8,7 @@ import { COST_PATTERN, MAX_ODOMETER } from '../record-input.schema';
 import { i18n } from '../i18n';
 
 /** What the file's `format` says: a file of this kind. */
-export const IMPORT_FORMAT = 'refueling-log';
+export const IMPORT_FORMAT = 'car-log-backup';
 
 /** The versions of the format the Import reads. */
 export const IMPORT_VERSION = 1;

@@ -8,12 +8,12 @@ import { wallClockNow } from '../wall-clock';
 import type { ImportIssue } from './import-check';
 import { ImportError, ImportErrorCode, isImportError } from './import.errors';
 import { importRequestSchema } from './import.schema';
-import { importRefuelingLog, type ImportSummary } from './import.server';
+import { importBackup, type ImportSummary } from './import.server';
 
 /** The outcome of an Import: what it added, or why it was refused, with every problem of a refused file. */
 export type ImportResult = ActionResult<ImportSummary, ImportErrorCode, ImportIssue[]>;
 
-export const importRefuelingLogFn = createServerFn({ method: 'POST' })
+export const importBackupFn = createServerFn({ method: 'POST' })
     .validator(importRequestSchema)
     .handler(({ data }): Promise<ImportResult> =>
         toResult(
@@ -23,7 +23,7 @@ export const importRefuelingLogFn = createServerFn({ method: 'POST' })
                 if (!user) {
                     throw new ImportError(ImportErrorCode.UNAUTHENTICATED);
                 }
-                return importRefuelingLog(user, data.content, wallClockNow());
+                return importBackup(user, data.content, wallClockNow());
             },
             (refusal) => (refusal.issues.length > 0 ? refusal.issues : undefined)
         )

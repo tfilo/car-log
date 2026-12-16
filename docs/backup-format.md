@@ -1,6 +1,9 @@
-# Import format: Refueling Log, version 1
+# Backup format, version 1
 
-A User imports their data from the old Refueling Log app ([`petrafilova/refueling-log`](https://github.com/petrafilova/refueling-log)) on the Profile page, as one JSON file in this format. This document is the contract for the exporter written in the old app, and the Import in this app (`src/import/import.schema.ts`) checks a file against it.
+A Backup is one JSON file with a User's Vehicles, Refuelings and Expenses. A User imports a Backup on the Profile page (`src/import/import.schema.ts` checks a file against this document). This document is the contract for whatever writes one:
+
+- the exporter in the old Refueling Log app ([`petrafilova/refueling-log`](https://github.com/petrafilova/refueling-log)), described in [Exporting from Refueling Log](#exporting-from-refueling-log);
+- later, this app's own export, so Users can back up their data.
 
 ## What the Import does
 
@@ -9,9 +12,9 @@ A User imports their data from the old Refueling Log app ([`petrafilova/refuelin
 - Pictures are not part of the format.
 - It is all or nothing: the whole file is checked against every rule below and written in one transaction. If anything is wrong, nothing is written, and the User sees a list of every problem with the Vehicle, Refueling or Expense it is in (counted from 1, in the order of the file) and the field.
 
-## The exporter's job
+## Exporting from Refueling Log
 
-The exporter turns the old app's data into this format. Apart from renaming fields, it must:
+The exporter in the old app turns its data into this format. Apart from renaming fields, it must:
 
 1. **Convert timestamps to wall-clock time.** The old app stores `timestamp with time zone`. Convert each `dateTime` to the `Europe/Bratislava` time zone and write it as `YYYY-MM-DDTHH:mm:ss`, with no offset, no `Z` and no fractions of a second. For example `2026-03-01T13:05:00Z` becomes `2026-03-01T14:05:00`.
 2. **Round Odometer readings to whole km.** The old app's `mileage` is `numeric(10,2)`; write it as a JSON integer, rounded half up: `50120.50` becomes `50121`.
@@ -50,7 +53,7 @@ Old field → new field:
 
 ```json
 {
-    "format": "refueling-log",
+    "format": "car-log-backup",
     "version": 1,
     "vehicles": [
         {
@@ -92,7 +95,7 @@ Every field is required. A field that may be empty takes `null`; it may not be l
 
 | Field      | Value                                        |
 | ---------- | -------------------------------------------- |
-| `format`   | Always `"refueling-log"`.                    |
+| `format`   | Always `"car-log-backup"`.                   |
 | `version`  | Always `1`. A new version gets a new number. |
 | `vehicles` | A list of at least one Vehicle.              |
 

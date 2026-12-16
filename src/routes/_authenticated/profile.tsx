@@ -7,7 +7,7 @@ import { EmailChangeForm } from '../../profile/email-change-form';
 import { PasswordChangeForm } from '../../profile/password-change-form';
 import { UsernameChangeForm } from '../../profile/username-change-form';
 
-// Profile: the logged-in User changes their own password, email and username, and imports their data from Refueling Log. Opened with the Header's Profile button.
+// Profile: the logged-in User changes their own password, email and username, and imports their data from a backup. Opened with the Header's Profile button.
 export const Route = createFileRoute('/_authenticated/profile')({
     component: ProfilePage
 });

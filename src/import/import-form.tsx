@@ -7,7 +7,7 @@ import { showToast } from '../components/toast';
 import { runAction } from '../run-action';
 import { vehicleName } from '../vehicles/vehicle-name';
 import type { ImportIssue } from './import-check';
-import { importRefuelingLogFn } from './import.functions';
+import { importBackupFn } from './import.functions';
 import { importFileInputSchema } from './import.schema';
 
 /** Where a problem is in the file, such as `Vozidlo 2 (Škoda Fabia), tankovanie 3, pole amount`. */
@@ -44,7 +44,7 @@ function vehicleNamesOf(content: string): (string | null)[] {
 }
 
 /**
- * Imports a Refueling Log export on the Profile page: its Vehicles are added as new Vehicles of the User. A refused
+ * Imports a backup on the Profile page: its Vehicles are added as new Vehicles of the User. A refused
  * file imports nothing, and the problems in it are listed under the form.
  */
 export function ImportForm() {
@@ -57,7 +57,7 @@ export function ImportForm() {
         onSubmit: async ({ value, formApi }) => {
             setIssues([]);
             const content = await value.file!.text();
-            const result = await runAction(() => importRefuelingLogFn({ data: { content } }));
+            const result = await runAction(() => importBackupFn({ data: { content } }));
             if (!result.ok) {
                 const vehicleNames = vehicleNamesOf(content);
                 setIssues((result.details ?? []).map((issue) => `${issueLocation(t, issue, vehicleNames)}: ${issue.message}`));

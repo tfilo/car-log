@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { checkImportFile, type ImportIssue } from './import-check';
 
-/** A valid refueling-log file with one Vehicle, with any of the Vehicle's values changed. */
+/** A valid backup file with one Vehicle, with any of the Vehicle's values changed. */
 function fileWith(vehicle: Record<string, unknown> = {}, top: Record<string, unknown> = {}): string {
     return JSON.stringify({
-        format: 'refueling-log',
+        format: 'car-log-backup',
         version: 1,
         vehicles: [
             {
@@ -66,7 +66,7 @@ describe('checkImportFile', () => {
         expect(result).toEqual({
             ok: true,
             file: {
-                format: 'refueling-log',
+                format: 'car-log-backup',
                 version: 1,
                 vehicles: [
                     {
@@ -95,13 +95,13 @@ describe('checkImportFile', () => {
         ['null', 'null'],
         ['an object of another kind', JSON.stringify({ version: 1, vehicles: [] })],
         ['another format', JSON.stringify({ format: 'car-log', version: 1, vehicles: [] })]
-    ])('refuses %s as not a Refueling Log export', (_, content) => {
+    ])('refuses %s as not a backup', (_, content) => {
         expect(issuesOf(content)).toEqual([
             {
                 vehicle: null,
                 record: null,
                 field: null,
-                message: 'Súbor nie je export z aplikácie Refueling Log: chýba v ňom "format": "refueling-log".'
+                message: 'Súbor nie je záloha: chýba v ňom "format": "car-log-backup".'
             }
         ]);
     });
@@ -121,7 +121,7 @@ describe('checkImportFile', () => {
     it('refuses unknown and missing fields', () => {
         const vehicle = JSON.parse(fileWith()).vehicles[0];
         delete vehicle.vin;
-        const content = JSON.stringify({ format: 'refueling-log', version: 1, extra: true, vehicles: [{ ...vehicle, mileage: 1 }] });
+        const content = JSON.stringify({ format: 'car-log-backup', version: 1, extra: true, vehicles: [{ ...vehicle, mileage: 1 }] });
 
         expect(issuesOf(content)).toEqual([
             { vehicle: null, record: null, field: null, message: 'Neznáme polia: extra.' },
@@ -262,7 +262,7 @@ describe('checkImportFile', () => {
     it('lists every problem of every Vehicle, in the order of the file', () => {
         const valid = JSON.parse(fileWith()).vehicles[0];
         const content = JSON.stringify({
-            format: 'refueling-log',
+            format: 'car-log-backup',
             version: 1,
             vehicles: [valid, { ...valid, fuels: ['DIESEL'], expenses: [expense({ odometer: 1 })] }]
         });
