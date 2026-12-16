@@ -22,7 +22,8 @@ services:
         restart: unless-stopped
         environment:
             <<: *database
-            REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
+            # Set it to true for the first run, so the first User can register and become the Admin.
+            REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:?set REGISTRATION_ENABLED}
             APP_URL: ${APP_URL:?set APP_URL}
             SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
             SMTP_PORT: ${SMTP_PORT:?set SMTP_PORT}

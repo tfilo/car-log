@@ -11,7 +11,7 @@ One `Dockerfile`, built on Docker Hardened Images (`dhi.io/node`), has two targe
 - **`runtime`**, the app. It holds only the built server output (`.output`, with the server dependencies Nitro traced, sharp's native files among them) on the minimal Node image: no shell, no npm, no Prisma CLI. It runs as the non-root user `1000`, listens on port `3000` (`PORT`) and stores vehicle pictures in `/data/uploads` (`UPLOAD_DIR`).
 - **`migrate`**, one-shot. It holds the Prisma CLI and `prisma/migrations`, runs `prisma migrate deploy` and exits. With no new migrations it changes nothing, so it can run on every start.
 
-Pulling `dhi.io` images needs `docker login dhi.io` with a Docker account. `@tfilo/tope-ui` comes from GitHub Packages, so the build also needs a token with `read:packages` (see [Development with Compose](#development-with-compose)). It is passed as a build secret, which is mounted only while `npm ci` runs and never stored in the image:
+Pulling `dhi.io` images needs `docker login dhi.io` with a Docker account. `@tfilo/tope-ui` comes from GitHub Packages, so the build also needs a token with `read:packages` (see [Development with Compose](#development-with-compose)). It is passed as a build secret, which is mounted only while npm installs packages and never stored in the image:
 
 ```sh
 export NODE_AUTH_TOKEN=<your token>
@@ -29,7 +29,7 @@ The runtime image has a built-in `HEALTHCHECK`: every 30 seconds `docker/app/hea
 
 `compose.production.yaml` is an example production stack. Copy it to the server and put a `.env` beside it with the variables below; Compose reads that file to fill in the stack's `${...}` values.
 
-- `migrate` runs first on every `docker compose -f compose.production.yaml up -d`, and `app` starts only after it exited successfully (`service_completed_successfully`). A failed migration leaves the app stopped, with the reason in `docker compose -f compose.production.yaml logs migrate`.
+- `migrate` runs first on every `docker compose -f compose.production.yaml up -d`, and `app` starts only after it exited successfully (`service_completed_successfully`). A failed migration leaves the app stopped, with the reason in `docker compose -f compose.production.yaml logs migrate`. When Docker itself restarts the app (after a reboot, thanks to `restart: unless-stopped`), `migrate` does not run; that is safe, because only a new image brings new migrations, and a new image is started with `up -d`.
 - The PostgreSQL database is external: `DATABASE_URL` points at it. The stack runs no database of its own.
 - `UPLOAD_DIR` is `/data/uploads` on the `uploads` volume, so pictures survive a new image. Back that volume up together with the database.
 - The app's port is published on `127.0.0.1:3000` only, for the reverse proxy on the same host.
@@ -37,17 +37,15 @@ The runtime image has a built-in `HEALTHCHECK`: every 30 seconds `docker/app/hea
 
 ### Environment variables in production
 
-The app reads the variables described in [Environment variables](#environment-variables), from the container's environment (there is no `.env` inside the image). In `compose.production.yaml`, `DATABASE_URL`, `APP_URL`, `SMTP_HOST`, `SMTP_PORT` and `SMTP_FROM` must be set; `UPLOAD_DIR` is fixed to the volume. The containers also read:
+The app reads the variables described in [Environment variables](#environment-variables), from the container's environment (there is no `.env` inside the image). In `compose.production.yaml`, `DATABASE_URL`, `REGISTRATION_ENABLED`, `APP_URL`, `SMTP_HOST`, `SMTP_PORT` and `SMTP_FROM` must be set, or the stack refuses to start; `UPLOAD_DIR` is fixed to the volume. The stack also reads:
 
-| Variable                | Description                                                                                     | Default             |
-| ----------------------- | ----------------------------------------------------------------------------------------------- | ------------------- |
-| `TZ`                    | Time zone the server takes "now" from (ADR-0001)                                                | `Europe/Bratislava` |
-| `PORT`                  | Port the app listens on inside the container (the health check follows it)                      | `3000`              |
-| `REGISTRATION_ENABLED`  | As described above; the example stack defaults it to `true` so the first account can be created | `true`              |
-| `CAR_LOG_IMAGE`         | Runtime image the stack runs                                                                    | `car-log`           |
-| `CAR_LOG_MIGRATE_IMAGE` | Migration image the stack runs                                                                  | `car-log-migrate`   |
+| Variable                | Description                                      | Default             |
+| ----------------------- | ------------------------------------------------ | ------------------- |
+| `TZ`                    | Time zone the server takes "now" from (ADR-0001) | `Europe/Bratislava` |
+| `CAR_LOG_IMAGE`         | Runtime image the stack runs                     | `car-log`           |
+| `CAR_LOG_MIGRATE_IMAGE` | Migration image the stack runs                   | `car-log-migrate`   |
 
-> **Keep `REGISTRATION_ENABLED=true` for the first run.** The first account that registers becomes the Admin. Register it, then set `REGISTRATION_ENABLED=false` (unless visitors should keep registering on their own) and run `docker compose -f compose.production.yaml up -d` again. The Admin adds other Users from the Používatelia page.
+> **Keep `REGISTRATION_ENABLED=true` for the first run.** The first User ever registered becomes the Admin. Register it, then set `REGISTRATION_ENABLED=false` (unless visitors should keep registering on their own) and run `docker compose -f compose.production.yaml up -d` again. The Admin adds other Users from the Používatelia page.
 
 ### Reverse proxy and login rate limiting
 

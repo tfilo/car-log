@@ -3,7 +3,7 @@
 #   runtime  the app: only the built server output (.output) on the minimal Node image
 #   migrate  one-shot: runs `prisma migrate deploy` and exits
 # @tfilo/tope-ui comes from GitHub Packages, so the build needs a token with read:packages as the build secret
-# NODE_AUTH_TOKEN. It is mounted only for `npm ci`, never stored in an image layer:
+# NODE_AUTH_TOKEN. It is mounted only while npm installs packages, never stored in an image layer:
 #   NODE_AUTH_TOKEN=<token> docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --target runtime -t car-log .
 #   NODE_AUTH_TOKEN=<token> docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --target migrate -t car-log-migrate .
 
@@ -20,7 +20,7 @@ RUN --mount=type=secret,id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN,required=true \
 FROM deps AS build
 COPY . .
 RUN npm run build \
-    # The default UPLOAD_DIR, owned by the runtime image's non-root user so a new volume mounted there is writable.
+    # The default UPLOAD_DIR. The runtime stage copies it owned by the non-root user, so a new volume mounted there is writable.
     && mkdir -p /data/uploads
 
 # Only the Prisma CLI, at the version and with the dependencies package-lock.json pins: package.json keeps
