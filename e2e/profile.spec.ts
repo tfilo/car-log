@@ -30,6 +30,7 @@ test('a User changes their username, email and password on the Profile page', as
     await expect(latestToast(page, 'profile-email-sent')).toContainText(NEW_EMAIL);
     const verification = await waitForEmail(NEW_EMAIL);
     expect(verification.subject).toBe('Overenie novej e-mailovej adresy');
+    expect((await waitForEmail(EMAIL)).subject).toBe('Žiadosť o zmenu e-mailovej adresy');
     await page.goto(findLink(verification, `${baseURL}/verify-email?token=`));
     await page.getByTestId('verify-email-submit').click();
     await expect(latestToast(page, 'verify-email-done')).toContainText(NEW_EMAIL);
