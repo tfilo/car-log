@@ -654,6 +654,20 @@
             "11": "nov",
             "12": "dec"
         },
+        "monthNames": {
+            "01": "Január",
+            "02": "Február",
+            "03": "Marec",
+            "04": "Apríl",
+            "05": "Máj",
+            "06": "Jún",
+            "07": "Júl",
+            "08": "August",
+            "09": "September",
+            "10": "Október",
+            "11": "November",
+            "12": "December"
+        },
         "empty": "V tomto období nie je žiadne tankovanie ani výdavok."
     }
 }

@@ -2,6 +2,7 @@ import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
 import { fromDbDateTime } from '../date-time.server';
 import type { Fuel } from '../generated/prisma/enums';
+import type { DateRange } from '../refuelings/consumption';
 import { FUELS } from '../vehicles/fuel';
 import { VehiclesError, VehiclesErrorCode } from '../vehicles/vehicles.errors';
 import type { StatisticsRange } from './statistics.schema';
@@ -10,16 +11,14 @@ import { presetRange } from './statistics-range';
 
 // Štatistiky of one of the acting User's own Vehicles. Nobody else, an Admin included, sees them.
 
-/** What Štatistiky shows for a Vehicle. */
-export type VehicleStatistics = Statistics & {
-    /** The Vehicle's Fuels, in the order of the fixed list. */
-    fuels: Fuel[];
-    /** Whether Consumption is only an estimate, as on a Vehicle with more than one Fuel. */
-    estimate: boolean;
-    /** The calendar dates the statistics cover; null ends have no limit (all time). */
-    from: string | null;
-    to: string | null;
-};
+/** What Štatistiky shows for a Vehicle, and the calendar dates it covers. */
+export type VehicleStatistics = Statistics &
+    DateRange & {
+        /** The Vehicle's Fuels, in the order of the fixed list. */
+        fuels: Fuel[];
+        /** Whether Consumption is only an estimate, as on a Vehicle with more than one Fuel. */
+        estimate: boolean;
+    };
 
 /** The statistics of one of the User's Vehicles over a range; a preset range ends on the day of the wall-clock `now`. */
 export async function vehicleStatistics(
@@ -63,7 +62,6 @@ export async function vehicleStatistics(
         ...statistics,
         fuels: FUELS.filter((fuel) => fuels.includes(fuel)),
         estimate: fuels.length > 1,
-        from: dates.from,
-        to: dates.to
+        ...dates
     };
 }

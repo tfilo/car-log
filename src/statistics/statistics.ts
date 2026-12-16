@@ -85,6 +85,11 @@ const thousandths = (amount: string) => toScaled(amount, 3, 'an amount');
 const toCost = (value: bigint) => fromScaled(value, 2);
 const monthOf = (dateTime: string) => dateTime.slice(0, 7);
 
+/** Sums up `value` of every item. */
+function sum<T>(items: readonly T[], value: (item: T) => bigint): bigint {
+    return items.reduce((total, item) => total + value(item), 0n);
+}
+
 /** Sums up `value` of each item by `key`. */
 function sumBy<T>(items: readonly T[], key: (item: T) => string, value: (item: T) => bigint): Map<string, bigint> {
     const sums = new Map<string, bigint>();
@@ -100,8 +105,8 @@ function monthUnitPrices(refuelings: readonly StatisticsRefueling[]): Partial<Re
     for (const fuel of FUELS) {
         const ofFuel = refuelings.filter((refueling) => refueling.fuel === fuel);
         if (ofFuel.length > 0) {
-            const cost = ofFuel.reduce((total, { totalCost }) => total + cents(totalCost), 0n);
-            const amount = ofFuel.reduce((total, refueling) => total + thousandths(refueling.amount), 0n);
+            const cost = sum(ofFuel, ({ totalCost }) => cents(totalCost));
+            const amount = sum(ofFuel, ({ amount }) => thousandths(amount));
             const price = unitPrice(toCost(cost), fromScaled(amount, 3));
             if (price !== null) {
                 prices[fuel] = price;
@@ -123,8 +128,8 @@ export function calculateStatistics(
     const inRange = inDateRange(range);
     const rangeRefuelings = refuelings.filter(({ dateTime }) => inRange(dateTime));
     const rangeExpenses = expenses.filter(({ dateTime }) => inRange(dateTime));
-    const refuelingTotal = rangeRefuelings.reduce((total, { totalCost }) => total + cents(totalCost), 0n);
-    const expenseTotal = rangeExpenses.reduce((total, { price }) => total + cents(price), 0n);
+    const refuelingTotal = sum(rangeRefuelings, ({ totalCost }) => cents(totalCost));
+    const expenseTotal = sum(rangeExpenses, ({ price }) => cents(price));
 
     const days = [...rangeRefuelings, ...rangeExpenses].map(({ dateTime }) => dateTime.slice(0, 10)).sort();
     const first = range.from ?? days.at(0);

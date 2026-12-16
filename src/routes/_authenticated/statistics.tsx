@@ -218,35 +218,37 @@ function CustomRangeForm({
             }}
             noValidate
         >
-            <Grid>
-                <Column>
-                    <form.AppField name='from'>
-                        {(field) => (
-                            <field.DateTimeInput
-                                data-testid='statistics-from'
-                                label={t('statistics.range.from')}
-                                required
-                            />
-                        )}
-                    </form.AppField>
-                </Column>
-                <Column>
-                    <form.AppField name='to'>
-                        {(field) => (
-                            <field.DateTimeInput
-                                data-testid='statistics-to'
-                                label={t('statistics.range.to')}
-                                required
-                            />
-                        )}
-                    </form.AppField>
-                </Column>
-            </Grid>
-            <Flex>
-                <form.AppForm>
-                    <form.SubscribeButton data-testid='statistics-apply'>{t('statistics.range.apply')}</form.SubscribeButton>
-                </form.AppForm>
-            </Flex>
+            <Section hasBorder={false}>
+                <Grid>
+                    <Column>
+                        <form.AppField name='from'>
+                            {(field) => (
+                                <field.DateTimeInput
+                                    data-testid='statistics-from'
+                                    label={t('statistics.range.from')}
+                                    required
+                                />
+                            )}
+                        </form.AppField>
+                    </Column>
+                    <Column>
+                        <form.AppField name='to'>
+                            {(field) => (
+                                <field.DateTimeInput
+                                    data-testid='statistics-to'
+                                    label={t('statistics.range.to')}
+                                    required
+                                />
+                            )}
+                        </form.AppField>
+                    </Column>
+                </Grid>
+                <Flex>
+                    <form.AppForm>
+                        <form.SubscribeButton data-testid='statistics-apply'>{t('statistics.range.apply')}</form.SubscribeButton>
+                    </form.AppForm>
+                </Flex>
+            </Section>
         </form>
     );
 }
