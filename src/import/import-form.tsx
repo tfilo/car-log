@@ -1,7 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
-import { Column, Flex, Grid, List, Notice, Section, useAppForm } from '@tfilo/tope-ui';
+import { Column, Flex, Grid, Notice, Section, useAppForm } from '@tfilo/tope-ui';
 import type { TFunction } from 'i18next';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { showToast } from '../components/toast';
 import { runAction } from '../run-action';
@@ -45,23 +44,21 @@ function vehicleNamesOf(content: string): (string | null)[] {
 
 /**
  * Imports a backup on the Profile page: its Vehicles are added as new Vehicles of the User. A refused
- * file imports nothing, and the problems in it are listed under the form.
+ * file imports nothing, and the problems in it are listed in the error toast.
  */
 export function ImportForm() {
     const { t } = useTranslation();
     const router = useRouter();
-    const [issues, setIssues] = useState<string[]>([]);
 
     const form = useAppForm({
         defaultValues: { file: null as File | null },
         onSubmit: async ({ value, formApi }) => {
-            setIssues([]);
             const content = await value.file!.text();
             const result = await runAction(() => importBackupFn({ data: { content } }));
             if (!result.ok) {
                 const vehicleNames = vehicleNamesOf(content);
-                setIssues((result.details ?? []).map((issue) => `${issueLocation(t, issue, vehicleNames)}: ${issue.message}`));
-                showToast('error', t(`import.errors.${result.error}`), { testId: 'import-error' });
+                const issues = (result.details ?? []).map((issue) => `${issueLocation(t, issue, vehicleNames)}: ${issue.message}`);
+                showToast('error', t(`import.errors.${result.error}`), { testId: 'import-error', details: issues });
                 return;
             }
             formApi.reset();
@@ -101,18 +98,6 @@ export function ImportForm() {
                         <p className='text-sm text-secondary'>{t('import.fileHint')}</p>
                     </Column>
                 </Grid>
-                {issues.length > 0 && (
-                    <Notice
-                        data-testid='import-issues'
-                        variant='danger'
-                    >
-                        <strong>{t('import.issuesTitle', { count: issues.length })}</strong>
-                        <List
-                            data-testid='import-issues-list'
-                            items={issues}
-                        />
-                    </Notice>
-                )}
                 <Flex>
                     <form.AppForm>
                         <form.SubscribeButton data-testid='import-submit'>{t('import.submit')}</form.SubscribeButton>

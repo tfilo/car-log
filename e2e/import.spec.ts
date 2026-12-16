@@ -56,3 +56,25 @@ test('a User imports a backup on the Profile page and finds the new Vehicle', as
     await expect(page.getByTestId('vehicles-grid')).toContainText('Škoda Fabia');
     await expect(page.getByTestId('vehicles-grid')).toContainText('BA456ZZ');
 });
+
+test('a refused backup imports nothing and its error toast lists the problems', async ({ page, baseURL }) => {
+    await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
+    await submitLogin(page, 'jana');
+    await page.getByTestId('header_profile').click();
+    await expect(page.getByTestId('profile')).toBeVisible();
+
+    const refused = { ...BACKUP, vehicles: [{ ...BACKUP.vehicles[0], colour: undefined }] };
+    await page.getByTestId('import-file_hidden-input').setInputFiles({
+        name: 'car-log-backup.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(refused))
+    });
+    await page.getByTestId('import-submit').click();
+    await expect(latestToast(page, 'import-error')).toHaveText(
+        'Súbor sa nepodarilo importovať, nič sa neuložilo. Opravte chyby v zozname a skúste to znova.'
+    );
+    await expect(latestToast(page, 'import-error-details')).toHaveText('Vozidlo 1 (Škoda Fabia), pole colour: Chýba povinné pole.');
+
+    await page.getByTestId('header_menu_item_4').click();
+    await expect(page.getByTestId('vehicles-empty')).toBeVisible();
+});

@@ -25,8 +25,8 @@ function categoryNames(vehicle: ImportVehicle): Map<string, string> {
 }
 
 /** Adds one Vehicle of the file, with its Fuels, Categories, Refuelings and Expenses, to the User's Vehicles. */
-async function addVehicle(tx: Prisma.TransactionClient, actor: SessionUser, vehicle: ImportVehicle, now: Date): Promise<void> {
-    const timestamps = { createdAt: now, updatedAt: now };
+async function addVehicle(tx: Prisma.TransactionClient, actor: SessionUser, vehicle: ImportVehicle, now: string): Promise<void> {
+    const timestamps = { createdAt: toDbDateTime(now), updatedAt: toDbDateTime(now) };
     const names = categoryNames(vehicle);
     const { id: vehicleId, categories } = await tx.vehicle.create({
         data: {
@@ -77,7 +77,7 @@ export async function importBackup(actor: SessionUser, content: string, now: str
     const { vehicles } = check.file;
     await db.$transaction(async (tx) => {
         for (const vehicle of vehicles) {
-            await addVehicle(tx, actor, vehicle, toDbDateTime(now));
+            await addVehicle(tx, actor, vehicle, now);
         }
     });
     return {

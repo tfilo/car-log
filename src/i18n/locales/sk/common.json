@@ -677,7 +677,6 @@
         "fileHint": "Súbor JSON so zálohou vo formáte car-log-backup verzie 1, najviac 10 MB. Typy výdavkov sa stanú kategóriami vozidiel, ktoré ich používajú.",
         "submit": "Importovať",
         "done": "Import je hotový. Pridané vozidlá: {{vehicles}}, tankovania: {{refuelings}}, výdavky: {{expenses}}.",
-        "issuesTitle": "Chyby v súbore ({{count}})",
         "where": {
             "file": "Súbor",
             "vehicle": "Vozidlo {{number}}",
