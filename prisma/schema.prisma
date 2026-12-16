@@ -92,6 +92,8 @@ model Session {
   createdAt  DateTime @db.Timestamp(0)
 
   @@index([userId])
+  // Expired sessions are deleted by their expiry (deleteExpiredSessions).
+  @@index([expiresAt])
 }
 
 // One kind of energy a Vehicle can use. Each has a fixed unit, mapped in code (src/vehicles/fuel.ts).

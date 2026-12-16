@@ -4,7 +4,7 @@ import { toDbDateTime } from '../date-time.server';
 import { Role, UserState } from '../generated/prisma/client';
 import { AuthErrorCode } from './auth.errors';
 import { hashPassword } from './password.server';
-import { login, logout, resolveSession } from './session.server';
+import { deleteExpiredSessions, login, logout, resolveSession } from './session.server';
 
 const NOW = '2026-12-08T10:00:00';
 const PASSWORD = 'Abcdefghij12';
@@ -133,5 +133,33 @@ describe('logout', () => {
 
         expect(await resolveSession(first, NOW)).toBeNull();
         expect(await resolveSession(second, NOW)).not.toBeNull();
+    });
+});
+
+describe('deleteExpiredSessions', () => {
+    it('deletes a session from its expiresAt on, without its cookie, and keeps one that expires a second later', async () => {
+        await createUser();
+        // Both sessions last 30 days, so they expire at 2027-01-07T10:00:00 and 10:00:01.
+        const expiring = (await login({ identifier: 'jana', password: PASSWORD }, '2026-12-08T10:00:00')).token;
+        const valid = (await login({ identifier: 'jana', password: PASSWORD }, '2026-12-08T10:00:01')).token;
+
+        expect(await deleteExpiredSessions('2027-01-07T09:59:59')).toBe(0);
+        expect(await db.session.count()).toBe(2);
+
+        expect(await deleteExpiredSessions('2027-01-07T10:00:00')).toBe(1);
+
+        expect(await db.session.count()).toBe(1);
+        expect(await resolveSession(expiring, '2026-12-09T10:00:00')).toBeNull();
+        expect(await resolveSession(valid, '2027-01-07T10:00:00')).not.toBeNull();
+    });
+
+    it('can run again, or at the same time, with nothing left to delete', async () => {
+        await createUser();
+        await login({ identifier: 'jana', password: PASSWORD }, NOW);
+
+        const counts = await Promise.all([deleteExpiredSessions('2027-01-07T10:00:00'), deleteExpiredSessions('2027-01-07T10:00:00')]);
+
+        expect(counts[0] + counts[1]).toBe(1);
+        expect(await deleteExpiredSessions('2027-01-07T10:00:00')).toBe(0);
     });
 });

@@ -66,6 +66,10 @@ All configuration is read and validated in one place, `src/config/env.server.ts`
 
 > **Set `TZ` to your time zone**, for example `TZ=Europe/Bratislava`. Dates and times are stored as local wall-clock time (ADR-0001), and the server takes "now" from its own time zone, which is UTC in most containers.
 
+### Cleanup of expired data
+
+The app's server deletes data that can no longer be used: expired sessions. It runs once when the server starts and then every hour, from the Nitro plugin `src/nitro/cleanup.server.ts`, so production needs no separate job or manual step. To change how often it runs, change `CLEANUP_INTERVAL_MS` there. Each run deletes only rows that are already unusable, so runs from several app instances at the same time are safe.
+
 ### Development with Compose
 
 `compose.yaml` runs the services the app needs for development and testing:
