@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { translated } from '../auth/auth.schema';
 import { isCalendarDate, isWallClockDateTime } from '../calendar-date';
 import { Fuel } from '../generated/prisma/enums';
+import { COST_PATTERN, MAX_ODOMETER } from '../record-input.schema';
 import { i18n } from '../i18n';
 
 /** What the file's `format` says: a file of this kind. */
@@ -69,13 +70,13 @@ const amountSchema = decimal(/^\d{1,5}(\.\d{1,3})?$/, 'import.validation.amount'
 });
 
 /** 0 or more and up to 99 999 999.99, with up to 2 decimals: `numeric(10,2)`. */
-const costSchema = decimal(/^\d{1,8}(\.\d{1,2})?$/, 'import.validation.cost');
+const costSchema = decimal(COST_PATTERN, 'import.validation.cost');
 
-/** A whole number of km from 0 to 9 999 999. */
+/** A whole number of km from 0 to MAX_ODOMETER. */
 const odometerSchema = z
     .int({ error: wrongType('import.validation.odometer') })
     .min(0, { error: translated('import.validation.odometer') })
-    .max(9_999_999, { error: translated('import.validation.odometer') });
+    .max(MAX_ODOMETER, { error: translated('import.validation.odometer') });
 
 /** A wall-clock date and time `YYYY-MM-DDTHH:mm:ss` (ADR-0001). */
 const dateTimeSchema = z

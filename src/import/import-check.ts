@@ -32,20 +32,29 @@ function fileIssue(message: string): ImportIssue {
     return { vehicle: null, record: null, field: null, message };
 }
 
-const RECORD_LISTS: Record<string, OdometerRecordKind> = { refuelings: OdometerRecordKind.REFUELING, expenses: OdometerRecordKind.EXPENSE };
+/** The lists of a Vehicle that hold its records, and the kind of record each holds. */
+const RECORD_LISTS: Readonly<Record<'refuelings' | 'expenses', OdometerRecordKind>> = {
+    refuelings: OdometerRecordKind.REFUELING,
+    expenses: OdometerRecordKind.EXPENSE
+};
+
+/** A path inside a Vehicle or a record, such as `fuels.1`, or null for the whole of it. */
+function fieldPath(path: readonly PropertyKey[]): string | null {
+    return path.length > 0 ? path.map(String).join('.') : null;
+}
 
 /** Where a Zod issue is, from its path, such as `vehicles.0.refuelings.2.amount`. */
 function issueAt(path: readonly PropertyKey[], message: string): ImportIssue {
     const [list, vehicle, ...inVehicle] = path;
     if (list !== 'vehicles' || typeof vehicle !== 'number') {
-        return { vehicle: null, record: null, field: path.length > 0 ? path.map(String).join('.') : null, message };
+        return { vehicle: null, record: null, field: fieldPath(path), message };
     }
     const [records, index, ...inRecord] = inVehicle;
-    const kind = typeof records === 'string' ? RECORD_LISTS[records] : undefined;
+    const kind = records === 'refuelings' || records === 'expenses' ? RECORD_LISTS[records] : undefined;
     if (kind && typeof index === 'number') {
-        return { vehicle, record: { kind, index }, field: inRecord.length > 0 ? inRecord.map(String).join('.') : null, message };
+        return { vehicle, record: { kind, index }, field: fieldPath(inRecord), message };
     }
-    return { vehicle, record: null, field: inVehicle.length > 0 ? inVehicle.map(String).join('.') : null, message };
+    return { vehicle, record: null, field: fieldPath(inVehicle), message };
 }
 
 /**
@@ -88,7 +97,10 @@ function odometerHistory(vehicle: ImportVehicle): HistoryRecord[] {
     );
 }
 
-/** Where `record` breaks the order of Odometer readings, against the record before it. */
+/**
+ * The records of a Vehicle's odometer history, oldest first, that break the order of Odometer readings: a reading lower
+ * than an earlier one, or different from that of a record at the same date and time.
+ */
 function odometerIssues(vehicle: number, history: HistoryRecord[]): ImportIssue[] {
     const issues: ImportIssue[] = [];
     let highest: HistoryRecord | undefined;

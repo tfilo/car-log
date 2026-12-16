@@ -23,7 +23,13 @@ export const typedNumber = (pattern: RegExp, invalidKey: string) =>
         );
 
 /** A cost in EUR: 0 or more and up to 99 999 999.99, with up to 2 decimals: `numeric(10,2)`. */
-export const costSchema = typedNumber(/^\d{1,8}(\.\d{1,2})?$/, 'validation.cost.invalid');
+export const COST_PATTERN = /^\d{1,8}(\.\d{1,2})?$/;
+
+/** A cost in EUR as `COST_PATTERN` allows it. */
+export const costSchema = typedNumber(COST_PATTERN, 'validation.cost.invalid');
+
+/** The highest Odometer reading, in whole km. */
+export const MAX_ODOMETER = 9_999_999;
 
 const ODOMETER = /^\d{1,7}$/;
 

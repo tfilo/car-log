@@ -12,15 +12,16 @@ import { importFileInputSchema } from './import.schema';
 
 /** Where a problem is in the file, such as `Vozidlo 2 (Škoda Fabia), tankovanie 3, pole amount`. */
 function issueLocation(t: TFunction, issue: ImportIssue, vehicleNames: readonly (string | null)[]): string {
+    const field = issue.field === null ? [] : [t('import.where.field', { field: issue.field })];
     if (issue.vehicle === null) {
-        return [t('import.where.file'), ...(issue.field === null ? [] : [t('import.where.field', { field: issue.field })])].join(', ');
+        return [t('import.where.file'), ...field].join(', ');
     }
     const number = issue.vehicle + 1;
     const name = vehicleNames[issue.vehicle];
     return [
         name ? t('import.where.vehicleNamed', { number, name }) : t('import.where.vehicle', { number }),
         ...(issue.record === null ? [] : [t(`import.where.${issue.record.kind}`, { number: issue.record.index + 1 })]),
-        ...(issue.field === null ? [] : [t('import.where.field', { field: issue.field })])
+        ...field
     ].join(', ');
 }
 
