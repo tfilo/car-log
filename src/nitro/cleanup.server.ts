@@ -14,7 +14,7 @@ async function cleanUp() {
     }
 }
 
-// The cleanup runs inside the app's server, on start and then every hour, so production needs no separate job.
+// The cleanup runs inside the app's server, on start and then every CLEANUP_INTERVAL_MS, so production needs no separate job.
 // Each delete only matches rows that are already unusable, so overlapping runs (several app instances) are safe.
 export default definePlugin((nitroApp) => {
     void cleanUp();
