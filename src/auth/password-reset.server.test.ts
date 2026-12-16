@@ -263,7 +263,10 @@ describe('resetPassword', () => {
         const { mailer, deps } = setup();
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
         const verification = mailer.sent.find((email) => email.template === 'email-change-verification');
-        const emailToken = verification ? new URL(verification.variables.link).searchParams.get('token')! : '';
+        if (verification?.template !== 'email-change-verification') {
+            throw new Error(`Expected an email change verification email, got ${JSON.stringify(mailer.sent)}`);
+        }
+        const emailToken = new URL(verification.variables.link).searchParams.get('token')!;
         const token = await requestedToken();
 
         await reset(token);

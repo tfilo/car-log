@@ -149,11 +149,14 @@ function setup() {
     return { mailer, deps: { mailer, appUrl: APP_URL } };
 }
 
-/** The token in the `index`-th email change verification email sent, failing the test if there is none. */
-function tokenOf(sent: Email[], index = 0): string {
-    const email = sent.filter((email) => email.template === 'email-change-verification')[index];
+/**
+ * The token in an email change verification email: the first one sent, or the `nthVerification`-th counting from 0.
+ * Other emails are skipped. Fails the test if there is no such email.
+ */
+function tokenOf(sent: Email[], nthVerification = 0): string {
+    const email = sent.filter((email) => email.template === 'email-change-verification')[nthVerification];
     if (email?.template !== 'email-change-verification') {
-        throw new Error(`Expected email change verification email ${index}, got ${JSON.stringify(sent)}`);
+        throw new Error(`Expected email change verification email ${nthVerification}, got ${JSON.stringify(sent)}`);
     }
     return new URL(email.variables.link).searchParams.get('token')!;
 }

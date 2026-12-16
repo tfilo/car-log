@@ -24,6 +24,14 @@ const EMAIL_TOKEN_ERRORS: Record<LinkTokenRefusal, ProfileErrorCode> = {
 };
 
 /**
+ * Cancels the User's pending email change, so its link no longer works. A new password does this: whoever asked for the
+ * change with a stolen password cannot finish it.
+ */
+export async function cancelPendingEmailChange(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await tx.emailVerificationToken.deleteMany({ where: { userId, purpose: EmailVerificationPurpose.EMAIL_CHANGE } });
+}
+
+/**
  * Throws unless the password is the Active User's current one. Returns the hash it matched, so a change can make sure
  * the password was not changed meanwhile.
  */
@@ -60,7 +68,7 @@ export async function changePassword(actor: SessionUser, sessionToken: string, i
             throw new ProfileError(ProfileErrorCode.WRONG_PASSWORD);
         }
         await tx.passwordResetToken.updateMany({ where: { userId: actor.id, usedAt: null }, data: { usedAt: toDbDateTime(now) } });
-        await tx.emailVerificationToken.deleteMany({ where: { userId: actor.id, purpose: EmailVerificationPurpose.EMAIL_CHANGE } });
+        await cancelPendingEmailChange(tx, actor.id);
         await tx.session.deleteMany({ where: { userId: actor.id, tokenHash: { not: hashToken(sessionToken) } } });
     });
 }
@@ -96,7 +104,7 @@ export async function requestEmailChange(deps: ProfileDeps, actor: SessionUser, 
     // Checked before the transaction opens, so the deliberately slow hashing does not hold the locks.
     await assertCurrentPassword(actor, input.currentPassword);
     const { tokenHash, link } = createLinkToken(deps.appUrl, '/verify-email');
-    const current = await db.$transaction(async (tx) => {
+    const currentUser = await db.$transaction(async (tx) => {
         // The identity lock first, as everywhere else, then the User's row: locked, it cannot be deleted before the
         // token that points at it is stored.
         const taken = await lockAndFindTakenIdentity(tx, { email: input.email }, actor.id);
@@ -113,7 +121,7 @@ export async function requestEmailChange(deps: ProfileDeps, actor: SessionUser, 
         if (taken) {
             throw new ProfileError(ProfileErrorCode[taken]);
         }
-        await tx.emailVerificationToken.deleteMany({ where: { userId: actor.id, purpose: EmailVerificationPurpose.EMAIL_CHANGE } });
+        await cancelPendingEmailChange(tx, actor.id);
         await tx.emailVerificationToken.create({
             data: {
                 tokenHash,
@@ -128,14 +136,14 @@ export async function requestEmailChange(deps: ProfileDeps, actor: SessionUser, 
     });
     // The current address is told first: if that email cannot be sent, no link goes out either.
     await deps.mailer.send({
-        to: current.email,
+        to: currentUser.email,
         template: 'email-change-requested',
-        variables: { username: current.username, newEmail: input.email }
+        variables: { username: currentUser.username, newEmail: input.email }
     });
     await deps.mailer.send({
         to: input.email,
         template: 'email-change-verification',
-        variables: { username: current.username, link, validHours: VERIFICATION_LINK_HOURS }
+        variables: { username: currentUser.username, link, validHours: VERIFICATION_LINK_HOURS }
     });
 }
 
