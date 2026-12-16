@@ -1,7 +1,7 @@
 import { db } from '../db.server';
 import { addHours } from '../calendar-date';
 import { toDbDateTime } from '../date-time.server';
-import { UserState, type Prisma } from '../generated/prisma/client';
+import { EmailVerificationPurpose, UserState, type Prisma } from '../generated/prisma/client';
 import type { Mailer } from '../mail/mailer.types';
 import type { PasswordResetInput, PasswordResetRequestInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
@@ -97,7 +97,8 @@ async function findUsableResetToken(client: Prisma.TransactionClient, token: str
 
 /**
  * Sets a new password from a reset link and ends every session of the User.
- * The link works once, and every other link the User was sent is used up with it.
+ * The link works once, and every other link the User was sent is used up with it. A pending email change is cancelled:
+ * whoever asked for it with a stolen password cannot finish it.
  */
 export async function resetPassword(input: PasswordResetInput, now: string): Promise<void> {
     // A made-up or used link is refused before the deliberately slow hashing, so it costs the server nothing.
@@ -124,6 +125,7 @@ export async function resetPassword(input: PasswordResetInput, now: string): Pro
         if (updated.count === 0) {
             throw new AuthError(AuthErrorCode.RESET_TOKEN_INVALID);
         }
+        await tx.emailVerificationToken.deleteMany({ where: { userId: token.userId, purpose: EmailVerificationPurpose.EMAIL_CHANGE } });
         // Whoever was logged in with the old password, including whoever may have stolen it, is logged out.
         await tx.session.deleteMany({ where: { userId: token.userId } });
     });

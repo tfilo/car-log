@@ -41,7 +41,8 @@ async function assertCurrentPassword(actor: SessionUser, currentPassword: string
 /**
  * Changes the User's password after checking their current one, and ends every other session of theirs, so whoever
  * is logged in elsewhere, maybe with a stolen password, is logged out. The session that made the change stays.
- * Every password reset link the User was sent is used up too.
+ * Every password reset link the User was sent is used up too, and a pending email change is cancelled: whoever asked
+ * for it with a stolen password cannot finish it.
  */
 export async function changePassword(actor: SessionUser, sessionToken: string, input: PasswordChangeInput, now: string): Promise<void> {
     const currentHash = await assertCurrentPassword(actor, input.currentPassword);
@@ -59,6 +60,7 @@ export async function changePassword(actor: SessionUser, sessionToken: string, i
             throw new ProfileError(ProfileErrorCode.WRONG_PASSWORD);
         }
         await tx.passwordResetToken.updateMany({ where: { userId: actor.id, usedAt: null }, data: { usedAt: toDbDateTime(now) } });
+        await tx.emailVerificationToken.deleteMany({ where: { userId: actor.id, purpose: EmailVerificationPurpose.EMAIL_CHANGE } });
         await tx.session.deleteMany({ where: { userId: actor.id, tokenHash: { not: hashToken(sessionToken) } } });
     });
 }
@@ -84,7 +86,8 @@ export async function changeUsername(actor: SessionUser, input: UsernameChangeIn
 /**
  * Starts changing the User's email after checking their current password, so someone using a session left open cannot
  * move the email elsewhere and then reset the password with it.
- * Emails a single-use verification link, valid for 24 hours, to the new address.
+ * Emails a single-use verification link, valid for 24 hours, to the new address, and tells the current address which
+ * address the change was asked for: if the User did not ask, changing the password cancels it.
  * The email changes only when the link is used, so a typo cannot lock the User out. Only the latest link works.
  * Another User's email, in any letter case, is refused: the User is logged in, so telling them reveals nothing a
  * visitor could not learn.
@@ -93,7 +96,7 @@ export async function requestEmailChange(deps: ProfileDeps, actor: SessionUser, 
     // Checked before the transaction opens, so the deliberately slow hashing does not hold the locks.
     await assertCurrentPassword(actor, input.currentPassword);
     const { tokenHash, link } = createLinkToken(deps.appUrl, '/verify-email');
-    const username = await db.$transaction(async (tx) => {
+    const current = await db.$transaction(async (tx) => {
         // The identity lock first, as everywhere else, then the User's row: locked, it cannot be deleted before the
         // token that points at it is stored.
         const taken = await lockAndFindTakenIdentity(tx, { email: input.email }, actor.id);
@@ -121,12 +124,18 @@ export async function requestEmailChange(deps: ProfileDeps, actor: SessionUser, 
                 createdAt: toDbDateTime(now)
             }
         });
-        return user.username;
+        return user;
+    });
+    // The current address is told first: if that email cannot be sent, no link goes out either.
+    await deps.mailer.send({
+        to: current.email,
+        template: 'email-change-requested',
+        variables: { username: current.username, newEmail: input.email }
     });
     await deps.mailer.send({
         to: input.email,
         template: 'email-change-verification',
-        variables: { username, link, validHours: VERIFICATION_LINK_HOURS }
+        variables: { username: current.username, link, validHours: VERIFICATION_LINK_HOURS }
     });
 }
 

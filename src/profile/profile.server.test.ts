@@ -75,6 +75,22 @@ describe('changePassword', () => {
         expect(await resolveSession(someoneElse, LATER)).not.toBeNull();
     });
 
+    it('cancels a pending email change, so its link no longer works', async () => {
+        const user = await createUser();
+        const session = await logIn('jana');
+        const { mailer, deps } = setup();
+        await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
+
+        await changePassword(
+            user,
+            session,
+            { currentPassword: OLD_PASSWORD, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD },
+            LATER
+        );
+
+        await expect(confirmEmailChange(tokenOf(mailer.sent), LATER)).rejects.toMatchObject({ code: ProfileErrorCode.EMAIL_TOKEN_INVALID });
+    });
+
     it('refuses a wrong current password and keeps the password and the sessions', async () => {
         const user = await createUser();
         const current = await logIn('jana');
@@ -133,10 +149,11 @@ function setup() {
     return { mailer, deps: { mailer, appUrl: APP_URL } };
 }
 
-/** The token in an email change verification email, failing the test if the email is any other kind. */
-function tokenOf(email: Email | undefined): string {
+/** The token in the `index`-th email change verification email sent, failing the test if there is none. */
+function tokenOf(sent: Email[], index = 0): string {
+    const email = sent.filter((email) => email.template === 'email-change-verification')[index];
     if (email?.template !== 'email-change-verification') {
-        throw new Error(`Expected an email change verification email, got ${JSON.stringify(email)}`);
+        throw new Error(`Expected email change verification email ${index}, got ${JSON.stringify(sent)}`);
     }
     return new URL(email.variables.link).searchParams.get('token')!;
 }
@@ -156,17 +173,30 @@ describe('requestEmailChange', () => {
 
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
 
-        expect(mailer.sent).toHaveLength(1);
-        expect(mailer.sent[0]).toMatchObject({
-            to: 'jana.nova@example.com',
+        const verification = mailer.sent.find((email) => email.to === 'jana.nova@example.com');
+        expect(verification).toMatchObject({
             template: 'email-change-verification',
             variables: { username: 'jana', validHours: 24 }
         });
-        expect(mailer.sent[0].variables).toMatchObject({
+        expect(verification?.variables).toMatchObject({
             link: expect.stringMatching(/^https:\/\/car-log\.example\.com\/verify-email\?token=[A-Za-z0-9_-]{43}$/)
         });
         expect(await logsInWith('jana@example.com')).toBe(true);
         expect(await logsInWith('jana.nova@example.com')).toBe(false);
+    });
+
+    it('tells the current address which address the change was asked for, so its owner can stop it', async () => {
+        const user = await createUser();
+        const { mailer, deps } = setup();
+
+        await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
+
+        expect(mailer.sent).toHaveLength(2);
+        expect(mailer.sent).toContainEqual({
+            to: 'jana@example.com',
+            template: 'email-change-requested',
+            variables: { username: 'jana', newEmail: 'jana.nova@example.com' }
+        });
     });
 
     it('refuses a wrong current password and sends nothing', async () => {
@@ -209,7 +239,7 @@ describe('requestEmailChange', () => {
         const { mailer, deps } = setup();
 
         await requestEmailChange(deps, user, { email: 'Jana@Example.com', currentPassword: OLD_PASSWORD }, NOW);
-        await confirmEmailChange(tokenOf(mailer.sent[0]), LATER);
+        await confirmEmailChange(tokenOf(mailer.sent), LATER);
 
         expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).email).toBe('Jana@Example.com');
     });
@@ -234,7 +264,7 @@ describe('confirmEmailChange', () => {
         const { mailer, deps } = setup();
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
 
-        await confirmEmailChange(tokenOf(mailer.sent[0]), LATER);
+        await confirmEmailChange(tokenOf(mailer.sent), LATER);
 
         expect(await logsInWith('jana.nova@example.com')).toBe(true);
         expect(await logsInWith('jana@example.com')).toBe(false);
@@ -244,7 +274,7 @@ describe('confirmEmailChange', () => {
         const user = await createUser();
         const { mailer, deps } = setup();
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
-        const token = tokenOf(mailer.sent[0]);
+        const token = tokenOf(mailer.sent);
         await confirmEmailChange(token, LATER);
 
         await expect(confirmEmailChange(token, LATER)).rejects.toMatchObject({ code: ProfileErrorCode.EMAIL_TOKEN_USED });
@@ -254,7 +284,7 @@ describe('confirmEmailChange', () => {
         const user = await createUser();
         const { mailer, deps } = setup();
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
-        const token = tokenOf(mailer.sent[0]);
+        const token = tokenOf(mailer.sent);
 
         await expect(checkEmailChangeToken(token, '2026-12-09T09:59:59')).resolves.toEqual({ email: 'jana.nova@example.com' });
         await expect(confirmEmailChange(token, '2026-12-09T10:00:00')).rejects.toMatchObject({
@@ -287,10 +317,10 @@ describe('confirmEmailChange', () => {
         await requestEmailChange(deps, user, { email: 'first@example.com', currentPassword: OLD_PASSWORD }, NOW);
         await requestEmailChange(deps, user, { email: 'second@example.com', currentPassword: OLD_PASSWORD }, NOW);
 
-        await expect(confirmEmailChange(tokenOf(mailer.sent[0]), LATER)).rejects.toMatchObject({
+        await expect(confirmEmailChange(tokenOf(mailer.sent), LATER)).rejects.toMatchObject({
             code: ProfileErrorCode.EMAIL_TOKEN_INVALID
         });
-        await confirmEmailChange(tokenOf(mailer.sent[1]), LATER);
+        await confirmEmailChange(tokenOf(mailer.sent, 1), LATER);
         expect(await logsInWith('second@example.com')).toBe(true);
     });
 
@@ -298,7 +328,7 @@ describe('confirmEmailChange', () => {
         const user = await createUser();
         const { mailer, deps } = setup();
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
-        const token = tokenOf(mailer.sent[0]);
+        const token = tokenOf(mailer.sent);
         const peter = await createUser({ username: 'peter', email: 'JANA.NOVA@example.com' });
 
         await expect(confirmEmailChange(token, LATER)).rejects.toMatchObject({ code: ProfileErrorCode.EMAIL_TAKEN });
@@ -315,7 +345,7 @@ describe('confirmEmailChange', () => {
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
         await db.user.update({ where: { id: user.id }, data: { state: UserState.DISABLED } });
 
-        await expect(confirmEmailChange(tokenOf(mailer.sent[0]), LATER)).rejects.toMatchObject({
+        await expect(confirmEmailChange(tokenOf(mailer.sent), LATER)).rejects.toMatchObject({
             code: ProfileErrorCode.EMAIL_TOKEN_INVALID
         });
         expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).email).toBe('jana@example.com');

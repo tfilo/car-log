@@ -152,4 +152,19 @@ describe('renderEmail for an email change', () => {
         expect(rendered.html).toContain('Odkaz platí 24 hodín a dá sa použiť iba raz.');
         expect(rendered.html).toMatch(/^<!DOCTYPE html>/);
     });
+
+    it('renders the Slovak notice for the current address, naming the new address and how to stop the change', () => {
+        const rendered = renderEmail({
+            to: 'jana@example.com',
+            template: 'email-change-requested',
+            variables: { username: 'jana', newEmail: 'jana.nova@example.com' }
+        });
+
+        expect(rendered.subject).toBe('Žiadosť o zmenu e-mailovej adresy');
+        expect(rendered.html).toContain('pre účet jana');
+        expect(rendered.html).toContain('<strong>jana.nova@example.com</strong>');
+        expect(rendered.html).toContain('zmeňte heslo');
+        expect(firstHref(rendered.html)).toBeUndefined();
+        expect(rendered.html).toMatch(/^<!DOCTYPE html>/);
+    });
 });

@@ -315,6 +315,9 @@
         },
         "emailChangeVerification": {
             "subject": "Overenie novej e-mailovej adresy"
+        },
+        "emailChangeRequested": {
+            "subject": "Žiadosť o zmenu e-mailovej adresy"
         }
     },
     "profile": {

@@ -8,6 +8,8 @@ import { AuthErrorCode } from './auth.errors';
 import { hashPassword } from './password.server';
 import { checkPasswordResetToken, deleteLongExpiredPasswordLinks, requestPasswordReset, resetPassword } from './password-reset.server';
 import { login, resolveSession } from './session.server';
+import { ProfileErrorCode } from '../profile/profile.errors';
+import { confirmEmailChange, requestEmailChange } from '../profile/profile.server';
 
 const NOW = '2026-12-08T10:00:00';
 const APP_URL = 'https://car-log.example.com';
@@ -254,6 +256,19 @@ describe('resetPassword', () => {
         expect(await resolveSession(first, NOW)).toBeNull();
         expect(await resolveSession(second, NOW)).toBeNull();
         expect(await resolveSession(peters, NOW)).not.toBeNull();
+    });
+
+    it('cancels a pending email change, so its link no longer works', async () => {
+        const user = await createUser();
+        const { mailer, deps } = setup();
+        await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
+        const verification = mailer.sent.find((email) => email.template === 'email-change-verification');
+        const emailToken = verification ? new URL(verification.variables.link).searchParams.get('token')! : '';
+        const token = await requestedToken();
+
+        await reset(token);
+
+        await expect(confirmEmailChange(emailToken, NOW)).rejects.toMatchObject({ code: ProfileErrorCode.EMAIL_TOKEN_INVALID });
     });
 
     it('refuses a token it never issued', async () => {

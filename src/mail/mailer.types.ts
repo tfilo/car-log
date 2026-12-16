@@ -4,6 +4,8 @@ export type EmailTemplates = {
     'registration-user-exists': { loginLink: string };
     /** To the new address of a User changing their email: a link to verify it, valid for `validHours`. */
     'email-change-verification': { username: string; link: string; validHours: number };
+    /** To the current address of a User changing their email: which address the change was asked for, and how to stop it. */
+    'email-change-requested': { username: string; newEmail: string };
     /** To each Active Admin: a new User is Pending and waits for Approval. */
     'user-pending': { username: string; email: string; usersLink: string };
     /** To the person: an Admin approved them. */
