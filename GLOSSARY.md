@@ -33,7 +33,7 @@ The state of a **User** an **Admin** has turned off. They have none of what **Ac
 _Avoid_: Blocked, banned, deleted
 
 **Profile**:
-Where a **User** changes their own password, email and username. Both a new password and a new email need the current password. A new password logs the **User** out everywhere else. A new email takes effect only once the **User** uses the link sent to it.
+Where a **User** changes their own password, email and username. Both a new password and a new email need the current password. A new password logs the **User** out everywhere else. A new email takes effect only once the **User** uses the link sent to it. It is also where the **User** runs an **Import**.
 
 ## Vehicles
 
@@ -45,9 +45,13 @@ _Avoid_: Car, auto
 One kind of energy a **Vehicle** can use, from a fixed list, each with a fixed unit: Petrol (L), Diesel (L), LPG (L), CNG (kg), Electricity (kWh), Hydrogen (kg). A **Fuel** cannot be removed from a **Vehicle** while its **Refuelings** use it.
 _Avoid_: Fuel type, energy type
 
+**Backup**:
+A file holding a **User's** **Vehicles**, **Refuelings** and **Expenses**, in one versioned format (docs/backup-format.md). The old Refueling Log app exports one; the app will export one too.
+_Avoid_: Dump, archive
+
 **Import**:
-Bringing a **User's** **Vehicles**, **Refuelings** and **Expenses** over from the old Refueling Log app. It only adds new **Vehicles**, and either everything is imported or nothing is.
-_Avoid_: Migration, sync
+Bringing a **User's** **Vehicles**, **Refuelings** and **Expenses** in from a **Backup**. It only adds new **Vehicles**, and either everything is imported or nothing is.
+_Avoid_: Migration, sync, restore
 
 **Odometer reading**:
 The total distance on a **Vehicle**, in km, when a record was made. Across all of a **Vehicle's** **Refuelings** and **Expenses**, a later record never has a lower reading.
