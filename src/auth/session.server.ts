@@ -90,3 +90,13 @@ export async function resolveSession(token: string, now: string): Promise<{ user
 export async function logout(token: string): Promise<void> {
     await db.session.deleteMany({ where: { tokenHash: hashToken(token) } });
 }
+
+/**
+ * Deletes every session whose expiry has been reached at `now`, so a cookie that never comes back does not leave
+ * its session behind. The same rule as `isReached` in `resolveSession`: a session expires at its `expiresAt`.
+ * Returns how many were deleted; running it again, or at the same time, only finds fewer.
+ */
+export async function deleteExpiredSessions(now: string): Promise<number> {
+    const { count } = await db.session.deleteMany({ where: { expiresAt: { lte: toDbDateTime(now) } } });
+    return count;
+}

@@ -19,7 +19,7 @@ export default defineConfig({
         tanstackStart(),
         tailwindcss(),
         // Include custom Sharp native builds, which use a computed addon path.
-        nitro({ traceDeps: ['sharp*'], plugins: ['./src/nitro/validate-env.server.ts'] }),
+        nitro({ traceDeps: ['sharp*'], plugins: ['./src/nitro/validate-env.server.ts', './src/nitro/cleanup.server.ts'] }),
         // react's vite plugin must come after start's vite plugin
         viteReact(),
         babel({
