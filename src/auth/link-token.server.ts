@@ -1,3 +1,4 @@
+import { addDays } from '../calendar-date';
 import { db } from '../db.server';
 import { isReached, toDbDateTime } from '../date-time.server';
 import { generateToken, hashToken } from './token.server';
@@ -36,14 +37,24 @@ export function assertLinkTokenUsable<T extends { usedAt: Date | null; expiresAt
 }
 
 /**
- * Deletes every email verification link that can no longer be used: used ones, and those whose `expiresAt` has been
- * reached, so the links of Registrations and email changes do not pile up. These are the links `assertLinkTokenUsable`
- * refuses as used or expired, with the same cut-off as `isReached`: a link expires at its `expiresAt`.
- * Returns how many were deleted; running it again, or at the same time, only finds fewer.
+ * How many days a link is kept after it expires. Until then, opening it still says it was used or has expired, and
+ * what to do next; only after that is it deleted, and the link is refused as invalid.
  */
-export async function deleteUnusableVerificationLinks(now: string): Promise<number> {
-    const { count } = await db.emailVerificationToken.deleteMany({
-        where: { OR: [{ usedAt: { not: null } }, { expiresAt: { lte: toDbDateTime(now) } }] }
-    });
+export const EXPIRED_LINK_KEPT_DAYS = 7;
+
+/**
+ * The links that expired at least EXPIRED_LINK_KEPT_DAYS ago, used or not: a link expires at its `expiresAt`, the same
+ * cut-off as `isReached`. For a delete of any kind of link, which can then run again, or at the same time, safely.
+ */
+export function longExpiredLinkWhere(now: string) {
+    return { expiresAt: { lte: toDbDateTime(addDays(now, -EXPIRED_LINK_KEPT_DAYS)) } };
+}
+
+/**
+ * Deletes the email verification links of Registrations and email changes that expired at least
+ * EXPIRED_LINK_KEPT_DAYS ago, so they do not pile up. Returns how many were deleted.
+ */
+export async function deleteLongExpiredVerificationLinks(now: string): Promise<number> {
+    const { count } = await db.emailVerificationToken.deleteMany({ where: longExpiredLinkWhere(now) });
     return count;
 }

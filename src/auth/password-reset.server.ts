@@ -5,7 +5,7 @@ import { UserState, type Prisma } from '../generated/prisma/client';
 import type { Mailer } from '../mail/mailer.types';
 import type { PasswordResetInput, PasswordResetRequestInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
-import { assertLinkTokenUsable, createLinkToken, type LinkTokenRefusal } from './link-token.server';
+import { assertLinkTokenUsable, createLinkToken, longExpiredLinkWhere, type LinkTokenRefusal } from './link-token.server';
 import { hashPassword } from './password.server';
 import { assertUserActive } from './session.server';
 import { hashToken } from './token.server';
@@ -136,14 +136,10 @@ export async function checkPasswordResetToken(token: string, now: string): Promi
 }
 
 /**
- * Deletes every password link that can no longer be used: used ones, and those whose `expiresAt` has been reached, so
- * the links of "Zabudnuté heslo" and of created Users do not pile up. These are the links `assertLinkTokenUsable`
- * refuses as used or expired, with the same cut-off as `isReached`: a link expires at its `expiresAt`.
- * Returns how many were deleted; running it again, or at the same time, only finds fewer.
+ * Deletes the password links of "Zabudnuté heslo" and of created Users that expired at least EXPIRED_LINK_KEPT_DAYS
+ * ago, so they do not pile up. Returns how many were deleted.
  */
-export async function deleteUnusablePasswordLinks(now: string): Promise<number> {
-    const { count } = await db.passwordResetToken.deleteMany({
-        where: { OR: [{ usedAt: { not: null } }, { expiresAt: { lte: toDbDateTime(now) } }] }
-    });
+export async function deleteLongExpiredPasswordLinks(now: string): Promise<number> {
+    const { count } = await db.passwordResetToken.deleteMany({ where: longExpiredLinkWhere(now) });
     return count;
 }

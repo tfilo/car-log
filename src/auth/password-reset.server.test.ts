@@ -6,7 +6,7 @@ import { Role, UserState } from '../generated/prisma/client';
 import type { Email } from '../mail/mailer.types';
 import { AuthErrorCode } from './auth.errors';
 import { hashPassword } from './password.server';
-import { checkPasswordResetToken, deleteUnusablePasswordLinks, requestPasswordReset, resetPassword } from './password-reset.server';
+import { checkPasswordResetToken, deleteLongExpiredPasswordLinks, requestPasswordReset, resetPassword } from './password-reset.server';
 import { login, resolveSession } from './session.server';
 
 const NOW = '2026-12-08T10:00:00';
@@ -264,44 +264,48 @@ describe('resetPassword', () => {
     });
 });
 
-describe('deleteUnusablePasswordLinks', () => {
-    it('deletes an unused link from its expiresAt on, and keeps one that expires a second later', async () => {
+describe('deleteLongExpiredPasswordLinks', () => {
+    // Reset links last 1 hour, so links requested at 10:00:00 and 10:00:01 expire at 11:00:00 and 11:00:01.
+    const WEEK_AFTER_EXPIRY = '2026-12-15T11:00:00';
+
+    it('keeps an expired link for 7 days, so opening it still says it expired, and deletes it from then on', async () => {
         await createUser();
         await createUser({ username: 'peter', email: 'peter@example.com' });
-        // Reset links last 1 hour, so they expire at 11:00:00 and 11:00:01.
-        const expiring = tokenOf(await requestAndReceive(setup().deps, 'jana', '2026-12-08T10:00:00'));
-        const valid = tokenOf(await requestAndReceive(setup().deps, 'peter', '2026-12-08T10:00:01'));
+        const janas = tokenOf(await requestAndReceive(setup().deps, 'jana', '2026-12-08T10:00:00'));
+        const peters = tokenOf(await requestAndReceive(setup().deps, 'peter', '2026-12-08T10:00:01'));
 
-        expect(await deleteUnusablePasswordLinks('2026-12-08T10:59:59')).toBe(0);
-        expect(await deleteUnusablePasswordLinks('2026-12-08T11:00:00')).toBe(1);
+        expect(await deleteLongExpiredPasswordLinks('2026-12-15T10:59:59')).toBe(0);
+        await expect(checkPasswordResetToken(janas, '2026-12-15T10:59:59')).rejects.toMatchObject({
+            code: AuthErrorCode.RESET_TOKEN_EXPIRED
+        });
 
-        await expect(checkPasswordResetToken(expiring, NOW)).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_INVALID });
-        await expect(checkPasswordResetToken(valid, '2026-12-08T11:00:00')).resolves.toEqual({ username: 'peter' });
+        expect(await deleteLongExpiredPasswordLinks(WEEK_AFTER_EXPIRY)).toBe(1);
+
+        await expect(checkPasswordResetToken(janas, WEEK_AFTER_EXPIRY)).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_INVALID });
+        await expect(checkPasswordResetToken(peters, WEEK_AFTER_EXPIRY)).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_EXPIRED });
     });
 
-    it('deletes a used link before it expires, and keeps an unused one', async () => {
+    it('keeps a used link until 7 days after it expires, so opening it again still says it was used', async () => {
         await createUser();
-        await createUser({ username: 'peter', email: 'peter@example.com' });
-        const used = tokenOf(await requestAndReceive(setup().deps, 'jana'));
-        const pending = tokenOf(await requestAndReceive(setup().deps, 'peter'));
-        await resetPassword({ token: used, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD }, NOW);
+        const token = await requestedToken();
+        await resetPassword({ token, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD }, NOW);
 
-        expect(await deleteUnusablePasswordLinks(NOW)).toBe(1);
+        expect(await deleteLongExpiredPasswordLinks('2026-12-15T10:59:59')).toBe(0);
+        await expect(checkPasswordResetToken(token, '2026-12-15T10:59:59')).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_USED });
 
-        await expect(checkPasswordResetToken(used, NOW)).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_INVALID });
-        await expect(checkPasswordResetToken(pending, NOW)).resolves.toEqual({ username: 'peter' });
+        expect(await deleteLongExpiredPasswordLinks(WEEK_AFTER_EXPIRY)).toBe(1);
     });
 
     it('can run again, or at the same time, with nothing left to delete', async () => {
         await createUser();
-        await requestAndReceive(setup().deps, 'jana');
+        await requestedToken();
 
         const counts = await Promise.all([
-            deleteUnusablePasswordLinks('2026-12-08T11:00:00'),
-            deleteUnusablePasswordLinks('2026-12-08T11:00:00')
+            deleteLongExpiredPasswordLinks(WEEK_AFTER_EXPIRY),
+            deleteLongExpiredPasswordLinks(WEEK_AFTER_EXPIRY)
         ]);
 
         expect(counts[0] + counts[1]).toBe(1);
-        expect(await deleteUnusablePasswordLinks('2026-12-08T11:00:00')).toBe(0);
+        expect(await deleteLongExpiredPasswordLinks(WEEK_AFTER_EXPIRY)).toBe(0);
     });
 });

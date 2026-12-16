@@ -64,13 +64,12 @@ model EmailVerificationToken {
   createdAt DateTime                 @db.Timestamp(0)
 
   @@index([userId])
-  // Used and expired links are deleted by these two (deleteUnusableVerificationLinks).
+  // Links are deleted a week after they expire (deleteLongExpiredVerificationLinks).
   @@index([expiresAt])
-  @@index([usedAt])
 }
 
 // A link sent by email to let a User set a new password: after "Zabudnuté heslo", or for a User an Admin created.
-// Valid for 1 hour and works once. Only a SHA-256 hash of its token is stored.
+// Valid for 1 hour, or 72 hours for a created User (PASSWORD_LINK_HOURS), and works once. Only a SHA-256 hash of its token is stored.
 model PasswordResetToken {
   id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   tokenHash String    @unique
@@ -82,9 +81,8 @@ model PasswordResetToken {
   createdAt DateTime  @db.Timestamp(0)
 
   @@index([userId])
-  // Used and expired links are deleted by these two (deleteUnusablePasswordLinks).
+  // Links are deleted a week after they expire (deleteLongExpiredPasswordLinks).
   @@index([expiresAt])
-  @@index([usedAt])
 }
 
 // A logged-in browser. Only a SHA-256 hash of the cookie's token is stored.

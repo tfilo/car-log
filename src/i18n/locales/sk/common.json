@@ -188,7 +188,7 @@
         "hidePassword": "Skryť heslo",
         "errors": {
             "REGISTRATION_DISABLED": "Registrácia je vypnutá.",
-            "TOKEN_INVALID": "Overovací odkaz je neplatný.",
+            "TOKEN_INVALID": "Overovací odkaz je neplatný. Zaregistrujte sa znova.",
             "TOKEN_EXPIRED": "Platnosť overovacieho odkazu vypršala. Zaregistrujte sa znova.",
             "TOKEN_USED": "Overovací odkaz už bol použitý.",
             "USERNAME_TAKEN": "Toto používateľské meno už niekto používa.",
@@ -196,7 +196,7 @@
             "INVALID_CREDENTIALS": "Nesprávne používateľské meno, e-mail alebo heslo.",
             "USER_PENDING": "Váš účet ešte čaká na schválenie správcom.",
             "USER_DISABLED": "Váš účet je deaktivovaný. Obráťte sa na správcu.",
-            "RESET_TOKEN_INVALID": "Odkaz na nastavenie hesla je neplatný.",
+            "RESET_TOKEN_INVALID": "Odkaz na nastavenie hesla je neplatný. Požiadajte o nový.",
             "RESET_TOKEN_EXPIRED": "Platnosť odkazu na nastavenie hesla vypršala. Požiadajte o nový.",
             "RESET_TOKEN_USED": "Odkaz na nastavenie hesla už bol použitý.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
@@ -356,7 +356,7 @@
             "USERNAME_TAKEN": "Toto používateľské meno už niekto používa.",
             "EMAIL_TAKEN": "Táto e-mailová adresa už patrí inému používateľovi.",
             "EMAIL_UNCHANGED": "Toto je vaša súčasná e-mailová adresa.",
-            "EMAIL_TOKEN_INVALID": "Odkaz na overenie e-mailu je neplatný.",
+            "EMAIL_TOKEN_INVALID": "Odkaz na overenie e-mailu je neplatný. Požiadajte o zmenu e-mailu znova.",
             "EMAIL_TOKEN_EXPIRED": "Platnosť odkazu na overenie e-mailu vypršala. Požiadajte o zmenu e-mailu znova.",
             "EMAIL_TOKEN_USED": "Odkaz na overenie e-mailu už bol použitý.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
