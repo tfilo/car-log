@@ -9,7 +9,7 @@ import { Fuel } from '../generated/prisma/enums';
 export const vehicleIdSchema = z.object({ vehicleId: z.uuid({ error: translated('validation.vehicleId.invalid') }) });
 
 /**
- * The URL of a page that shows one Vehicle at a time (Tankovanie, Výdavky and later Štatistiky): the selected Vehicle,
+ * The URL of a page that shows one Vehicle at a time (Tankovanie and Výdavky; Štatistiky extends it with its range): the selected Vehicle,
  * shared by those pages. A missing or malformed id selects the User's first Vehicle. `add` opens the page's add form at
  * once, as the quick-add buttons on Nástenka ask; anything but `true` is dropped.
  */

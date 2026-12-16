@@ -12,7 +12,7 @@ test.beforeEach(async () => {
 test('a User creates a Category on the Vehicle, adds an Expense in it, and finds it in the list', async ({ page, baseURL }) => {
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await submitLogin(page, 'jana');
-    await page.getByTestId('header_menu_item_3').click();
+    await page.getByTestId('header_menu_item_4').click();
     await page.getByTestId('vehicles-add').click();
     await page.getByTestId('vehicle-manufacturer').fill('Škoda');
     await page.getByTestId('vehicle-model').fill('Octavia');
@@ -58,7 +58,7 @@ test('a User creates a Category on the Vehicle, adds an Expense in it, and finds
     await expect(page.getByTestId('expenses-empty')).toHaveCount(0);
 
     // The Category now has an Expense, so it can be renamed but not deleted.
-    await page.getByTestId('header_menu_item_3').click();
+    await page.getByTestId('header_menu_item_4').click();
     await page.locator('button[data-testid^="vehicle-card-"]', { hasText: 'Škoda Octavia' }).click();
     await expect(page.getByTestId('categories-table_body_cell_0_1')).toHaveText('1');
     await expect(page.getByRole('button', { name: 'Kategóriu s výdavkami nie je možné odstrániť' })).toBeDisabled();

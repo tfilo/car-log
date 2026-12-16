@@ -1,6 +1,6 @@
 // How pages show records: numbers the sk-SK way, and dates and times read straight from the wall-clock string, never
 // through a `Date` (ADR-0001). Shared by Tankovanie and Výdavky; what only Refuelings show is in refuelings-format.ts.
-import { isWallClockDateTime } from './calendar-date';
+import { isCalendarDate, isWallClockDateTime } from './calendar-date';
 
 /**
  * A wall-clock date and time `YYYY-MM-DDTHH:mm:ss` as `1.3.2026 14:05`, or as `1.3.2026 14:05:30` when the seconds are
@@ -13,6 +13,15 @@ export function formatDateTime(value: string): string {
     const [date, time] = value.split('T');
     const [year, month, day] = date.split('-');
     return `${Number(day)}.${Number(month)}.${year} ${time.endsWith(':00') ? time.slice(0, 5) : time}`;
+}
+
+/** A calendar date `YYYY-MM-DD` as `1.3.2026`. */
+export function formatDate(value: string): string {
+    if (!isCalendarDate(value)) {
+        throw new Error(`Expected a date as YYYY-MM-DD, got "${value}"`);
+    }
+    const [year, month, day] = value.split('-');
+    return `${Number(day)}.${Number(month)}.${year}`;
 }
 
 /** The no-break space that keeps a number and its unit on one line. */

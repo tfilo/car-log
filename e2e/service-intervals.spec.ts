@@ -12,7 +12,7 @@ test.beforeEach(async () => {
 test('a User gives a Category a Service interval, records it, and sees its Service status', async ({ page, baseURL }) => {
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await submitLogin(page, 'jana');
-    await page.getByTestId('header_menu_item_3').click();
+    await page.getByTestId('header_menu_item_4').click();
     await page.getByTestId('vehicles-add').click();
     await page.getByTestId('vehicle-manufacturer').fill('Škoda');
     await page.getByTestId('vehicle-model').fill('Octavia');
@@ -42,7 +42,7 @@ test('a User gives a Category a Service interval, records it, and sees its Servi
 
     // Recorded just now at the Vehicle's highest reading, every 15 000 km or 12 months: OK. Every 1 000 km, the interval
     // runs out within 1 000 km: Due soon.
-    await page.getByTestId('header_menu_item_3').click();
+    await page.getByTestId('header_menu_item_4').click();
     await page.locator('button[data-testid^="vehicle-card-"]', { hasText: 'Škoda Octavia' }).click();
     await expect(row).toContainText('V poriadku');
     await row.click();

@@ -1,6 +1,6 @@
 import { useRouteContext, useRouter, useRouterState } from '@tanstack/react-router';
 import { Header, type MenuItem } from '@tfilo/tope-ui';
-import { BanknotesIcon, BeakerIcon, HomeIcon, TruckIcon, UsersIcon } from '@heroicons/react/16/solid';
+import { BanknotesIcon, BeakerIcon, ChartBarIcon, HomeIcon, TruckIcon, UsersIcon } from '@heroicons/react/16/solid';
 import { useTranslation } from 'react-i18next';
 import { logoutFn } from '../auth/auth.functions';
 import { Role } from '../generated/prisma/enums';
@@ -37,7 +37,12 @@ export function AppHeader() {
             active: pathname.startsWith('/expenses'),
             onClick: () => router.navigate({ to: '/expenses', search: { vehicleId } })
         },
-        // Štatistiky comes between Výdavky and Vozidlá once it exists.
+        {
+            label: t('navigation.statistics'),
+            icon: ChartBarIcon,
+            active: pathname.startsWith('/statistics'),
+            onClick: () => router.navigate({ to: '/statistics', search: { vehicleId } })
+        },
         {
             label: t('navigation.vehicles'),
             icon: TruckIcon,

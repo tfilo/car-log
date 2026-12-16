@@ -8,6 +8,7 @@
         "dashboard": "Nástenka",
         "refuelings": "Tankovanie",
         "expenses": "Výdavky",
+        "statistics": "Štatistiky",
         "vehicles": "Vozidlá",
         "users": "Používatelia"
     },
@@ -144,6 +145,14 @@
             },
             "description": {
                 "tooLong": "Popis môže mať najviac 500 znakov."
+            }
+        },
+        "statistics": {
+            "date": {
+                "invalid": "Zadajte platný dátum v tvare DD.MM.RRRR."
+            },
+            "to": {
+                "beforeFrom": "Koniec obdobia nemôže byť pred jeho začiatkom."
             }
         }
     },
@@ -593,5 +602,58 @@
             "ODOMETER_TOO_HIGH": "Musí byť ≤ {{odometer}} km ({{record}})",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
+    },
+    "statistics": {
+        "title": "Štatistiky",
+        "range": {
+            "label": "Obdobie",
+            "LAST_30_DAYS": "Posledných 30 dní",
+            "LAST_3_MONTHS": "Posledné 3 mesiace",
+            "LAST_12_MONTHS": "Posledných 12 mesiacov",
+            "THIS_YEAR": "Tento rok",
+            "LAST_YEAR": "Minulý rok",
+            "ALL_TIME": "Celé obdobie",
+            "CUSTOM": "Vlastné obdobie",
+            "from": "Od",
+            "to": "Do",
+            "apply": "Zobraziť",
+            "shown": "Obdobie: {{from}} – {{to}}",
+            "allTime": "Obdobie: celé obdobie"
+        },
+        "tiles": {
+            "refuelings": "Tankovanie spolu",
+            "expenses": "Výdavky spolu",
+            "total": "Náklady spolu",
+            "costPer100Km": "Náklady na 100 km",
+            "unknown": "–"
+        },
+        "charts": {
+            "consumption": "Spotreba podľa mesiacov",
+            "consumptionEstimate": "Odhadovaná spotreba podľa mesiacov",
+            "unitPrice": "Priemerná jednotková cena podľa mesiacov",
+            "expensesByCategory": "Výdavky podľa kategórií",
+            "monthlyCosts": "Náklady podľa mesiacov",
+            "refuelings": "Tankovanie",
+            "expenses": "Výdavky",
+            "noConsumption": "V tomto období nie je žiadny úsek medzi dvoma plnými nádržami.",
+            "noExpenses": "V tomto období nie sú žiadne výdavky.",
+            "noRefuelings": "V tomto období nie je žiadne tankovanie.",
+            "otherCategories": "Ostatné"
+        },
+        "months": {
+            "01": "jan",
+            "02": "feb",
+            "03": "mar",
+            "04": "apr",
+            "05": "máj",
+            "06": "jún",
+            "07": "júl",
+            "08": "aug",
+            "09": "sep",
+            "10": "okt",
+            "11": "nov",
+            "12": "dec"
+        },
+        "empty": "V tomto období nie je žiadne tankovanie ani výdavok."
     }
 }
