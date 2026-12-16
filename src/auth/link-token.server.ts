@@ -1,4 +1,6 @@
-import { isReached } from '../date-time.server';
+import { addDays } from '../calendar-date';
+import { db } from '../db.server';
+import { isReached, toDbDateTime } from '../date-time.server';
 import { generateToken, hashToken } from './token.server';
 
 /** How long a link that verifies an email address works: for Registration, and for a User changing their email. */
@@ -32,4 +34,27 @@ export function assertLinkTokenUsable<T extends { usedAt: Date | null; expiresAt
         throw refuse('expired');
     }
     return stored;
+}
+
+/**
+ * How many days a link is kept after it expires. Until then, opening it still says it was used or has expired, and
+ * what to do next; only after that is it deleted, and the link is refused as invalid.
+ */
+export const EXPIRED_LINK_KEPT_DAYS = 7;
+
+/**
+ * The links that expired at least EXPIRED_LINK_KEPT_DAYS ago, used or not: a link expires at its `expiresAt`, the same
+ * cut-off as `isReached`. For a delete of any kind of link, which can then run again, or at the same time, safely.
+ */
+export function longExpiredLinkWhere(now: string) {
+    return { expiresAt: { lte: toDbDateTime(addDays(now, -EXPIRED_LINK_KEPT_DAYS)) } };
+}
+
+/**
+ * Deletes the email verification links of Registrations and email changes that expired at least
+ * EXPIRED_LINK_KEPT_DAYS ago, so they do not pile up. Returns how many were deleted.
+ */
+export async function deleteLongExpiredVerificationLinks(now: string): Promise<number> {
+    const { count } = await db.emailVerificationToken.deleteMany({ where: longExpiredLinkWhere(now) });
+    return count;
 }

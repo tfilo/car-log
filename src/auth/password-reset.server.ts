@@ -5,7 +5,7 @@ import { UserState, type Prisma } from '../generated/prisma/client';
 import type { Mailer } from '../mail/mailer.types';
 import type { PasswordResetInput, PasswordResetRequestInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
-import { assertLinkTokenUsable, createLinkToken, type LinkTokenRefusal } from './link-token.server';
+import { assertLinkTokenUsable, createLinkToken, longExpiredLinkWhere, type LinkTokenRefusal } from './link-token.server';
 import { hashPassword } from './password.server';
 import { assertUserActive } from './session.server';
 import { hashToken } from './token.server';
@@ -133,4 +133,13 @@ export async function resetPassword(input: PasswordResetInput, now: string): Pro
 export async function checkPasswordResetToken(token: string, now: string): Promise<{ username: string }> {
     const stored = await findUsableResetToken(db, token, now);
     return { username: stored.user.username };
+}
+
+/**
+ * Deletes the password links of "Zabudnuté heslo" and of created Users that expired at least EXPIRED_LINK_KEPT_DAYS
+ * ago, so they do not pile up. Returns how many were deleted.
+ */
+export async function deleteLongExpiredPasswordLinks(now: string): Promise<number> {
+    const { count } = await db.passwordResetToken.deleteMany({ where: longExpiredLinkWhere(now) });
+    return count;
 }

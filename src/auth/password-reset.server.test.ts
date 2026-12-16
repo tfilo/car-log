@@ -6,7 +6,7 @@ import { Role, UserState } from '../generated/prisma/client';
 import type { Email } from '../mail/mailer.types';
 import { AuthErrorCode } from './auth.errors';
 import { hashPassword } from './password.server';
-import { checkPasswordResetToken, requestPasswordReset, resetPassword } from './password-reset.server';
+import { checkPasswordResetToken, deleteLongExpiredPasswordLinks, requestPasswordReset, resetPassword } from './password-reset.server';
 import { login, resolveSession } from './session.server';
 
 const NOW = '2026-12-08T10:00:00';
@@ -261,5 +261,51 @@ describe('resetPassword', () => {
         await requestedToken();
 
         await expect(reset('not-a-token')).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_INVALID });
+    });
+});
+
+describe('deleteLongExpiredPasswordLinks', () => {
+    // Reset links last 1 hour, so links requested at 10:00:00 and 10:00:01 expire at 11:00:00 and 11:00:01.
+    const WEEK_AFTER_EXPIRY = '2026-12-15T11:00:00';
+
+    it('keeps an expired link for 7 days, so opening it still says it expired, and deletes it from then on', async () => {
+        await createUser();
+        await createUser({ username: 'peter', email: 'peter@example.com' });
+        const janas = tokenOf(await requestAndReceive(setup().deps, 'jana', '2026-12-08T10:00:00'));
+        const peters = tokenOf(await requestAndReceive(setup().deps, 'peter', '2026-12-08T10:00:01'));
+
+        expect(await deleteLongExpiredPasswordLinks('2026-12-15T10:59:59')).toBe(0);
+        await expect(checkPasswordResetToken(janas, '2026-12-15T10:59:59')).rejects.toMatchObject({
+            code: AuthErrorCode.RESET_TOKEN_EXPIRED
+        });
+
+        expect(await deleteLongExpiredPasswordLinks(WEEK_AFTER_EXPIRY)).toBe(1);
+
+        await expect(checkPasswordResetToken(janas, WEEK_AFTER_EXPIRY)).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_INVALID });
+        await expect(checkPasswordResetToken(peters, WEEK_AFTER_EXPIRY)).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_EXPIRED });
+    });
+
+    it('keeps a used link until 7 days after it expires, so opening it again still says it was used', async () => {
+        await createUser();
+        const token = await requestedToken();
+        await resetPassword({ token, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD }, NOW);
+
+        expect(await deleteLongExpiredPasswordLinks('2026-12-15T10:59:59')).toBe(0);
+        await expect(checkPasswordResetToken(token, '2026-12-15T10:59:59')).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_USED });
+
+        expect(await deleteLongExpiredPasswordLinks(WEEK_AFTER_EXPIRY)).toBe(1);
+    });
+
+    it('can run again, or at the same time, with nothing left to delete', async () => {
+        await createUser();
+        await requestedToken();
+
+        const counts = await Promise.all([
+            deleteLongExpiredPasswordLinks(WEEK_AFTER_EXPIRY),
+            deleteLongExpiredPasswordLinks(WEEK_AFTER_EXPIRY)
+        ]);
+
+        expect(counts[0] + counts[1]).toBe(1);
+        expect(await deleteLongExpiredPasswordLinks(WEEK_AFTER_EXPIRY)).toBe(0);
     });
 });
