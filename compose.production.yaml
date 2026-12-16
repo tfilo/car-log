@@ -1,0 +1,43 @@
+# Example production stack. Copy it to the server together with a `.env` beside it holding the variables
+# from README.md "Environment variables" (Compose reads that `.env` to fill in the ${...} below), then run
+# `docker compose -f compose.production.yaml up -d`. The PostgreSQL database is external: DATABASE_URL points at it.
+# On every start `migrate` applies any new migrations and exits; the app starts only after it succeeded.
+name: car-log
+
+x-database: &database
+    DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+
+services:
+    migrate:
+        image: ${CAR_LOG_MIGRATE_IMAGE:-car-log-migrate}
+        environment:
+            <<: *database
+        restart: 'no'
+
+    app:
+        image: ${CAR_LOG_IMAGE:-car-log}
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+        restart: unless-stopped
+        environment:
+            <<: *database
+            # Set it to true for the first run, so the first User can register and become the Admin.
+            REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:?set REGISTRATION_ENABLED}
+            APP_URL: ${APP_URL:?set APP_URL}
+            SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
+            SMTP_PORT: ${SMTP_PORT:?set SMTP_PORT}
+            SMTP_USER: ${SMTP_USER:-}
+            SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+            SMTP_FROM: ${SMTP_FROM:?set SMTP_FROM}
+            UPLOAD_DIR: /data/uploads
+            VEHICLE_PICTURE_SIZE: ${VEHICLE_PICTURE_SIZE:-}
+            TZ: ${TZ:-Europe/Bratislava}
+        volumes:
+            - uploads:/data/uploads
+        # Only the reverse proxy on this host reaches the app; it terminates HTTPS.
+        ports:
+            - '127.0.0.1:3000:3000'
+
+volumes:
+    uploads:

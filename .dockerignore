@@ -1,0 +1,17 @@
+# Keep the build context to what the images need; .env and other secrets never enter it.
+.git
+.github
+.husky
+node_modules
+.output
+.tanstack
+.env
+.env.*
+src/generated
+uploads
+test-results
+playwright-report
+docs
+e2e
+compose*.yaml
+Dockerfile
