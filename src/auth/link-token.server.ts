@@ -1,4 +1,5 @@
-import { isReached } from '../date-time.server';
+import { db } from '../db.server';
+import { isReached, toDbDateTime } from '../date-time.server';
 import { generateToken, hashToken } from './token.server';
 
 /** How long a link that verifies an email address works: for Registration, and for a User changing their email. */
@@ -32,4 +33,16 @@ export function assertLinkTokenUsable<T extends { usedAt: Date | null; expiresAt
         throw refuse('expired');
     }
     return stored;
+}
+
+/**
+ * Deletes every email verification link that can no longer be used: used ones, and those whose `expiresAt` has been
+ * reached, so the links of Registrations and email changes do not pile up. The same rules as `assertLinkTokenUsable`.
+ * Returns how many were deleted; running it again, or at the same time, only finds fewer.
+ */
+export async function deleteUnusableVerificationLinks(now: string): Promise<number> {
+    const { count } = await db.emailVerificationToken.deleteMany({
+        where: { OR: [{ usedAt: { not: null } }, { expiresAt: { lte: toDbDateTime(now) } }] }
+    });
+    return count;
 }

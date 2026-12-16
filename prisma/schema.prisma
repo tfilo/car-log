@@ -64,6 +64,9 @@ model EmailVerificationToken {
   createdAt DateTime                 @db.Timestamp(0)
 
   @@index([userId])
+  // Used and expired links are deleted by these two (deleteUnusableVerificationLinks).
+  @@index([expiresAt])
+  @@index([usedAt])
 }
 
 // A link sent by email to let a User set a new password: after "Zabudnuté heslo", or for a User an Admin created.
