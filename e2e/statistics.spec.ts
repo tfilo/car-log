@@ -54,7 +54,7 @@ test('a User opens Štatistiky of their Vehicle and looks at all time and at a c
     await expect(page).toHaveURL(/\/statistics\?vehicleId=[0-9a-f-]{36}$/);
     await expect(page.getByTestId('vehicle-selector')).toHaveCount(0);
 
-    // All time: 108 € for the 500 km from the first Refueling, and 30 l over them is 6 l/100 km.
+    // All time: the 500 km from the first Refueling are paid by the second one, 48 € (9,60 € per 100 km).
     await page.getByTestId('statistics-range').click();
     await page.getByTestId('statistics-range_option_ALL_TIME_btn').click();
     await expect(page).toHaveURL(/range=ALL_TIME/);

@@ -23,6 +23,9 @@ const TEXT = '#222';
 /** A legend entry in the text color: the colored mark beside it carries the series. */
 const legendText = (value: string) => <span style={{ color: TEXT }}>{value}</span>;
 
+/** A tooltip value in EUR. */
+const costTooltip = (value: unknown) => (typeof value === 'number' ? formatCost(value.toFixed(2)) : String(value));
+
 const fuelColor = (fuel: Fuel) => SERIES[FUELS.indexOf(fuel)];
 
 const axisNumber = new Intl.NumberFormat('sk-SK', { maximumFractionDigits: 2 });
@@ -188,7 +191,7 @@ export function ExpensesByCategoryChart({ categories }: Readonly<{ categories: C
                             stroke='#fff'
                             strokeWidth={2}
                         />
-                        <Tooltip formatter={(value) => (typeof value === 'number' ? formatCost(value.toFixed(2)) : value)} />
+                        <Tooltip formatter={costTooltip} />
                         <Legend formatter={legendText} />
                     </PieChart>
                 </div>
@@ -230,7 +233,7 @@ export function MonthlyCostsChart({ months }: Readonly<{ months: MonthStatistics
                     />
                     <Tooltip
                         cursor={{ fill: GRID, fillOpacity: 0.5 }}
-                        formatter={(value) => (typeof value === 'number' ? formatCost(value.toFixed(2)) : value)}
+                        formatter={costTooltip}
                     />
                     <Legend formatter={legendText} />
                     <Bar

@@ -20,11 +20,6 @@ function lastMonths(now: string, months: number): DateRange {
     return { from: addDays(addMonths(now, -months), 1).slice(0, 10), to: now.slice(0, 10) };
 }
 
-/** The last 12 months up to the day of the wall-clock `now`, as Nástenka shows the Cost per 100 km. */
-export function last12Months(now: string): DateRange {
-    return lastMonths(now, 12);
-}
-
 /** The calendar dates of a preset range at the wall-clock `now`. */
 export function presetRange(preset: RangePreset, now: string): DateRange {
     const today = now.slice(0, 10);

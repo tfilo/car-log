@@ -6,7 +6,7 @@ import { db } from '../db.server';
 import { currentOdometer } from '../odometer/odometer-history.server';
 import { isRefuelingsError } from '../refuelings/refuelings.errors';
 import { vehicleFigures } from '../refuelings/refuelings.server';
-import { last12Months } from '../statistics/statistics-range';
+import { presetRange, RangePreset } from '../statistics/statistics-range';
 import type { PictureId } from '../vehicles/vehicles.schema';
 import { listVehicles, type VehicleListItem } from '../vehicles/vehicles.server';
 
@@ -62,7 +62,7 @@ async function summarize(
     let costPer100Km: string | null;
     try {
         categories = await listCategories(actor, vehicle.id, now);
-        ({ costPer100Km } = await vehicleFigures(actor, vehicle.id, last12Months(now)));
+        ({ costPer100Km } = await vehicleFigures(actor, vehicle.id, presetRange(RangePreset.LAST_12_MONTHS, now)));
     } catch (error) {
         if (isCategoriesError(error) || isRefuelingsError(error)) {
             return null;

@@ -128,10 +128,7 @@ function VehicleStatisticsView({
                     onApply={({ from, to }) => void navigate({ search: { vehicleId: vehicle.id, range: CUSTOM_RANGE, from, to } })}
                 />
             )}
-            <p
-                className='text-sm text-secondary'
-                data-testid='statistics-shown-range'
-            >
+            <p data-testid='statistics-shown-range'>
                 {statistics.from === null || statistics.to === null
                     ? t('statistics.range.allTime')
                     : t('statistics.range.shown', { from: formatDate(statistics.from), to: formatDate(statistics.to) })}
