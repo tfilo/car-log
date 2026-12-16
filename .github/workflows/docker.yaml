@@ -1,0 +1,57 @@
+name: Docker
+
+# Publishing a GitHub release builds both production images and pushes them to Docker Hub, tagged with the
+# release's tag and `latest`. Needs the repository secrets DOCKER_USER and DOCKER_PASSWORD (a Docker Hub access token).
+on:
+    release:
+        types: [published]
+
+permissions:
+    contents: read
+    # @tfilo/tope-ui is installed from GitHub Packages.
+    packages: read
+
+jobs:
+    publish:
+        name: Build and push images
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        strategy:
+            matrix:
+                include:
+                    - target: runtime
+                      image: car-log
+                    - target: migrate
+                      image: car-log-migrate
+        steps:
+            - name: Check out
+              uses: actions/checkout@v7
+
+            - name: Set up Docker Buildx
+              uses: docker/setup-buildx-action@v4
+
+            # The base images come from Docker Hardened Images, which uses the same Docker account.
+            - name: Log in to dhi.io
+              uses: docker/login-action@v4
+              with:
+                  registry: dhi.io
+                  username: ${{ secrets.DOCKER_USER }}
+                  password: ${{ secrets.DOCKER_PASSWORD }}
+
+            - name: Log in to Docker Hub
+              uses: docker/login-action@v4
+              with:
+                  username: ${{ secrets.DOCKER_USER }}
+                  password: ${{ secrets.DOCKER_PASSWORD }}
+
+            - name: Build and push
+              uses: docker/build-push-action@v7
+              with:
+                  context: .
+                  target: ${{ matrix.target }}
+                  push: true
+                  secrets: |
+                      NODE_AUTH_TOKEN=${{ secrets.GITHUB_TOKEN }}
+                  tags: |
+                      ${{ secrets.DOCKER_USER }}/${{ matrix.image }}:${{ github.event.release.tag_name }}
+                      ${{ secrets.DOCKER_USER }}/${{ matrix.image }}:latest

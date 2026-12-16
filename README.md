@@ -21,6 +21,8 @@ docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --target migrate -t
 
 The images are built for the platform they are built on; add `--platform linux/arm64` (or `linux/amd64`) to build for another one.
 
+Publishing a GitHub release builds both images and pushes them to Docker Hub as `<DOCKER_USER>/car-log` and `<DOCKER_USER>/car-log-migrate`, each tagged with the release's tag and `latest` (`.github/workflows/docker.yaml`, `linux/amd64` only). The workflow needs two repository secrets: `DOCKER_USER`, the Docker Hub user, and `DOCKER_PASSWORD`, a Docker Hub access token. The same account also pulls the `dhi.io` base images. Create the `car-log` and `car-log-migrate` repositories on Docker Hub first, or let the first push create them, depending on the account's settings.
+
 ### Health check
 
 The runtime image has a built-in `HEALTHCHECK`: every 30 seconds `docker/app/healthcheck.js` calls the app's `GET /health`, which answers `200 ok` only when the app is up **and** its database answers, and `503 unavailable` otherwise. `docker ps` then shows the container as `healthy` or `unhealthy`, and `docker compose up --wait` waits until it is healthy. `/health` needs no login and tells nothing beyond whether the app is ready; a reverse proxy or monitoring can use it too.
@@ -33,7 +35,7 @@ The runtime image has a built-in `HEALTHCHECK`: every 30 seconds `docker/app/hea
 - The PostgreSQL database is external: `DATABASE_URL` points at it. The stack runs no database of its own.
 - `UPLOAD_DIR` is `/data/uploads` on the `uploads` volume, so pictures survive a new image. Back that volume up together with the database.
 - The app's port is published on `127.0.0.1:3000` only, for the reverse proxy on the same host.
-- `CAR_LOG_IMAGE` and `CAR_LOG_MIGRATE_IMAGE` choose the images (default `car-log` and `car-log-migrate`), for example a tag in your registry. Build or pull both from the same commit, so the migrations match the app.
+- `CAR_LOG_IMAGE` and `CAR_LOG_MIGRATE_IMAGE` choose the images (default `car-log` and `car-log-migrate`), for example `<user>/car-log:v1.0.0` and `<user>/car-log-migrate:v1.0.0` from Docker Hub. Build or pull both from the same commit or release, so the migrations match the app.
 
 ### Environment variables in production
 
@@ -219,7 +221,7 @@ One job on Ubuntu with Node.js 26 runs these steps in order. Each check is its o
 
 When the e2e step fails, the Playwright report and test results (traces included) are uploaded as the `playwright-report` artifact.
 
-The pre-commit hook runs ESLint and Prettier on staged files only. The typecheck, the tests and the build run in CI. Deployment is not part of the pipeline yet.
+The pre-commit hook runs ESLint and Prettier on staged files only. The typecheck, the tests and the build run in CI. Images are published by a separate workflow when a release is published; see [Images](#images).
 
 ### Naming conventions
 
