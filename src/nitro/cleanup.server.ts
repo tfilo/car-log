@@ -6,23 +6,20 @@ import { wallClockNow } from '../wall-clock';
 /** How often rows that can no longer be used are deleted, besides once when the server starts. */
 const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 
-/** What each run deletes, by what the log calls it. */
-const CLEANUPS: [what: string, deleteUnusable: (now: string) => Promise<number>][] = [
+/** Each delete a run makes, with the description its failure is logged with. */
+const CLEANUPS: [description: string, deleteUnusable: (now: string) => Promise<number>][] = [
     ['expired sessions', deleteExpiredSessions],
     ['used and expired email verification links', deleteUnusableVerificationLinks]
 ];
 
-/**
- * Deletes expired sessions, and used and expired email verification links. Each one runs on its own, so a failure is
- * logged without skipping the rest, and the next run tries again.
- */
+/** Runs each of CLEANUPS on its own: a failure is logged without skipping the rest, and the next run tries again. */
 async function cleanUp() {
     const now = wallClockNow();
-    for (const [what, deleteUnusable] of CLEANUPS) {
+    for (const [description, deleteUnusable] of CLEANUPS) {
         try {
             await deleteUnusable(now);
         } catch (error) {
-            console.error(`Could not delete ${what}`, error);
+            console.error(`Could not delete ${description}`, error);
         }
     }
 }

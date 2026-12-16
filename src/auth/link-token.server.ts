@@ -37,7 +37,8 @@ export function assertLinkTokenUsable<T extends { usedAt: Date | null; expiresAt
 
 /**
  * Deletes every email verification link that can no longer be used: used ones, and those whose `expiresAt` has been
- * reached, so the links of Registrations and email changes do not pile up. The same rules as `assertLinkTokenUsable`.
+ * reached, so the links of Registrations and email changes do not pile up. These are the links `assertLinkTokenUsable`
+ * refuses as used or expired, with the same cut-off as `isReached`: a link expires at its `expiresAt`.
  * Returns how many were deleted; running it again, or at the same time, only finds fewer.
  */
 export async function deleteUnusableVerificationLinks(now: string): Promise<number> {
