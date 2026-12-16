@@ -99,7 +99,6 @@ function ResetPasswordPage() {
             >
                 <Section>
                     <Notice>{t('auth.resetPassword.intro', { username: tokenCheck.value.username })}</Notice>
-                    <Notice>{t('auth.resetPassword.passwordHint')}</Notice>
                     <Grid maxRows={1}>
                         <Column>
                             <form.AppField name='password'>
@@ -113,6 +112,7 @@ function ResetPasswordPage() {
                                     />
                                 )}
                             </form.AppField>
+                            <p className='text-sm text-secondary'>{t('auth.resetPassword.passwordHint')}</p>
                         </Column>
                         <Column>
                             <form.AppField name='passwordConfirmation'>
