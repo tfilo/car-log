@@ -2,6 +2,101 @@
 
 Car-log-2 is a personal and family vehicle expense tracker with a Slovak user interface. It records refueling, EV charging, maintenance, and other vehicle costs, with statistics and service reminders. The application is developed with AI assistance.
 
+## Deployment
+
+### Images
+
+One `Dockerfile`, built on Docker Hardened Images (`dhi.io/node`), has two targets:
+
+- **`runtime`**, the app. It holds only the built server output (`.output`, with the server dependencies Nitro traced, sharp's native files among them) on the minimal Node image: no shell, no npm, no Prisma CLI. It runs as the non-root user `1000`, listens on port `3000` (`PORT`) and stores vehicle pictures in `/data/uploads` (`UPLOAD_DIR`).
+- **`migrate`**, one-shot. It holds the Prisma CLI and `prisma/migrations`, runs `prisma migrate deploy` and exits. With no new migrations it changes nothing, so it can run on every start.
+
+Pulling `dhi.io` images needs `docker login dhi.io` with a Docker account. `@tfilo/tope-ui` comes from GitHub Packages, so the build also needs a token with `read:packages` (see [Development with Compose](#development-with-compose)). It is passed as a build secret, which is mounted only while `npm ci` runs and never stored in the image:
+
+```sh
+export NODE_AUTH_TOKEN=<your token>
+docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --target runtime -t car-log .
+docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --target migrate -t car-log-migrate .
+```
+
+The images are built for the platform they are built on; add `--platform linux/arm64` (or `linux/amd64`) to build for another one.
+
+### Health check
+
+The runtime image has a built-in `HEALTHCHECK`: every 30 seconds `docker/app/healthcheck.js` calls the app's `GET /health`, which answers `200 ok` only when the app is up **and** its database answers, and `503 unavailable` otherwise. `docker ps` then shows the container as `healthy` or `unhealthy`, and `docker compose up --wait` waits until it is healthy. `/health` needs no login and tells nothing beyond whether the app is ready; a reverse proxy or monitoring can use it too.
+
+### Compose
+
+`compose.production.yaml` is an example production stack. Copy it to the server and put a `.env` beside it with the variables below; Compose reads that file to fill in the stack's `${...}` values.
+
+- `migrate` runs first on every `docker compose -f compose.production.yaml up -d`, and `app` starts only after it exited successfully (`service_completed_successfully`). A failed migration leaves the app stopped, with the reason in `docker compose -f compose.production.yaml logs migrate`.
+- The PostgreSQL database is external: `DATABASE_URL` points at it. The stack runs no database of its own.
+- `UPLOAD_DIR` is `/data/uploads` on the `uploads` volume, so pictures survive a new image. Back that volume up together with the database.
+- The app's port is published on `127.0.0.1:3000` only, for the reverse proxy on the same host.
+- `CAR_LOG_IMAGE` and `CAR_LOG_MIGRATE_IMAGE` choose the images (default `car-log` and `car-log-migrate`), for example a tag in your registry. Build or pull both from the same commit, so the migrations match the app.
+
+### Environment variables in production
+
+The app reads the variables described in [Environment variables](#environment-variables), from the container's environment (there is no `.env` inside the image). In `compose.production.yaml`, `DATABASE_URL`, `APP_URL`, `SMTP_HOST`, `SMTP_PORT` and `SMTP_FROM` must be set; `UPLOAD_DIR` is fixed to the volume. The containers also read:
+
+| Variable                | Description                                                                                     | Default             |
+| ----------------------- | ----------------------------------------------------------------------------------------------- | ------------------- |
+| `TZ`                    | Time zone the server takes "now" from (ADR-0001)                                                | `Europe/Bratislava` |
+| `PORT`                  | Port the app listens on inside the container (the health check follows it)                      | `3000`              |
+| `REGISTRATION_ENABLED`  | As described above; the example stack defaults it to `true` so the first account can be created | `true`              |
+| `CAR_LOG_IMAGE`         | Runtime image the stack runs                                                                    | `car-log`           |
+| `CAR_LOG_MIGRATE_IMAGE` | Migration image the stack runs                                                                  | `car-log-migrate`   |
+
+> **Keep `REGISTRATION_ENABLED=true` for the first run.** The first account that registers becomes the Admin. Register it, then set `REGISTRATION_ENABLED=false` (unless visitors should keep registering on their own) and run `docker compose -f compose.production.yaml up -d` again. The Admin adds other Users from the Používatelia page.
+
+### Reverse proxy and login rate limiting
+
+Put the app behind a reverse proxy that terminates HTTPS: the session cookie is `Secure`, so without HTTPS nobody can stay logged in. Set `APP_URL` to the public `https://` address. The proxy must accept request bodies of at least 16 MB, because a vehicle picture or an import file may be up to 10 MB.
+
+The app does no rate limiting of its own. The proxy limits how often one address may send forms (login, Registration, "Zabudnuté heslo"), and fail2ban bans addresses that keep hitting that limit. Every form is a `POST` to `/_serverFn/…` (the function ids change with every build), so the limit applies to `POST` requests under that path. An nginx example:
+
+```nginx
+# In the http block: one bucket per client address, for POST requests only.
+map $request_method $form_limit_key {
+    POST    $binary_remote_addr;
+    default '';
+}
+limit_req_zone $form_limit_key zone=forms:10m rate=30r/m;
+
+server {
+    listen 443 ssl;
+    server_name car-log.example.com;
+    # ssl_certificate and ssl_certificate_key here
+    client_max_body_size 16m;
+
+    location /_serverFn/ {
+        limit_req zone=forms burst=20 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:3000;
+        include proxy_params;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        include proxy_params;
+    }
+}
+```
+
+nginx logs every refused request to its error log (`limiting requests, excess: … by zone "forms", client: <address>`), and fail2ban's stock `nginx-limit-req` filter reads exactly that. Enable it in `/etc/fail2ban/jail.local`:
+
+```ini
+[nginx-limit-req]
+enabled  = true
+port     = http,https
+logpath  = /var/log/nginx/error.log
+findtime = 10m
+maxretry = 10
+bantime  = 1h
+```
+
+Tune `rate`, `burst` and `maxretry` to your Users: a person filling in forms stays far below 30 a minute, while a password-guessing script runs into the limit at once and is banned soon after.
+
 ## For developers
 
 Development and CI run on Linux and macOS only. Windows is not supported.
