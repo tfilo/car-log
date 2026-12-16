@@ -18,6 +18,7 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticated/expenses'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedRefuelingsRouteImport } from './routes/_authenticated/refuelings'
+import { Route as AuthenticatedStatisticsRouteImport } from './routes/_authenticated/statistics'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as RegisterIndexRouteImport } from './routes/register/index'
 import { Route as RegisterVerifyRouteImport } from './routes/register/verify'
@@ -70,6 +71,11 @@ const AuthenticatedRefuelingsRoute = AuthenticatedRefuelingsRouteImport.update({
   path: '/refuelings',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedStatisticsRoute = AuthenticatedStatisticsRouteImport.update({
+  id: '/statistics',
+  path: '/statistics',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedUsersRoute = AuthenticatedUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -119,6 +125,7 @@ export interface FileRoutesByFullPath {
   '/expenses': typeof AuthenticatedExpensesRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/refuelings': typeof AuthenticatedRefuelingsRoute
+  '/statistics': typeof AuthenticatedStatisticsRoute
   '/users': typeof AuthenticatedUsersRoute
   '/register/verify': typeof RegisterVerifyRoute
   '/vehicle-pictures/$pictureId': typeof VehiclePicturesPictureIdRoute
@@ -135,6 +142,7 @@ export interface FileRoutesByTo {
   '/expenses': typeof AuthenticatedExpensesRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/refuelings': typeof AuthenticatedRefuelingsRoute
+  '/statistics': typeof AuthenticatedStatisticsRoute
   '/users': typeof AuthenticatedUsersRoute
   '/register/verify': typeof RegisterVerifyRoute
   '/vehicle-pictures/$pictureId': typeof VehiclePicturesPictureIdRoute
@@ -154,6 +162,7 @@ export interface FileRoutesById {
   '/_authenticated/expenses': typeof AuthenticatedExpensesRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/refuelings': typeof AuthenticatedRefuelingsRoute
+  '/_authenticated/statistics': typeof AuthenticatedStatisticsRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/register/verify': typeof RegisterVerifyRoute
   '/vehicle-pictures/$pictureId': typeof VehiclePicturesPictureIdRoute
@@ -174,6 +183,7 @@ export interface FileRouteTypes {
     | '/expenses'
     | '/profile'
     | '/refuelings'
+    | '/statistics'
     | '/users'
     | '/register/verify'
     | '/vehicle-pictures/$pictureId'
@@ -190,6 +200,7 @@ export interface FileRouteTypes {
     | '/expenses'
     | '/profile'
     | '/refuelings'
+    | '/statistics'
     | '/users'
     | '/register/verify'
     | '/vehicle-pictures/$pictureId'
@@ -208,6 +219,7 @@ export interface FileRouteTypes {
     | '/_authenticated/expenses'
     | '/_authenticated/profile'
     | '/_authenticated/refuelings'
+    | '/_authenticated/statistics'
     | '/_authenticated/users'
     | '/register/verify'
     | '/vehicle-pictures/$pictureId'
@@ -294,6 +306,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRefuelingsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/statistics': {
+      id: '/_authenticated/statistics'
+      path: '/statistics'
+      fullPath: '/statistics'
+      preLoaderRoute: typeof AuthenticatedStatisticsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/users': {
       id: '/_authenticated/users'
       path: '/users'
@@ -350,6 +369,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedExpensesRoute: typeof AuthenticatedExpensesRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedRefuelingsRoute: typeof AuthenticatedRefuelingsRoute
+  AuthenticatedStatisticsRoute: typeof AuthenticatedStatisticsRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedVehiclesVehicleIdRoute: typeof AuthenticatedVehiclesVehicleIdRoute
@@ -361,6 +381,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedExpensesRoute: AuthenticatedExpensesRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedRefuelingsRoute: AuthenticatedRefuelingsRoute,
+  AuthenticatedStatisticsRoute: AuthenticatedStatisticsRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedVehiclesVehicleIdRoute: AuthenticatedVehiclesVehicleIdRoute,

@@ -1,13 +1,12 @@
 import type { SessionUser } from '../auth/auth.types';
-import { addDays, addMonths } from '../calendar-date';
 import { isCategoriesError } from '../categories/categories.errors';
 import { listCategories, type CategoryListItem } from '../categories/categories.server';
 import { ServiceStatus, type ServiceRemaining } from '../categories/service-status';
 import { db } from '../db.server';
 import { currentOdometer } from '../odometer/odometer-history.server';
-import type { DateRange } from '../refuelings/consumption';
 import { isRefuelingsError } from '../refuelings/refuelings.errors';
 import { vehicleFigures } from '../refuelings/refuelings.server';
+import { presetRange, RangePreset } from '../statistics/statistics-range';
 import type { PictureId } from '../vehicles/vehicles.schema';
 import { listVehicles, type VehicleListItem } from '../vehicles/vehicles.server';
 
@@ -53,11 +52,6 @@ const urgency: Record<AttentionItem['status'], number> = {
     [ServiceStatus.NEVER_RECORDED]: 2
 };
 
-/** The last 12 months up to the day of the wall-clock `now`: 13.12.2025 to 12.12.2026 on 12.12.2026, both days included. */
-export function last12Months(now: string): DateRange {
-    return { from: addDays(addMonths(now, -12), 1).slice(0, 10), to: now.slice(0, 10) };
-}
-
 /** One Vehicle's Categories needing attention, by name, and its summary; null when the Vehicle has been deleted meanwhile. */
 async function summarize(
     actor: SessionUser,
@@ -68,7 +62,7 @@ async function summarize(
     let costPer100Km: string | null;
     try {
         categories = await listCategories(actor, vehicle.id, now);
-        ({ costPer100Km } = await vehicleFigures(actor, vehicle.id, last12Months(now)));
+        ({ costPer100Km } = await vehicleFigures(actor, vehicle.id, presetRange(RangePreset.LAST_12_MONTHS, now)));
     } catch (error) {
         if (isCategoriesError(error) || isRefuelingsError(error)) {
             return null;

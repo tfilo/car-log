@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NBSP, formatCost, formatDateTime, formatKm, formatOdometer, toTypedDecimal } from './format';
+import { NBSP, formatCost, formatDate, formatDateTime, formatKm, formatOdometer, toTypedDecimal } from './format';
 
 describe('Slovak formatting', () => {
     it('shows a wall-clock date and time as day.month.year hours:minutes, without leading zeros on the date', () => {
@@ -16,6 +16,18 @@ describe('Slovak formatting', () => {
         'refuses %j, which is no wall-clock date and time',
         (value) => {
             expect(() => formatDateTime(value)).toThrow(/Expected a date and time/);
+        }
+    );
+
+    it('shows a calendar date as day.month.year, without leading zeros', () => {
+        expect(formatDate('2026-03-01')).toBe('1.3.2026');
+        expect(formatDate('2026-12-31')).toBe('31.12.2026');
+    });
+
+    it.each([['2026-02-30'], ['2026-13-01'], ['2026-03-01T10:00:00'], ['01.03.2026'], ['']])(
+        'refuses %j, which is no calendar date',
+        (value) => {
+            expect(() => formatDate(value)).toThrow(/Expected a date/);
         }
     );
 
