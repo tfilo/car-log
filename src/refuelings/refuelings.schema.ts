@@ -1,10 +1,10 @@
 // Validation shared by the Tankovanie page (browser) and the Refueling server functions.
 // Messages are looked up when a value is validated, so they always follow the current language.
 import { z } from 'zod';
-import { translated } from '../auth/auth.schema';
 import { Fuel } from '../generated/prisma/enums';
 import { costSchema, dateTimeSchema, odometerSchema, typedNumber } from '../record-input.schema';
 import { vehicleIdSchema } from '../vehicles/vehicles.schema';
+import { translated } from '../validation';
 import { unitPrice } from './unit-price';
 
 /** Names one of the User's Refuelings. */

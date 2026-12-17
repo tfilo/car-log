@@ -1,8 +1,8 @@
 // Fields that Refuelings and Expenses share, as the User types them into a form: costs, Odometer readings and dates
 // and times. Messages are looked up when a value is validated, so they always follow the current language.
 import { z } from 'zod';
-import { translated } from './auth/auth.schema';
 import { isWallClockDateTime } from './calendar-date';
+import { translated } from './validation';
 
 /** Spaces (such as those between thousands) dropped and a decimal comma made a dot: `1 065,2` becomes `1065.2`. */
 const normalisedNumber = (value: string) => value.replace(/\s/g, '').replace(',', '.');

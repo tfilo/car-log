@@ -1,11 +1,11 @@
 // The backup file the Import reads: a User's Vehicles, Refuelings and Expenses as versioned JSON, documented in
 // docs/backup-format.md. Validated here on the server, where the messages are looked up when a value is validated.
 import { z } from 'zod';
-import { translated } from '../auth/auth.schema';
 import { isCalendarDate, isWallClockDateTime } from '../calendar-date';
 import { Fuel } from '../generated/prisma/enums';
 import { COST_PATTERN, MAX_ODOMETER } from '../record-input.schema';
 import { i18n } from '../i18n';
+import { translated } from '../validation';
 
 /** What the file's `format` says: a file of this kind. */
 export const IMPORT_FORMAT = 'car-log-backup';

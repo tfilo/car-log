@@ -1,13 +1,7 @@
 // Validation shared by the auth forms (browser) and the auth server functions.
 // Messages are looked up when a value is validated, so they always follow the current language.
 import { z } from 'zod';
-import { i18n } from '../i18n';
-
-/** A Zod error option that translates `key`, with the values its message names, each time a value is validated. */
-export const translated =
-    (key: string, values: Record<string, unknown> = {}) =>
-    () =>
-        i18n.t(key, values);
+import { translated } from '../validation';
 
 /** An email address, trimmed of surrounding spaces. Uniqueness ignores letter case (citext). */
 export const emailSchema = z

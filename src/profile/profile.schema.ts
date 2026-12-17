@@ -1,7 +1,8 @@
 // Validation shared by the Profile page (browser) and the profile server functions.
 // Messages are looked up when a value is validated, so they always follow the current language.
 import { z } from 'zod';
-import { emailSchema, passwordSchema, translated, usernameSchema } from '../auth/auth.schema';
+import { emailSchema, passwordSchema, usernameSchema } from '../auth/auth.schema';
+import { translated } from '../validation';
 
 /**
  * The User's current password, which proves that whoever changes the password or the email is the User, not someone
