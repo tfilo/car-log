@@ -2,6 +2,7 @@
 // can see or change it. Every service over Vehicle data checks that through this module, and refuses someone else's
 // Vehicle or record exactly as one that does not exist. Each caller brings its own refusal, a function that creates the
 // domain error of its feature.
+// Only listing a User's Vehicles and adding one (`listVehicles`, `createVehicle`, Import) set `userId` themselves.
 import type { SessionUser } from '../auth/auth.types';
 import { Prisma } from '../generated/prisma/client';
 
