@@ -58,10 +58,12 @@ test('a User sees on Nástenka what needs attention, adds records from it, and o
     await page.getByTestId('header_menu_item_0').click();
     await expect(summary).toContainText('Stav tachometra: 50 120 km');
     await page.getByRole('button', { name: 'Pridať výdavok' }).click();
+    await expect(page).toHaveURL(/\/expenses\?vehicleId=[0-9a-f-]{36}&add=true$/);
     await page.getByTestId('expense-price').fill('45');
     await page.getByTestId('expense-odometer').fill('50120');
     await page.getByTestId('expense-modal_confirm').click();
     await expect(latestToast(page, 'expenses-notice')).toHaveText('Výdavok bol pridaný.');
+    await expect(page).toHaveURL(/\/expenses\?vehicleId=[0-9a-f-]{36}$/);
     await page.getByTestId('header_menu_item_0').click();
     await expect(page.getByTestId('dashboard-attention')).toContainText('Blíži sa');
     await expect(page.getByTestId('dashboard-attention')).toContainText(/zostáva 1\s000\skm · zostáva 73\d dní/);
