@@ -94,7 +94,7 @@ function VehicleRefuelings({
         [vehicle.id, fuel]
     );
     const { total, fetchPage, reloadList, openForm, setOpenForm, closeForm, deleting, setDeleting, confirmDelete } = useRecordList({
-        page: 'refuelings',
+        outcomePage: 'refuelings',
         loadPage,
         deleteItem: (refueling: RefuelingListItem) => deleteRefuelingFn({ data: { refuelingId: refueling.id } }),
         errorMessage: refuelingsErrorMessage,

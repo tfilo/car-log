@@ -12,11 +12,11 @@ export const PAGE_SIZE = 20;
 export const NUMBER_COLUMN = 'text-right whitespace-nowrap';
 
 /** The open form: adding a new record, or editing a stored one. */
-export type OpenForm<Item> = { kind: 'add' } | { kind: 'edit'; item: Item };
+type OpenForm<Item> = { kind: 'add' } | { kind: 'edit'; item: Item };
 
 type RecordListOptions<Item, E extends string> = Readonly<{
     /** Names the page in its toasts' test ids, such as `refuelings`. */
-    page: string;
+    outcomePage: string;
     /** Loads one page of the list. Keep it stable (`useCallback`): a new one, such as for another filter, starts again from page 1. */
     loadPage: (page: number, pageSize: number) => Promise<ActionResult<{ items: Item[]; total: number }, E, unknown>>;
     deleteItem: (item: Item) => Promise<ActionResult<void, E, unknown>>;
@@ -36,7 +36,7 @@ type RecordListOptions<Item, E extends string> = Readonly<{
  * own: columns, filter, form and texts.
  */
 export function useRecordList<Item, E extends string>({
-    page: outcomePage,
+    outcomePage,
     loadPage,
     deleteItem,
     errorMessage,

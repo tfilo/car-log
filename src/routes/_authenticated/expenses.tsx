@@ -115,7 +115,7 @@ function VehicleExpenses({
         [vehicle.id, categoryId]
     );
     const { total, fetchPage, reloadList, openForm, setOpenForm, closeForm, deleting, setDeleting, confirmDelete } = useRecordList({
-        page: 'expenses',
+        outcomePage: 'expenses',
         loadPage,
         deleteItem: (expense: ExpenseListItem) => deleteExpenseFn({ data: { expenseId: expense.id } }),
         errorMessage: expensesErrorMessage,
