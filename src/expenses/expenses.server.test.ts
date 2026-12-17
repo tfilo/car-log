@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { expectOneSucceeded, expectSucceededOrRefused, raceForVehicle } from '../../test/race';
 import type { SessionUser } from '../auth/auth.types';
-import { createCategory } from '../categories/categories.server';
+import { CategoriesErrorCode } from '../categories/categories.errors';
+import { createCategory, deleteCategory, listCategories } from '../categories/categories.server';
 import { db } from '../db.server';
 import { toDbDateTime } from '../date-time.server';
 import { Fuel, Role, UserState } from '../generated/prisma/client';
 import { OdometerRecordKind } from '../odometer/odometer-record';
 import { RefuelingsErrorCode } from '../refuelings/refuelings.errors';
-import { createRefueling, updateRefueling } from '../refuelings/refuelings.server';
+import { createRefueling, listRefuelings, updateRefueling } from '../refuelings/refuelings.server';
 import { vehicleStatistics } from '../statistics/statistics.server';
 import { createVehicle } from '../vehicles/vehicles.server';
 import { ExpensesErrorCode } from './expenses.errors';
@@ -329,6 +331,68 @@ describe('updateExpense and deleteExpense', () => {
         expect((await listAll(jana, vehicleId)).total).toBe(0);
         await expect(deleteExpense(jana, id)).rejects.toMatchObject({ code: ExpensesErrorCode.EXPENSE_NOT_FOUND });
         await expect(updateExpense(jana, id, expense(stk), LATER)).rejects.toMatchObject({ code: ExpensesErrorCode.EXPENSE_NOT_FOUND });
+    });
+});
+
+describe.each([
+    ['the first one starts first', false],
+    ['the other one starts first', true]
+])('two changes at the same moment, when %s', (_, lastFirst) => {
+    it('keeps the Odometer readings in order when a Refueling and an Expense are edited', async () => {
+        const jana = await createUser('jana');
+        const { vehicleId, stk } = await createOctavia(jana);
+        const refueling = await createRefueling(jana, vehicleId, refuelingAt('2026-03-01T08:00:00', 50120), NOW);
+        const later = { dateTime: '2026-03-10T18:30:00' };
+        const { id } = await createExpense(jana, vehicleId, expense(stk, { ...later, odometer: 50800 }), NOW);
+
+        const outcomes = await raceForVehicle(
+            vehicleId,
+            [
+                () => updateRefueling(jana, refueling.id, refuelingAt('2026-03-01T08:00:00', 50700), LATER),
+                () => updateExpense(jana, id, expense(stk, { ...later, odometer: 50500 }), LATER)
+            ],
+            { lastFirst }
+        );
+
+        expectOneSucceeded(outcomes, [RefuelingsErrorCode.ODOMETER_TOO_HIGH, ExpensesErrorCode.ODOMETER_TOO_LOW]);
+        const refueled = outcomes[0].status === 'fulfilled';
+        expect((await listRefuelings(jana, { vehicleId, page: 0, pageSize: 100, fuel: null })).items).toEqual([
+            expect.objectContaining({ odometer: refueled ? 50700 : 50120 })
+        ]);
+        expect((await listAll(jana, vehicleId)).items).toEqual([expect.objectContaining({ odometer: refueled ? 50800 : 50500 })]);
+    });
+
+    it('never leaves an Expense in a Category that is deleted', async () => {
+        const jana = await createUser('jana');
+        const { vehicleId, stk, service } = await createOctavia(jana);
+        const { id } = await createExpense(jana, vehicleId, expense(stk), NOW);
+
+        const outcomes = await raceForVehicle(
+            vehicleId,
+            [() => deleteCategory(jana, service), () => updateExpense(jana, id, expense(service), LATER)],
+            { lastFirst }
+        );
+
+        expectOneSucceeded(outcomes, [CategoriesErrorCode.CATEGORY_IN_USE, ExpensesErrorCode.CATEGORY_NOT_FOUND]);
+        const deleted = outcomes[0].status === 'fulfilled';
+        expect((await listCategories(jana, vehicleId, NOW)).map(({ name }) => name)).toEqual(deleted ? ['STK'] : ['Servis', 'STK']);
+        expect((await listAll(jana, vehicleId)).items).toEqual([expect.objectContaining({ id, categoryName: deleted ? 'STK' : 'Servis' })]);
+    });
+
+    it('deletes an Expense that is being edited', async () => {
+        const jana = await createUser('jana');
+        const { vehicleId, stk } = await createOctavia(jana);
+        const { id } = await createExpense(jana, vehicleId, expense(stk), NOW);
+
+        const [edited, deleted] = await raceForVehicle(
+            vehicleId,
+            [() => updateExpense(jana, id, expense(stk, { price: '1' }), LATER), () => deleteExpense(jana, id)],
+            { lastFirst }
+        );
+
+        expectSucceededOrRefused(edited, ExpensesErrorCode.EXPENSE_NOT_FOUND);
+        expect(deleted).toMatchObject({ status: 'fulfilled' });
+        expect((await listAll(jana, vehicleId)).total).toBe(0);
     });
 });
 

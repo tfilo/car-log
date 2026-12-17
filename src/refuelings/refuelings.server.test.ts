@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { expectOneSucceeded, expectSucceededOrRefused, raceForVehicle } from '../../test/race';
 import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
 import { toDbDateTime } from '../date-time.server';
 import { Fuel, Role, UserState } from '../generated/prisma/client';
-import { createVehicle } from '../vehicles/vehicles.server';
+import { VehiclesErrorCode } from '../vehicles/vehicles.errors';
+import { createVehicle, deleteVehicle, getVehicle, updateVehicle } from '../vehicles/vehicles.server';
+import type { VehicleInput } from '../vehicles/vehicles.schema';
 import { RefuelingsErrorCode } from './refuelings.errors';
 import type { RefuelingInput } from './refuelings.schema';
 import { createRefueling, deleteRefueling, listRefuelings, updateRefueling } from './refuelings.server';
@@ -28,12 +31,13 @@ async function createUser(username: string): Promise<SessionUser> {
     });
 }
 
+/** The details of a Škoda Octavia with these Fuels. */
+function octavia(fuels: Fuel[]): VehicleInput {
+    return { manufacturer: 'Škoda', model: 'Octavia', fuels, firstRegistration: null, licensePlate: null, vin: null, colour: null };
+}
+
 async function createOctavia(owner: SessionUser, fuels: Fuel[] = [Fuel.PETROL, Fuel.LPG]): Promise<string> {
-    const { id } = await createVehicle(
-        owner,
-        { manufacturer: 'Škoda', model: 'Octavia', fuels, firstRegistration: null, licensePlate: null, vin: null, colour: null },
-        NOW
-    );
+    const { id } = await createVehicle(owner, octavia(fuels), NOW);
     return id;
 }
 
@@ -384,6 +388,102 @@ describe('updateRefueling and deleteRefueling', () => {
         await expect(updateRefueling(jana, id, refueling(), LATER)).rejects.toMatchObject({
             code: RefuelingsErrorCode.REFUELING_NOT_FOUND
         });
+    });
+});
+
+describe.each([
+    ['the first one starts first', false],
+    ['the other one starts first', true]
+])('two changes at the same moment, when %s', (_, lastFirst) => {
+    it('keeps the Odometer readings in order when two Refuelings are edited', async () => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana);
+        const earlier = await createRefueling(jana, vehicleId, refueling({ odometer: 50120 }), NOW);
+        const later = await createRefueling(jana, vehicleId, refueling({ dateTime: '2026-03-10T18:30:00', odometer: 50800 }), NOW);
+
+        const outcomes = await raceForVehicle(
+            vehicleId,
+            [
+                () => updateRefueling(jana, earlier.id, refueling({ odometer: 50700 }), LATER),
+                () => updateRefueling(jana, later.id, refueling({ dateTime: '2026-03-10T18:30:00', odometer: 50500 }), LATER)
+            ],
+            { lastFirst }
+        );
+
+        expectOneSucceeded(outcomes, [RefuelingsErrorCode.ODOMETER_TOO_HIGH, RefuelingsErrorCode.ODOMETER_TOO_LOW]);
+        // Newest first.
+        const readings = (await listAll(jana, vehicleId)).items.map(({ odometer }) => odometer);
+        expect(readings).toEqual(outcomes[0].status === 'fulfilled' ? [50800, 50700] : [50500, 50120]);
+    });
+
+    it('refuses one of two Refuelings of one Fuel moved to the same date and time', async () => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana);
+        const first = await createRefueling(jana, vehicleId, refueling(), NOW);
+        const second = await createRefueling(jana, vehicleId, refueling({ dateTime: '2026-03-02T09:00:00' }), NOW);
+        const moved = refueling({ dateTime: '2026-03-05T12:00:00' });
+
+        const outcomes = await raceForVehicle(
+            vehicleId,
+            [() => updateRefueling(jana, first.id, moved, LATER), () => updateRefueling(jana, second.id, moved, LATER)],
+            { lastFirst }
+        );
+
+        expectOneSucceeded(outcomes, RefuelingsErrorCode.DUPLICATE);
+        const stored = (await listAll(jana, vehicleId)).items.map(({ dateTime }) => dateTime);
+        expect(stored).toEqual(['2026-03-05T12:00:00', outcomes[0].status === 'fulfilled' ? '2026-03-02T09:00:00' : '2026-03-01T14:05:00']);
+    });
+
+    it('never leaves a Refueling with a Fuel that is removed from its Vehicle', async () => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana, [Fuel.PETROL, Fuel.LPG]);
+        const { id } = await createRefueling(jana, vehicleId, refueling({ fuel: Fuel.PETROL }), NOW);
+
+        const outcomes = await raceForVehicle(
+            vehicleId,
+            [
+                () => updateVehicle(jana, vehicleId, octavia([Fuel.PETROL]), LATER),
+                () => updateRefueling(jana, id, refueling({ fuel: Fuel.LPG }), LATER)
+            ],
+            { lastFirst }
+        );
+
+        expectOneSucceeded(outcomes, [VehiclesErrorCode.FUEL_IN_USE, RefuelingsErrorCode.FUEL_NOT_ON_VEHICLE]);
+        const removed = outcomes[0].status === 'fulfilled';
+        expect((await getVehicle(jana, vehicleId)).fuels).toEqual(removed ? [Fuel.PETROL] : [Fuel.PETROL, Fuel.LPG]);
+        expect((await listAll(jana, vehicleId)).items).toEqual([expect.objectContaining({ id, fuel: removed ? Fuel.PETROL : Fuel.LPG })]);
+    });
+
+    it('deletes a Refueling that is being edited', async () => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana);
+        const { id } = await createRefueling(jana, vehicleId, refueling(), NOW);
+
+        const [edited, deleted] = await raceForVehicle(
+            vehicleId,
+            [() => updateRefueling(jana, id, refueling({ amount: '30' }), LATER), () => deleteRefueling(jana, id)],
+            { lastFirst }
+        );
+
+        expectSucceededOrRefused(edited, RefuelingsErrorCode.REFUELING_NOT_FOUND);
+        expect(deleted).toMatchObject({ status: 'fulfilled' });
+        expect((await listAll(jana, vehicleId)).total).toBe(0);
+    });
+
+    it('deletes a Vehicle whose Refueling is being edited', async () => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana);
+        const { id } = await createRefueling(jana, vehicleId, refueling(), NOW);
+
+        const [edited, deleted] = await raceForVehicle(
+            vehicleId,
+            [() => updateRefueling(jana, id, refueling({ amount: '30' }), LATER), () => deleteVehicle(jana, vehicleId)],
+            { lastFirst }
+        );
+
+        expectSucceededOrRefused(edited, RefuelingsErrorCode.REFUELING_NOT_FOUND);
+        expect(deleted).toMatchObject({ status: 'fulfilled' });
+        expect(await db.refueling.count()).toBe(0);
     });
 });
 

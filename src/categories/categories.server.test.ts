@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { expectOneSucceeded, raceForVehicle } from '../../test/race';
 import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
 import { toDbDateTime } from '../date-time.server';
@@ -154,6 +155,32 @@ describe('updateCategory', () => {
             code: CategoriesErrorCode.DUPLICATE_NAME
         });
         expect((await listCategories(jana, vehicleId, NOW)).map(({ name }) => name)).toEqual(['Servis', 'STK']);
+    });
+});
+
+describe.each([
+    ['the first one starts first', false],
+    ['the other one starts first', true]
+])('two renames at the same moment, when %s', (_, lastFirst) => {
+    it('refuses one of two Categories renamed to the same name', async () => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana);
+        const stk = await createCategory(jana, vehicleId, { name: 'STK', ...NO_INTERVAL }, NOW);
+        const tyres = await createCategory(jana, vehicleId, { name: 'Pneumatiky', ...NO_INTERVAL }, NOW);
+
+        const outcomes = await raceForVehicle(
+            vehicleId,
+            [
+                () => updateCategory(jana, stk.id, { name: 'Servis', ...NO_INTERVAL }, LATER),
+                () => updateCategory(jana, tyres.id, { name: 'SERVIS', ...NO_INTERVAL }, LATER)
+            ],
+            { lastFirst }
+        );
+
+        expectOneSucceeded(outcomes, CategoriesErrorCode.DUPLICATE_NAME);
+        expect((await listCategories(jana, vehicleId, NOW)).map(({ name }) => name)).toEqual(
+            outcomes[0].status === 'fulfilled' ? ['Pneumatiky', 'Servis'] : ['SERVIS', 'STK']
+        );
     });
 });
 
