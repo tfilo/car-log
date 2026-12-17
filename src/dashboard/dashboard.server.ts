@@ -1,11 +1,10 @@
 import type { SessionUser } from '../auth/auth.types';
 import { isCategoriesError } from '../categories/categories.errors';
-import { listCategories, type CategoryListItem } from '../categories/categories.server';
+import { measuredCategories, type MeasuredCategories } from '../categories/categories.server';
 import { ServiceStatus, type ServiceRemaining } from '../categories/service-status';
 import { db } from '../db.server';
-import { currentOdometer } from '../odometer/odometer-history.server';
-import { isRefuelingsError } from '../refuelings/refuelings.errors';
-import { vehicleFigures } from '../refuelings/refuelings.server';
+import { costPer100Km } from '../refuelings/consumption';
+import { refuelingsForCalculation } from '../refuelings/refuelings.server';
 import { presetRange, RangePreset } from '../statistics/statistics-range';
 import type { PictureId } from '../vehicles/vehicles.schema';
 import { listVehicles, type VehicleListItem } from '../vehicles/vehicles.server';
@@ -58,18 +57,18 @@ async function summarize(
     vehicle: VehicleListItem,
     now: string
 ): Promise<{ attention: AttentionItem[]; summary: VehicleSummary } | null> {
-    let categories: CategoryListItem[];
-    let costPer100Km: string | null;
+    // The Refuelings are read before the Categories: a deleted Vehicle just has none, and only the Categories refuse it.
+    const refuelings = await refuelingsForCalculation(db, actor, vehicle.id);
+    let measured: MeasuredCategories;
     try {
-        categories = await listCategories(actor, vehicle.id, now);
-        ({ costPer100Km } = await vehicleFigures(actor, vehicle.id, presetRange(RangePreset.LAST_12_MONTHS, now)));
+        measured = await measuredCategories(actor, vehicle.id, now);
     } catch (error) {
-        if (isCategoriesError(error) || isRefuelingsError(error)) {
+        if (isCategoriesError(error)) {
             return null;
         }
         throw error;
     }
-    const attention = categories.flatMap(({ id, name, serviceStatus, serviceRemaining }) =>
+    const attention = measured.categories.flatMap(({ id, name, serviceStatus, serviceRemaining }) =>
         serviceStatus === null || serviceStatus === ServiceStatus.OK
             ? []
             : [{ vehicleId: vehicle.id, categoryId: id, categoryName: name, status: serviceStatus, remaining: serviceRemaining }]
@@ -81,8 +80,8 @@ async function summarize(
             manufacturer: vehicle.manufacturer,
             model: vehicle.model,
             pictureId: vehicle.pictureId,
-            latestOdometer: await currentOdometer(db, vehicle.id),
-            costPer100Km,
+            latestOdometer: measured.odometer,
+            costPer100Km: costPer100Km(refuelings, presetRange(RangePreset.LAST_12_MONTHS, now)),
             attentionCount: attention.length
         }
     };

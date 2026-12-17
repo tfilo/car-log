@@ -136,6 +136,27 @@ describe('dashboard', () => {
         ]);
     });
 
+    it('takes the highest Odometer reading of any kind as the latest, also when only Expenses or a Refueling has it', async () => {
+        const jana = await createUser('jana');
+        const octavia = await createCar(jana, 'Škoda', 'Octavia');
+        const fabia = await createCar(jana, 'Škoda', 'Fabia');
+        // Fabia has readings on Expenses only; the latest Expense has none.
+        const fabiaService = await addCategory(jana, fabia, 'Servis', null, null);
+        await addExpense(jana, fabia, fabiaService, '2026-10-01T09:00:00', 30100);
+        await addExpense(jana, fabia, fabiaService, '2026-11-01T09:00:00', null);
+        // Octavia's highest reading is a Refueling's, recorded before the Expense with a lower one.
+        const octaviaService = await addCategory(jana, octavia, 'Servis', null, null);
+        await addRefueling(jana, octavia, '2026-11-01T09:00:00', 51000, '80');
+        await addExpense(jana, octavia, octaviaService, '2026-10-01T09:00:00', 50400);
+
+        const { vehicles } = await dashboard(jana, NOW);
+
+        expect(vehicles.map(({ id, latestOdometer }) => ({ id, latestOdometer }))).toEqual([
+            { id: fabia, latestOdometer: 30100 },
+            { id: octavia, latestOdometer: 51000 }
+        ]);
+    });
+
     it("shows only the User's own Vehicles and Categories, and nothing to a User without Vehicles", async () => {
         const jana = await createUser('jana');
         const peter = await createUser('peter');

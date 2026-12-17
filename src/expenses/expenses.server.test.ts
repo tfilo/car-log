@@ -6,7 +6,8 @@ import { toDbDateTime } from '../date-time.server';
 import { Fuel, Role, UserState } from '../generated/prisma/client';
 import { OdometerRecordKind } from '../odometer/odometer-record';
 import { RefuelingsErrorCode } from '../refuelings/refuelings.errors';
-import { createRefueling, updateRefueling, vehicleFigures } from '../refuelings/refuelings.server';
+import { createRefueling, updateRefueling } from '../refuelings/refuelings.server';
+import { vehicleStatistics } from '../statistics/statistics.server';
 import { createVehicle } from '../vehicles/vehicles.server';
 import { ExpensesErrorCode } from './expenses.errors';
 import type { ExpenseInput } from './expenses.schema';
@@ -269,7 +270,8 @@ describe('the odometer history shared with Refuelings', () => {
 
         // A Refueling pays for the km since the one before it, so the 64 EUR of March cover 10 000 to 10 400 km: the
         // Expense before March does not shorten them, nor does the one after the Refueling add km it has not paid for.
-        expect((await vehicleFigures(jana, vehicleId, { from: '2026-03-01', to: '2026-03-31' })).costPer100Km).toBe('16.00');
+        const { totals } = await vehicleStatistics(jana, vehicleId, { from: '2026-03-01', to: '2026-03-31' }, NOW);
+        expect(totals.costPer100Km).toBe('16.00');
     });
 });
 

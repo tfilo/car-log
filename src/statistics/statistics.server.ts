@@ -3,14 +3,19 @@ import { db } from '../db.server';
 import { fromDbDateTime } from '../date-time.server';
 import type { Fuel } from '../generated/prisma/enums';
 import type { DateRange } from '../refuelings/consumption';
+import { refuelingsForCalculation } from '../refuelings/refuelings.server';
 import { FUELS } from '../vehicles/fuel';
-import { ofOwnVehicle, ownVehicleWhere } from '../vehicles/vehicle-ownership.server';
+import { findOwnVehicleOrThrow, ofOwnVehicle } from '../vehicles/vehicle-ownership.server';
 import { VehiclesError, VehiclesErrorCode } from '../vehicles/vehicles.errors';
 import type { StatisticsRange } from './statistics.schema';
 import { calculateStatistics, type Statistics } from './statistics';
 import { presetRange } from './statistics-range';
 
 // Štatistiky of one of the acting User's own Vehicles. Nobody else, an Admin included, sees them.
+
+function vehicleNotFound(): VehiclesError {
+    return new VehiclesError(VehiclesErrorCode.VEHICLE_NOT_FOUND);
+}
 
 /** What Štatistiky shows for a Vehicle, and the calendar dates it covers. */
 export type VehicleStatistics = Statistics &
@@ -29,27 +34,16 @@ export async function vehicleStatistics(
     now: string
 ): Promise<VehicleStatistics> {
     const dates = typeof range === 'string' ? presetRange(range, now) : range;
-    const [vehicle, refuelings, expenses] = await db.$transaction([
-        db.vehicle.findFirst({ where: ownVehicleWhere(actor, vehicleId), select: { fuels: { select: { fuel: true } } } }),
-        db.refueling.findMany({
-            where: { vehicleId, ...ofOwnVehicle(actor) },
-            select: { id: true, fuel: true, amount: true, totalCost: true, odometer: true, dateTime: true, fullTank: true, missed: true }
-        }),
-        db.expense.findMany({
+    const { vehicle, refuelings, expenses } = await db.$transaction(async (tx) => ({
+        vehicle: await findOwnVehicleOrThrow(tx, actor, vehicleId, { fuels: { select: { fuel: true } } }, vehicleNotFound),
+        refuelings: await refuelingsForCalculation(tx, actor, vehicleId),
+        expenses: await tx.expense.findMany({
             where: { vehicleId, ...ofOwnVehicle(actor) },
             select: { categoryId: true, category: { select: { name: true } }, price: true, dateTime: true }
         })
-    ]);
-    if (!vehicle) {
-        throw new VehiclesError(VehiclesErrorCode.VEHICLE_NOT_FOUND);
-    }
+    }));
     const statistics = calculateStatistics(
-        refuelings.map((row) => ({
-            ...row,
-            amount: row.amount.toFixed(3),
-            totalCost: row.totalCost.toFixed(2),
-            dateTime: fromDbDateTime(row.dateTime)
-        })),
+        refuelings,
         expenses.map((row) => ({
             categoryId: row.categoryId,
             categoryName: row.category.name,
