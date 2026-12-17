@@ -1,7 +1,7 @@
 import type { Prisma, UserState } from '../generated/prisma/client';
 
 /** What a caller checks about a User once their row is locked. */
-export type LockedUser = { username: string; email: string; passwordHash: string; state: UserState };
+export type LockedUserRow = { username: string; email: string; passwordHash: string; state: UserState };
 
 /**
  * Locks a User's row for the rest of the transaction and returns the User as they are now, or null when they are gone.
@@ -15,8 +15,8 @@ export type LockedUser = { username: string; email: string; passwordHash: string
  *  4. their sessions.
  * What was read before this lock, such as a link or a password hash, may be out of date: check it again under the lock.
  */
-export async function lockUserRow(tx: Prisma.TransactionClient, userId: string): Promise<LockedUser | null> {
-    const [user] = await tx.$queryRaw<LockedUser[]>`
+export async function lockUserRow(tx: Prisma.TransactionClient, userId: string): Promise<LockedUserRow | null> {
+    const [user] = await tx.$queryRaw<LockedUserRow[]>`
         SELECT username::text AS username, email::text AS email, "passwordHash", state::text AS state
         FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
     return user ?? null;

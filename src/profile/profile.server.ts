@@ -48,8 +48,7 @@ async function assertCurrentPassword(actor: SessionUser, currentPassword: string
 
 /**
  * Changes the User's password after checking their current one, with everything that follows from a new password
- * (`setNewPassword`): every password link the User was sent is used up, a pending email change is cancelled, and every
- * other session ends. The session that made the change stays.
+ * (`setNewPassword`). The session that made the change stays.
  */
 export async function changePassword(actor: SessionUser, sessionToken: string, input: PasswordChangeInput, now: string): Promise<void> {
     const currentHash = await assertCurrentPassword(actor, input.currentPassword);

@@ -98,8 +98,8 @@ async function findUsableResetToken(client: Prisma.TransactionClient, token: str
 }
 
 /**
- * Sets a new password from a reset link, with everything that follows from a new password (`setNewPassword`): this link
- * and every other one the User was sent is used up, a pending email change is cancelled, and every session ends.
+ * Sets a new password from a reset link, with everything that follows from a new password (`setNewPassword`), which also
+ * uses up this link. No session is kept.
  */
 export async function resetPassword(input: PasswordResetInput, now: string): Promise<void> {
     // A made-up or used link is refused before the deliberately slow hashing, so it costs the server nothing.

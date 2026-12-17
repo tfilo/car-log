@@ -33,7 +33,7 @@ export async function raceForUser(
                     })
                 );
                 await vi.waitFor(async () => expect(finished + (await connectionsWaitingForLock())).toBe(outcomes.length), {
-                    timeout: 4000,
+                    timeout: 2000,
                     interval: 10
                 });
             }
