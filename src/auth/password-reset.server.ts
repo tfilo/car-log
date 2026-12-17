@@ -2,14 +2,15 @@ import { db } from '../db.server';
 import { addHours } from '../calendar-date';
 import { toDbDateTime } from '../date-time.server';
 import { UserState, type Prisma } from '../generated/prisma/client';
-import { cancelPendingEmailChange } from '../profile/profile.server';
 import type { Mailer } from '../mail/mailer.types';
 import type { PasswordResetInput, PasswordResetRequestInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
 import { assertLinkTokenUsable, createLinkToken, longExpiredLinkWhere, type LinkTokenRefusal } from './link-token.server';
+import { setNewPassword } from './new-password.server';
 import { hashPassword } from './password.server';
 import { assertUserActive } from './session.server';
 import { hashToken } from './token.server';
+import { lockUserRow } from './user-lock.server';
 
 /**
  * The emails that carry a link to set a password, and how many hours their link works. "Zabudnuté heslo" sends
@@ -97,38 +98,23 @@ async function findUsableResetToken(client: Prisma.TransactionClient, token: str
 }
 
 /**
- * Sets a new password from a reset link and ends every session of the User.
- * The link works once, and every other link the User was sent is used up with it. A pending email change is cancelled:
- * whoever asked for it with a stolen password cannot finish it.
+ * Sets a new password from a reset link, with everything that follows from a new password (`setNewPassword`): this link
+ * and every other one the User was sent is used up, a pending email change is cancelled, and every session ends.
  */
 export async function resetPassword(input: PasswordResetInput, now: string): Promise<void> {
     // A made-up or used link is refused before the deliberately slow hashing, so it costs the server nothing.
-    await findUsableResetToken(db, input.token, now);
+    const { userId } = await findUsableResetToken(db, input.token, now);
     // Hashing runs before the transaction opens, so the transaction stays short; the link is checked again inside it.
     const passwordHash = await hashPassword(input.password);
 
     await db.$transaction(async (tx) => {
-        const token = await findUsableResetToken(tx, input.token, now);
-        // The condition on usedAt lets only the first of two simultaneous uses of one link through.
-        const claimed = await tx.passwordResetToken.updateMany({
-            where: { id: token.id, usedAt: null },
-            data: { usedAt: toDbDateTime(now) }
-        });
-        if (claimed.count === 0) {
-            throw new AuthError(AuthErrorCode.RESET_TOKEN_USED);
-        }
-        await tx.passwordResetToken.updateMany({ where: { userId: token.userId, usedAt: null }, data: { usedAt: toDbDateTime(now) } });
-        // updateMany, not update: the User may have been deleted or disabled since the link was read.
-        const updated = await tx.user.updateMany({
-            where: { id: token.userId, state: UserState.ACTIVE },
-            data: { passwordHash, passwordSetAt: toDbDateTime(now), updatedAt: toDbDateTime(now) }
-        });
-        if (updated.count === 0) {
+        // Every use of a link locks the User first, so the check under the lock lets only the first of two simultaneous
+        // uses through, and sees a User disabled meanwhile.
+        if (!(await lockUserRow(tx, userId))) {
             throw new AuthError(AuthErrorCode.RESET_TOKEN_INVALID);
         }
-        await cancelPendingEmailChange(tx, token.userId);
-        // Whoever was logged in with the old password, including whoever may have stolen it, is logged out.
-        await tx.session.deleteMany({ where: { userId: token.userId } });
+        await findUsableResetToken(tx, input.token, now);
+        await setNewPassword(tx, { userId, passwordHash, now });
     });
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createInMemoryMailer } from '../../test/in-memory-mailer';
+import { expectOneSucceeded, raceForUser } from '../../test/race-for-user';
 import { db } from '../db.server';
 import { toDbDateTime } from '../date-time.server';
 import { Role, UserState } from '../generated/prisma/client';
@@ -10,6 +11,7 @@ import { checkPasswordResetToken, deleteLongExpiredPasswordLinks, requestPasswor
 import { login, resolveSession } from './session.server';
 import { ProfileErrorCode } from '../profile/profile.errors';
 import { confirmEmailChange, requestEmailChange } from '../profile/profile.server';
+import { disableUser } from '../users/users.server';
 
 const NOW = '2026-12-08T10:00:00';
 const APP_URL = 'https://car-log.example.com';
@@ -279,6 +281,48 @@ describe('resetPassword', () => {
         await requestedToken();
 
         await expect(reset('not-a-token')).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_INVALID });
+    });
+
+    /** Which of the passwords log jana in. */
+    async function workingPasswords(passwords: string[]) {
+        const logins = await Promise.allSettled(passwords.map((password) => login({ identifier: 'jana', password }, NOW)));
+        return passwords.filter((_, index) => logins[index].status === 'fulfilled');
+    }
+
+    it('lets only one of two simultaneous uses of one link through', async () => {
+        const user = await createUser();
+        const token = await requestedToken();
+
+        const outcomes = await raceForUser(user.id, [() => reset(token), () => reset(token, NOW, 'Another12345')]);
+
+        expectOneSucceeded(outcomes, AuthErrorCode.RESET_TOKEN_USED);
+        expect(await workingPasswords([OLD_PASSWORD, NEW_PASSWORD, 'Another12345'])).toHaveLength(1);
+    });
+
+    it('lets only one of two different links used at once through', async () => {
+        const user = await createUser();
+        const first = await requestedToken();
+        const second = await requestedToken();
+
+        const outcomes = await raceForUser(user.id, [() => reset(first), () => reset(second, NOW, 'Another12345')]);
+
+        expectOneSucceeded(outcomes, AuthErrorCode.RESET_TOKEN_USED);
+        expect(await workingPasswords([OLD_PASSWORD, NEW_PASSWORD, 'Another12345'])).toHaveLength(1);
+    });
+
+    it('is refused when an Admin disables the User at the same moment, and keeps the password', async () => {
+        const user = await createUser();
+        const token = await requestedToken();
+
+        const [disabled, resetOutcome] = await raceForUser(user.id, [
+            () => disableUser({ ...user, role: Role.ADMIN }, user.id, NOW),
+            () => reset(token)
+        ]);
+
+        expect(disabled.status).toBe('fulfilled');
+        expect(resetOutcome).toMatchObject({ reason: { code: AuthErrorCode.USER_DISABLED } });
+        await db.user.update({ where: { id: user.id }, data: { state: UserState.ACTIVE } });
+        expect(await workingPasswords([OLD_PASSWORD, NEW_PASSWORD])).toEqual([OLD_PASSWORD]);
     });
 });
 
