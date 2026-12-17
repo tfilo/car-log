@@ -4,6 +4,7 @@ import { Column, Flex, Grid, Modal, Section, useAppForm } from '@tfilo/tope-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { showOutcome } from '../components/toast';
+import { placeRefusal } from '../form-refusal';
 import { runAction } from '../run-action';
 import { vehiclePictureUrl } from './vehicle-picture-url';
 import { vehiclesErrorKey } from './vehicles-error-key';
@@ -11,12 +12,12 @@ import { VehiclesErrorCode } from './vehicles.errors';
 import { removeVehiclePictureFn, uploadVehiclePictureFn } from './vehicles.functions';
 import { PICTURE_ACCEPT, pictureFileSchema, type PictureId } from './vehicles.schema';
 
-/** Refusals about the picked file itself, shown on the file field rather than in a toast. */
-const FILE_REFUSALS: string[] = [
-    VehiclesErrorCode.PICTURE_TOO_LARGE,
-    VehiclesErrorCode.PICTURE_TOO_MANY_PIXELS,
-    VehiclesErrorCode.PICTURE_UNSUPPORTED
-];
+/** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
+const fieldOfError = {
+    [VehiclesErrorCode.PICTURE_TOO_LARGE]: 'picture',
+    [VehiclesErrorCode.PICTURE_TOO_MANY_PIXELS]: 'picture',
+    [VehiclesErrorCode.PICTURE_UNSUPPORTED]: 'picture'
+} as const;
 
 /**
  * The profile picture of a Vehicle on its edit page: the current picture, a form to upload a new one that replaces it,
@@ -39,12 +40,12 @@ export function VehiclePictureForm({
             body.append('picture', value.picture!);
             const result = await runAction(() => uploadVehiclePictureFn({ data: body }));
             if (!result.ok) {
-                const message = t(vehiclesErrorKey(result.error));
-                if (FILE_REFUSALS.includes(result.error)) {
-                    formApi.setFieldMeta('picture', (prev) => ({ ...prev, errorMap: { ...prev.errorMap, onSubmit: message } }));
-                } else {
-                    showOutcome('vehicle-picture', { kind: 'error', message });
-                }
+                placeRefusal(
+                    formApi,
+                    fieldOfError,
+                    { error: result.error, message: t(vehiclesErrorKey(result.error)) },
+                    { testId: 'vehicle-picture-error' }
+                );
                 return;
             }
             formApi.reset();

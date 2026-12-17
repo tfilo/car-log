@@ -8,10 +8,16 @@ import { AuthErrorCode } from '../../auth/auth.errors';
 import { registrationCompleteSchema } from '../../auth/auth.schema';
 import { usePasswordVisibility } from '../../auth/use-password-visibility';
 import { authErrorKey } from '../../auth/auth-error-key';
+import { placeRefusal } from '../../form-refusal';
 import { runAction } from '../../run-action';
 import { showToast } from '../../components/toast';
 import { MessagePage } from '../../components/message-page';
 import { UserState } from '../../generated/prisma/enums';
+
+/** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
+const fieldOfError = {
+    [AuthErrorCode.USERNAME_TAKEN]: 'username'
+} as const;
 
 // Step 2 of Registration, opened from the emailed link: the visitor picks a username and password.
 export const Route = createFileRoute('/register/verify')({
@@ -58,15 +64,12 @@ function VerifyPage() {
         onSubmit: async ({ value, formApi }) => {
             const result = await runAction(() => completeRegistrationFn({ data: value }));
             if (!result.ok) {
-                const message = t(authErrorKey(result.error));
-                if (result.error === AuthErrorCode.USERNAME_TAKEN) {
-                    formApi.setFieldMeta('username', (prev) => ({
-                        ...prev,
-                        errorMap: { ...prev.errorMap, onSubmit: message }
-                    }));
-                } else {
-                    showToast('error', message, { testId: 'form-error' });
-                }
+                placeRefusal(
+                    formApi,
+                    fieldOfError,
+                    { error: result.error, message: t(authErrorKey(result.error)) },
+                    { testId: 'form-error' }
+                );
                 return;
             }
             if (result.value.state === UserState.ACTIVE) {

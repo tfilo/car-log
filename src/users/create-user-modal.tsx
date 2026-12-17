@@ -2,7 +2,7 @@ import { Column, Grid, Notice, useAppForm } from '@tfilo/tope-ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormModal } from '../components/form-modal';
-import { showToast } from '../components/toast';
+import { placeRefusal } from '../form-refusal';
 import { Role } from '../generated/prisma/enums';
 import { runAction } from '../run-action';
 import { usersErrorKey } from './users-error-key';
@@ -11,6 +11,7 @@ import { createUserFn } from './users.functions';
 import { createUserSchema } from './users.schema';
 import type { NotifiedOutcome } from './users.server';
 
+/** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
 const fieldOfError = {
     [UsersErrorCode.USERNAME_TAKEN]: 'username',
     [UsersErrorCode.EMAIL_TAKEN]: 'email'
@@ -36,15 +37,12 @@ export function CreateUserModal({
         onSubmit: async ({ value, formApi }) => {
             const result = await runAction(() => createUserFn({ data: createUserSchema.parse(value) }));
             if (!result.ok) {
-                const message = t(usersErrorKey(result.error));
-                if (result.error === UsersErrorCode.USERNAME_TAKEN || result.error === UsersErrorCode.EMAIL_TAKEN) {
-                    formApi.setFieldMeta(fieldOfError[result.error], (prev) => ({
-                        ...prev,
-                        errorMap: { ...prev.errorMap, onSubmit: message }
-                    }));
-                } else {
-                    showToast('error', message, { testId: 'users-create-error', containerId: toastContainerId });
-                }
+                placeRefusal(
+                    formApi,
+                    fieldOfError,
+                    { error: result.error, message: t(usersErrorKey(result.error)) },
+                    { testId: 'users-create-error', containerId: toastContainerId }
+                );
                 return;
             }
             formApi.reset();
