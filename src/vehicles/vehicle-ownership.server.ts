@@ -4,6 +4,7 @@
 // domain error of its feature.
 // Only listing a User's Vehicles and adding one (`listVehicles`, `createVehicle`, Import) set `userId` themselves.
 import type { SessionUser } from '../auth/auth.types';
+import { db } from '../db.server';
 import { Prisma } from '../generated/prisma/client';
 
 /** Selects the actor's own Vehicles, for a caller that looks one up by something other than its id. */
@@ -66,4 +67,35 @@ export async function lockOwnVehicleOrThrow(
     if (!(await lockOwnVehicle(tx, actor, vehicleId))) {
         throw refusal();
     }
+}
+
+/**
+ * Changes or deletes a record (a Refueling, an Expense, a Category) of one of the actor's Vehicles, in a transaction
+ * that holds the Vehicle's lock. Someone else's record, or one deleted in the meantime, is refused with `refusal()` as
+ * if it did not exist, and nothing is saved.
+ *
+ * - `findRecord` reads the record's `vehicleId`, limited to the actor's own Vehicles with `ofOwnVehicle`.
+ * - `change` runs the caller's checks and then its write, an `updateMany` or `deleteMany` limited to the record's id
+ *   and `vehicleId`, and returns the write's count: deleting a Refueling or an Expense takes no lock, so the record may
+ *   be gone by then.
+ */
+export async function changeOwnRecord(
+    actor: SessionUser,
+    findRecord: () => Promise<{ vehicleId: string } | null>,
+    refusal: () => Error,
+    change: (tx: Prisma.TransactionClient, vehicleId: string) => Promise<{ count: number }>
+): Promise<void> {
+    const record = await findRecord();
+    if (!record) {
+        throw refusal();
+    }
+    const { vehicleId } = record;
+    await db.$transaction(async (tx) => {
+        // The Vehicle, and with it the record, may have been deleted since it was read.
+        await lockOwnVehicleOrThrow(tx, actor, vehicleId, refusal);
+        const { count } = await change(tx, vehicleId);
+        if (count === 0) {
+            throw refusal();
+        }
+    });
 }

@@ -4,7 +4,7 @@ import { db } from '../db.server';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import type { Prisma } from '../generated/prisma/client';
 import { currentOdometer } from '../odometer/odometer-history.server';
-import { findOwnVehicleOrThrow, lockOwnVehicleOrThrow, ofOwnVehicle } from '../vehicles/vehicle-ownership.server';
+import { changeOwnRecord, findOwnVehicleOrThrow, lockOwnVehicleOrThrow, ofOwnVehicle } from '../vehicles/vehicle-ownership.server';
 import { CategoriesError, CategoriesErrorCode } from './categories.errors';
 import type { CategoryInput } from './categories.schema';
 import { serviceRemaining, serviceStatus, type ServiceInterval, type ServiceRemaining, type ServiceStatus } from './service-status';
@@ -120,28 +120,9 @@ export async function createCategory(actor: SessionUser, vehicleId: string, inpu
     });
 }
 
-/**
- * Runs `change` on one of the User's Categories, inside a transaction that holds its Vehicle's lock. Someone else's
- * Category, or one deleted in the meantime, is refused as if it did not exist.
- */
-async function changeOwnCategory(
-    actor: SessionUser,
-    categoryId: string,
-    change: (tx: Prisma.TransactionClient, vehicleId: string) => Promise<{ count: number }>
-): Promise<void> {
-    const existing = await db.category.findFirst({ where: { id: categoryId, ...ofOwnVehicle(actor) }, select: { vehicleId: true } });
-    if (!existing) {
-        throw categoryNotFound();
-    }
-    const { vehicleId } = existing;
-    await db.$transaction(async (tx) => {
-        // The Vehicle, and with it the Category, may have been deleted since it was read.
-        await lockOwnVehicleOrThrow(tx, actor, vehicleId, categoryNotFound);
-        const { count } = await change(tx, vehicleId);
-        if (count === 0) {
-            throw categoryNotFound();
-        }
-    });
+/** The Vehicle of one of the User's Categories, or null when the User has no such Category. */
+function findOwnCategory(actor: SessionUser, categoryId: string) {
+    return db.category.findFirst({ where: { id: categoryId, ...ofOwnVehicle(actor) }, select: { vehicleId: true } });
 }
 
 /**
@@ -150,18 +131,28 @@ async function changeOwnCategory(
  * required again only when one of them is edited.
  */
 export async function updateCategory(actor: SessionUser, categoryId: string, input: CategoryInput, now: string): Promise<void> {
-    await changeOwnCategory(actor, categoryId, async (tx, vehicleId) => {
-        await checkName(tx, vehicleId, input, categoryId);
-        return tx.category.updateMany({ where: { id: categoryId, vehicleId }, data: { ...input, updatedAt: toDbDateTime(now) } });
-    });
+    await changeOwnRecord(
+        actor,
+        () => findOwnCategory(actor, categoryId),
+        categoryNotFound,
+        async (tx, vehicleId) => {
+            await checkName(tx, vehicleId, input, categoryId);
+            return tx.category.updateMany({ where: { id: categoryId, vehicleId }, data: { ...input, updatedAt: toDbDateTime(now) } });
+        }
+    );
 }
 
 /** Deletes one of the User's Categories. A Category that still has Expenses is refused, so no Expense is left without one. */
 export async function deleteCategory(actor: SessionUser, categoryId: string): Promise<void> {
-    await changeOwnCategory(actor, categoryId, async (tx, vehicleId) => {
-        if ((await tx.expense.count({ where: { categoryId } })) > 0) {
-            throw new CategoriesError(CategoriesErrorCode.CATEGORY_IN_USE);
+    await changeOwnRecord(
+        actor,
+        () => findOwnCategory(actor, categoryId),
+        categoryNotFound,
+        async (tx, vehicleId) => {
+            if ((await tx.expense.count({ where: { categoryId } })) > 0) {
+                throw new CategoriesError(CategoriesErrorCode.CATEGORY_IN_USE);
+            }
+            return tx.category.deleteMany({ where: { id: categoryId, vehicleId } });
         }
-        return tx.category.deleteMany({ where: { id: categoryId, vehicleId } });
-    });
+    );
 }
