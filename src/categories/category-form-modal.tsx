@@ -2,13 +2,18 @@ import { Column, Grid, Notice, useAppForm } from '@tfilo/tope-ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormModal } from '../components/form-modal';
-import { showToast } from '../components/toast';
+import { placeRefusal } from '../form-refusal';
 import { runAction } from '../run-action';
 import { categoriesErrorKey } from './categories-error-key';
 import { CategoriesErrorCode } from './categories.errors';
 import { createCategoryFn, updateCategoryFn } from './categories.functions';
 import { categorySchema, type CategoryFormValues } from './categories.schema';
 import type { CategoryListItem } from './categories.server';
+
+/** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
+const fieldOfError = {
+    [CategoriesErrorCode.DUPLICATE_NAME]: 'name'
+} as const;
 
 /** The form of a new Category (`null`), or of a stored one with its current name and Service interval. */
 function categoryFormValues(category: CategoryListItem | null): CategoryFormValues {
@@ -50,12 +55,12 @@ export function CategoryFormModal({
                     : updateCategoryFn({ data: { categoryId: category.id, ...value } })
             );
             if (!result.ok) {
-                const message = t(categoriesErrorKey(result.error));
-                if (result.error === CategoriesErrorCode.DUPLICATE_NAME) {
-                    formApi.setFieldMeta('name', (prev) => ({ ...prev, errorMap: { ...prev.errorMap, onSubmit: message } }));
-                } else {
-                    showToast('error', message, { testId: 'category-error', containerId: toastContainerId });
-                }
+                placeRefusal(
+                    formApi,
+                    fieldOfError,
+                    { error: result.error, message: t(categoriesErrorKey(result.error)) },
+                    { testId: 'category-error', containerId: toastContainerId }
+                );
                 return;
             }
             await onSaved(name);

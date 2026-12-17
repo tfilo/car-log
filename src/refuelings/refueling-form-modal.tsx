@@ -3,7 +3,7 @@ import { Column, Grid, useAppForm } from '@tfilo/tope-ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormModal } from '../components/form-modal';
-import { showToast } from '../components/toast';
+import { placeRefusal } from '../form-refusal';
 import type { Fuel } from '../generated/prisma/enums';
 import type { OdometerRecord } from '../odometer/odometer-record';
 import { runAction } from '../run-action';
@@ -24,10 +24,6 @@ const fieldOfError = {
     [RefuelingsErrorCode.ODOMETER_TOO_LOW]: 'odometer',
     [RefuelingsErrorCode.ODOMETER_TOO_HIGH]: 'odometer'
 } as const;
-
-function hasField(error: string): error is keyof typeof fieldOfError {
-    return error in fieldOfError;
-}
 
 /**
  * Adds a Refueling to a Vehicle, or edits one (`refueling`). Mount it only while it is open, so that a new Refueling
@@ -62,15 +58,12 @@ export function RefuelingFormModal({
                     : updateRefuelingFn({ data: { refuelingId: refueling.id, ...value } })
             );
             if (!result.ok) {
-                const message = refuelingsErrorMessage(t, result.error, result.details);
-                if (hasField(result.error)) {
-                    formApi.setFieldMeta(fieldOfError[result.error], (prev) => ({
-                        ...prev,
-                        errorMap: { ...prev.errorMap, onSubmit: message }
-                    }));
-                } else {
-                    showToast('error', message, { testId: 'refueling-error', containerId: toastContainerId });
-                }
+                placeRefusal(
+                    formApi,
+                    fieldOfError,
+                    { error: result.error, message: refuelingsErrorMessage(t, result.error, result.details) },
+                    { testId: 'refueling-error', containerId: toastContainerId }
+                );
                 return;
             }
             await onSaved();

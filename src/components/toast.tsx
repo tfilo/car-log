@@ -7,7 +7,7 @@ const AUTO_CLOSE = 5000;
 /** info: general information; success: something was saved, created or deleted; warning: it was, but not fully; error: it failed. */
 export type ToastKind = 'info' | 'success' | 'warning' | 'error';
 
-type ToastTarget = {
+export type ToastTarget = {
     /** Test id of the message inside the toast. */
     testId: string;
     /** The ToastContainer to show it in; the one in a modal's form, since the page behind an open modal is inert. */

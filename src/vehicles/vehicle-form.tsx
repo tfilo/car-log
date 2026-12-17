@@ -1,11 +1,16 @@
 import { Button, Column, Flex, Grid, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
-import { showToast } from '../components/toast';
+import { placeRefusal } from '../form-refusal';
 import type { ActionOutcome } from '../run-action';
 import { FUELS, FUEL_UNIT } from './fuel';
 import { vehiclesErrorKey } from './vehicles-error-key';
 import { VehiclesErrorCode } from './vehicles.errors';
 import { vehicleSchema, type VehicleFormValues } from './vehicles.schema';
+
+/** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
+const fieldOfError = {
+    [VehiclesErrorCode.FUEL_IN_USE]: 'fuels'
+} as const;
 
 /**
  * Adds or edits a Vehicle. `save` calls the server function with the form's values; once it succeeds, `onSaved` runs with the saved values. A Fuel still used by
@@ -34,12 +39,12 @@ export function VehicleForm({
         onSubmit: async ({ value, formApi }) => {
             const result = await save(value);
             if (!result.ok) {
-                const message = t(vehiclesErrorKey(result.error));
-                if (result.error === VehiclesErrorCode.FUEL_IN_USE) {
-                    formApi.setFieldMeta('fuels', (prev) => ({ ...prev, errorMap: { ...prev.errorMap, onSubmit: message } }));
-                } else {
-                    showToast('error', message, { testId: 'vehicle-error' });
-                }
+                placeRefusal(
+                    formApi,
+                    fieldOfError,
+                    { error: result.error, message: t(vehiclesErrorKey(result.error)) },
+                    { testId: 'vehicle-error' }
+                );
                 return;
             }
             await onSaved(value);

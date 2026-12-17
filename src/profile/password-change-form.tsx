@@ -2,11 +2,17 @@ import { Column, Flex, Grid, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { usePasswordVisibility } from '../auth/use-password-visibility';
 import { showToast } from '../components/toast';
+import { placeRefusal } from '../form-refusal';
 import { runAction } from '../run-action';
 import { profileErrorKey } from './profile-error-key';
 import { ProfileErrorCode } from './profile.errors';
 import { changePasswordFn } from './profile.functions';
 import { passwordChangeSchema } from './profile.schema';
+
+/** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
+const fieldOfError = {
+    [ProfileErrorCode.WRONG_PASSWORD]: 'currentPassword'
+} as const;
 
 const emptyValues = { currentPassword: '', password: '', passwordConfirmation: '' };
 
@@ -25,12 +31,12 @@ export function PasswordChangeForm({ username }: Readonly<{ username: string }>)
         onSubmit: async ({ value, formApi }) => {
             const result = await runAction(() => changePasswordFn({ data: value }));
             if (!result.ok) {
-                const message = t(profileErrorKey(result.error));
-                if (result.error === ProfileErrorCode.WRONG_PASSWORD) {
-                    formApi.setFieldMeta('currentPassword', (prev) => ({ ...prev, errorMap: { ...prev.errorMap, onSubmit: message } }));
-                } else {
-                    showToast('error', message, { testId: 'profile-password-error' });
-                }
+                placeRefusal(
+                    formApi,
+                    fieldOfError,
+                    { error: result.error, message: t(profileErrorKey(result.error)) },
+                    { testId: 'profile-password-error' }
+                );
                 return;
             }
             formApi.reset(emptyValues);

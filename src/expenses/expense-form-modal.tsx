@@ -4,7 +4,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CategoryListItem } from '../categories/categories.server';
 import { FormModal } from '../components/form-modal';
-import { showToast } from '../components/toast';
+import { placeRefusal } from '../form-refusal';
 import type { OdometerRecord } from '../odometer/odometer-record';
 import { runAction } from '../run-action';
 import { wallClockNow } from '../wall-clock';
@@ -22,10 +22,6 @@ const fieldOfError = {
     [ExpensesErrorCode.ODOMETER_TOO_LOW]: 'odometer',
     [ExpensesErrorCode.ODOMETER_TOO_HIGH]: 'odometer'
 } as const;
-
-function hasField(error: string): error is keyof typeof fieldOfError {
-    return error in fieldOfError;
-}
 
 /**
  * Adds an Expense to a Vehicle, or edits one (`expense`). Mount it only while it is open, so that a new Expense starts
@@ -65,15 +61,12 @@ export function ExpenseFormModal({
                     : updateExpenseFn({ data: { expenseId: expense.id, ...value } })
             );
             if (!result.ok) {
-                const message = expensesErrorMessage(t, result.error, result.details);
-                if (hasField(result.error)) {
-                    formApi.setFieldMeta(fieldOfError[result.error], (prev) => ({
-                        ...prev,
-                        errorMap: { ...prev.errorMap, onSubmit: message }
-                    }));
-                } else {
-                    showToast('error', message, { testId: 'expense-error', containerId: toastContainerId });
-                }
+                placeRefusal(
+                    formApi,
+                    fieldOfError,
+                    { error: result.error, message: expensesErrorMessage(t, result.error, result.details) },
+                    { testId: 'expense-error', containerId: toastContainerId }
+                );
                 return;
             }
             await onSaved();
