@@ -3,6 +3,7 @@ import { byName } from '../by-name';
 import { db } from '../db.server';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import type { Prisma } from '../generated/prisma/client';
+import { currentOdometer } from '../odometer/odometer-history.server';
 import { findOwnVehicleOrThrow, lockOwnVehicleOrThrow, ofOwnVehicle } from '../vehicles/vehicle-ownership.server';
 import { CategoriesError, CategoriesErrorCode } from './categories.errors';
 import type { CategoryInput } from './categories.schema';
@@ -34,8 +35,16 @@ export type CategoryListItem = {
     serviceRemaining: ServiceRemaining;
 };
 
+/** A Vehicle's Categories, and the current odometer their Service status was measured against (null without a reading). */
+export type CategoriesWithOdometer = { categories: CategoryListItem[]; odometer: number | null };
+
 /** A Vehicle's Categories, by name, each with its Service status at the wall-clock `now`. */
 export async function listCategories(actor: SessionUser, vehicleId: string, now: string): Promise<CategoryListItem[]> {
+    return (await categoriesWithOdometer(actor, vehicleId, now)).categories;
+}
+
+/** The Categories as `listCategories` gives them, together with the Vehicle's current odometer. */
+export async function categoriesWithOdometer(actor: SessionUser, vehicleId: string, now: string): Promise<CategoriesWithOdometer> {
     const vehicle = await findOwnVehicleOrThrow(
         db,
         actor,
@@ -54,30 +63,23 @@ export async function listCategories(actor: SessionUser, vehicleId: string, now:
         vehicleNotFound
     );
     // A later record never has a lower Odometer reading, so the highest reading in a Category is that of its latest
-    // Expense with one, and the Vehicle's current odometer is its highest reading of any kind.
-    const [expenseMaxByCategory, refuelingMax] = await db.$transaction([
-        db.expense.groupBy({
-            by: ['categoryId'],
-            where: { vehicleId },
-            orderBy: { categoryId: 'asc' },
-            _max: { dateTime: true, odometer: true }
-        }),
-        db.refueling.aggregate({ where: { vehicleId }, _max: { odometer: true } })
-    ]);
+    // Expense with one.
+    const expenseMaxByCategory = await db.expense.groupBy({
+        by: ['categoryId'],
+        where: { vehicleId },
+        _max: { dateTime: true, odometer: true }
+    });
     const latestOf = new Map(expenseMaxByCategory.map(({ categoryId, _max }) => [categoryId, _max]));
-    const readings = [refuelingMax._max.odometer, ...expenseMaxByCategory.map(({ _max }) => _max?.odometer)].filter(
-        (reading) => reading != null
-    );
-    const currentOdometer = readings.length > 0 ? Math.max(...readings) : null;
+    const odometer = await currentOdometer(db, vehicleId);
 
-    return vehicle.categories
+    const categories = vehicle.categories
         .map(({ id, name, serviceIntervalKm, serviceIntervalMonths, _count }) => {
             const latestExpense = latestOf.get(id);
             const serviceInterval = { km: serviceIntervalKm, months: serviceIntervalMonths };
             const history = {
                 latestDateTime: latestExpense?.dateTime ? fromDbDateTime(latestExpense.dateTime) : null,
                 latestReading: latestExpense?.odometer ?? null,
-                currentOdometer
+                currentOdometer: odometer
             };
             return {
                 id,
@@ -89,6 +91,7 @@ export async function listCategories(actor: SessionUser, vehicleId: string, now:
             };
         })
         .sort((a, b) => byName.compare(a.name, b.name) || a.id.localeCompare(b.id));
+    return { categories, odometer };
 }
 
 /**

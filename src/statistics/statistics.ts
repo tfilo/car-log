@@ -9,14 +9,11 @@ import {
     costPer100Km,
     inDateRange,
     rangeConsumption,
-    type ConsumptionRefueling,
+    type CalculationRefueling,
     type DateRange
 } from '../refuelings/consumption';
 import { unitPrice } from '../refuelings/unit-price';
 import { FUELS } from '../vehicles/fuel';
-
-/** What a Refueling contributes to the statistics. Amounts and costs are decimal strings with a dot, as stored. */
-export type StatisticsRefueling = ConsumptionRefueling & { totalCost: string };
 
 /** What an Expense contributes to the statistics. */
 export type StatisticsExpense = {
@@ -100,7 +97,7 @@ function sumBy<T>(items: readonly T[], key: (item: T) => string, value: (item: T
 }
 
 /** The weighted Unit price of each Fuel bought in one month. */
-function monthUnitPrices(refuelings: readonly StatisticsRefueling[]): Partial<Record<Fuel, string>> {
+function monthUnitPrices(refuelings: readonly CalculationRefueling[]): Partial<Record<Fuel, string>> {
     const prices: Partial<Record<Fuel, string>> = {};
     for (const fuel of FUELS) {
         const ofFuel = refuelings.filter((refueling) => refueling.fuel === fuel);
@@ -121,7 +118,7 @@ function monthUnitPrices(refuelings: readonly StatisticsRefueling[]): Partial<Re
  * and the km of the Cost per 100 km, can start before the range.
  */
 export function calculateStatistics(
-    refuelings: readonly StatisticsRefueling[],
+    refuelings: readonly CalculationRefueling[],
     expenses: readonly StatisticsExpense[],
     range: DateRange
 ): Statistics {

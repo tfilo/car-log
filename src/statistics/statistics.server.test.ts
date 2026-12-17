@@ -98,6 +98,46 @@ describe('vehicleStatistics', () => {
         expect(statistics.months.map(({ month }) => month)).toEqual(['2025-12', '2026-01']);
     });
 
+    it('measures each Fuel on its own, from a Refueling before the range, and the Cost per 100 km over all Fuels', async () => {
+        const jana = await createUser('jana');
+        const octavia = await createCar(jana, [Fuel.PETROL, Fuel.LPG]);
+        for (const refueling of [
+            { dateTime: '2026-02-25T08:00:00', odometer: 10_000, fuel: Fuel.PETROL, amount: '40.5', totalCost: '50' },
+            { dateTime: '2026-03-02T08:00:00', odometer: 10_100, fuel: Fuel.LPG, amount: '40.5', totalCost: '20' },
+            { dateTime: '2026-03-10T08:00:00', odometer: 10_600, fuel: Fuel.PETROL, amount: '30', totalCost: '45.50' },
+            { dateTime: '2026-03-20T08:00:00', odometer: 11_000, fuel: Fuel.LPG, amount: '36', totalCost: '30' },
+            { dateTime: '2026-04-05T08:00:00', odometer: 11_500, fuel: Fuel.PETROL, amount: '30', totalCost: '48' }
+        ]) {
+            await createRefueling(jana, octavia, { ...refueling, fullTank: true, missed: false }, NOW);
+        }
+
+        const statistics = await vehicleStatistics(jana, octavia, { from: '2026-03-01', to: '2026-03-31' }, NOW);
+
+        expect(statistics.estimate).toBe(true);
+        // (20 + 45.50 + 30) / (11 000 − 10 000) × 100
+        expect(statistics.totals.costPer100Km).toBe('9.55');
+        // Petrol's stretch from 25 February ends inside March (30 l over 600 km), and LPG's 36 l over 900 km too.
+        expect(statistics.months.map(({ month, consumption }) => ({ month, consumption }))).toEqual([
+            { month: '2026-03', consumption: { [Fuel.PETROL]: '5.00', [Fuel.LPG]: '4.00' } }
+        ]);
+    });
+
+    it('has no figures for a Vehicle without records', async () => {
+        const jana = await createUser('jana');
+        const octavia = await createCar(jana, [Fuel.DIESEL]);
+
+        expect(await vehicleStatistics(jana, octavia, RangePreset.ALL_TIME, NOW)).toEqual({
+            from: null,
+            to: null,
+            fuels: [Fuel.DIESEL],
+            estimate: false,
+            empty: true,
+            totals: { refuelings: '0.00', expenses: '0.00', total: '0.00', costPer100Km: null },
+            months: [],
+            expensesByCategory: []
+        });
+    });
+
     it("refuses another User's Vehicle, also for an Admin, as one that does not exist", async () => {
         const jana = await createUser('jana');
         const admin = await createUser('admin', Role.ADMIN);

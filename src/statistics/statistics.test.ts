@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Fuel } from '../generated/prisma/enums';
-import { calculateStatistics, monthsOf, type StatisticsExpense, type StatisticsRefueling } from './statistics';
+import type { CalculationRefueling } from '../refuelings/consumption';
+import { calculateStatistics, monthsOf, type StatisticsExpense } from './statistics';
 
 /** A full tank of petrol for 60 EUR, with any of its values changed. */
-function refueling(id: string, change: Partial<StatisticsRefueling>): StatisticsRefueling {
+function refueling(id: string, change: Partial<CalculationRefueling>): CalculationRefueling {
     return {
         id,
         fuel: Fuel.PETROL,
