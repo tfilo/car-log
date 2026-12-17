@@ -1,7 +1,5 @@
-import type { UNEXPECTED } from '../run-action';
+import { errorKeyFor } from '../error-key';
 import type { VehiclesErrorCode } from './vehicles.errors';
 
 /** The translation key of a refused or failed action on Vehicles. */
-export function vehiclesErrorKey(error: VehiclesErrorCode | typeof UNEXPECTED): string {
-    return `vehicles.errors.${error}`;
-}
+export const vehiclesErrorKey = errorKeyFor<VehiclesErrorCode>('vehicles');

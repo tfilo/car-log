@@ -1,3 +1,5 @@
+import { DomainError } from '../domain-error';
+
 /** Why an operation on Categories was refused. Each code has a Slovak message under `categories.errors` in the translations. */
 export const CategoriesErrorCode = {
     /** The request has no session of an Active User. */
@@ -15,15 +17,7 @@ export const CategoriesErrorCode = {
 export type CategoriesErrorCode = (typeof CategoriesErrorCode)[keyof typeof CategoriesErrorCode];
 
 /** A typed domain error thrown by the Category services. */
-export class CategoriesError extends Error {
-    readonly code: CategoriesErrorCode;
-
-    constructor(code: CategoriesErrorCode) {
-        super(code);
-        this.name = 'CategoriesError';
-        this.code = code;
-    }
-}
+export class CategoriesError extends DomainError<CategoriesErrorCode> {}
 
 export function isCategoriesError(error: unknown): error is CategoriesError {
     return error instanceof CategoriesError;
