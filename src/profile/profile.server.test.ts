@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInMemoryMailer } from '../../test/in-memory-mailer';
+import { expectOneSucceeded, expectSucceededOrRefused, raceForUser } from '../../test/race-for-user';
 import { db } from '../db.server';
 import { toDbDateTime } from '../date-time.server';
 import { EmailVerificationPurpose, Role, UserState } from '../generated/prisma/client';
@@ -8,7 +9,9 @@ import { createLinkToken } from '../auth/link-token.server';
 import { AuthErrorCode } from '../auth/auth.errors';
 import type { SessionUser } from '../auth/auth.types';
 import { hashPassword } from '../auth/password.server';
+import { resetPassword, sendPasswordLink } from '../auth/password-reset.server';
 import { login, resolveSession } from '../auth/session.server';
+import { disableUser } from '../users/users.server';
 import { ProfileErrorCode } from './profile.errors';
 import { changePassword, changeUsername, checkEmailChangeToken, confirmEmailChange, requestEmailChange } from './profile.server';
 
@@ -17,6 +20,7 @@ const LATER = '2026-12-08T11:00:00';
 const APP_URL = 'https://car-log.example.com';
 const OLD_PASSWORD = 'Abcdefghij12';
 const NEW_PASSWORD = 'Zyxwvutsrq98';
+const OTHER_PASSWORD = 'Another12345';
 
 async function createUser({ username = 'jana', email = 'jana@example.com' } = {}): Promise<SessionUser> {
     return db.user.create({
@@ -37,6 +41,39 @@ async function createUser({ username = 'jana', email = 'jana@example.com' } = {}
 /** Logs the User in and returns the session cookie's token. */
 async function logIn(identifier: string, password = OLD_PASSWORD): Promise<string> {
     return (await login({ identifier, password }, NOW)).token;
+}
+
+/** Changes the User's password from OLD_PASSWORD in their Profile. */
+function change(user: SessionUser, session: string, password = NEW_PASSWORD) {
+    return changePassword(user, session, { currentPassword: OLD_PASSWORD, password, passwordConfirmation: password }, LATER);
+}
+
+/** Emails the User a "Zabudnuté heslo" link and returns its token. */
+async function passwordLinkToken(user: SessionUser): Promise<string> {
+    const { mailer, deps } = setup();
+    await sendPasswordLink(deps, user, 'password-reset', LATER);
+    const [email] = mailer.sent;
+    if (email.template !== 'password-reset') {
+        throw new Error(`Expected a password reset email, got ${JSON.stringify(email)}`);
+    }
+    return new URL(email.variables.link).searchParams.get('token')!;
+}
+
+/** Sets OTHER_PASSWORD from a password link. */
+function reset(token: string) {
+    return resetPassword({ token, password: OTHER_PASSWORD, passwordConfirmation: OTHER_PASSWORD }, LATER);
+}
+
+/** An Admin disables the User. */
+function disable(user: SessionUser) {
+    return disableUser({ ...user, role: Role.ADMIN }, user.id, LATER);
+}
+
+/** Which of the passwords used in these tests log jana in. */
+async function workingPasswords(): Promise<string[]> {
+    const passwords = [OLD_PASSWORD, NEW_PASSWORD, OTHER_PASSWORD];
+    const logins = await Promise.allSettled(passwords.map((password) => login({ identifier: 'jana', password }, LATER)));
+    return passwords.filter((_, index) => logins[index].status === 'fulfilled');
 }
 
 describe('changePassword', () => {
@@ -107,6 +144,106 @@ describe('changePassword', () => {
 
         await expect(login({ identifier: 'jana', password: OLD_PASSWORD }, LATER)).resolves.toBeDefined();
         expect(await resolveSession(other, LATER)).not.toBeNull();
+    });
+
+    it('uses up every password link the User was sent, so an older email cannot change the password again', async () => {
+        const user = await createUser();
+        const session = await logIn('jana');
+        const first = await passwordLinkToken(user);
+        const second = await passwordLinkToken(user);
+
+        await change(user, session);
+
+        for (const token of [first, second]) {
+            await expect(reset(token)).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_USED });
+        }
+        expect(await workingPasswords()).toEqual([NEW_PASSWORD]);
+    });
+
+    it('lets only one of two simultaneous changes through', async () => {
+        const user = await createUser();
+        const session = await logIn('jana');
+
+        const outcomes = await raceForUser(user.id, [() => change(user, session), () => change(user, session, OTHER_PASSWORD)]);
+
+        expectOneSucceeded(outcomes, ProfileErrorCode.WRONG_PASSWORD);
+        expect(await workingPasswords()).toHaveLength(1);
+    });
+
+    it('is refused when an Admin disables the User at the same moment, and keeps the password', async () => {
+        const user = await createUser();
+        const session = await logIn('jana');
+
+        const [disabled, changed] = await raceForUser(user.id, [() => disable(user), () => change(user, session)]);
+
+        expect(disabled.status).toBe('fulfilled');
+        expect(changed).toMatchObject({ reason: { code: ProfileErrorCode.WRONG_PASSWORD } });
+        await db.user.update({ where: { id: user.id }, data: { state: UserState.ACTIVE } });
+        expect(await workingPasswords()).toEqual([OLD_PASSWORD]);
+    });
+
+    describe.each([
+        ['the password change starts first', false],
+        ['the other one starts first', true]
+    ])('at the same moment as another change, when %s', (_, lastFirst) => {
+        it('leaves one working password when a password link is used', async () => {
+            const user = await createUser();
+            const session = await logIn('jana');
+            const token = await passwordLinkToken(user);
+
+            const outcomes = await raceForUser(user.id, [() => change(user, session), () => reset(token)], { lastFirst });
+
+            const [changed, resetOutcome] = outcomes;
+            expectSucceededOrRefused(changed, ProfileErrorCode.WRONG_PASSWORD);
+            expectSucceededOrRefused(resetOutcome, AuthErrorCode.RESET_TOKEN_USED);
+            expect(outcomes.some((outcome) => outcome.status === 'fulfilled')).toBe(true);
+            const working = await workingPasswords();
+            expect(working).toHaveLength(1);
+            expect(working).not.toContain(OLD_PASSWORD);
+        });
+
+        it('succeeds when a new email is confirmed, which is either changed or refused', async () => {
+            const user = await createUser();
+            const session = await logIn('jana');
+            const { mailer, deps } = setup();
+            await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
+
+            const [changed, confirmed] = await raceForUser(
+                user.id,
+                [() => change(user, session), () => confirmEmailChange(tokenOf(mailer.sent), LATER)],
+                { lastFirst }
+            );
+
+            expect(changed).toMatchObject({ status: 'fulfilled' });
+            expectSucceededOrRefused(confirmed, ProfileErrorCode.EMAIL_TOKEN_INVALID);
+            const email = confirmed.status === 'fulfilled' ? 'jana.nova@example.com' : 'jana@example.com';
+            await expect(login({ identifier: email, password: NEW_PASSWORD }, LATER)).resolves.toBeDefined();
+        });
+
+        it('succeeds when an email change is asked for with the old password, and leaves no usable link', async () => {
+            const user = await createUser();
+            const session = await logIn('jana');
+            const { mailer, deps } = setup();
+
+            const [changed, requested] = await raceForUser(
+                user.id,
+                [
+                    () => change(user, session),
+                    () => requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, LATER)
+                ],
+                { lastFirst }
+            );
+
+            expect(changed).toMatchObject({ status: 'fulfilled' });
+            expectSucceededOrRefused(requested, ProfileErrorCode.WRONG_PASSWORD);
+            if (requested.status === 'fulfilled') {
+                await expect(confirmEmailChange(tokenOf(mailer.sent), LATER)).rejects.toMatchObject({
+                    code: ProfileErrorCode.EMAIL_TOKEN_INVALID
+                });
+            } else {
+                expect(mailer.sent).toEqual([]);
+            }
+        });
     });
 });
 
@@ -351,6 +488,33 @@ describe('confirmEmailChange', () => {
         await expect(confirmEmailChange(tokenOf(mailer.sent), LATER)).rejects.toMatchObject({
             code: ProfileErrorCode.EMAIL_TOKEN_INVALID
         });
+        expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).email).toBe('jana@example.com');
+    });
+
+    it('lets only one of two simultaneous uses of one link through', async () => {
+        const user = await createUser();
+        const { mailer, deps } = setup();
+        await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
+        const token = tokenOf(mailer.sent);
+
+        const outcomes = await raceForUser(user.id, [() => confirmEmailChange(token, LATER), () => confirmEmailChange(token, LATER)]);
+
+        expectOneSucceeded(outcomes, ProfileErrorCode.EMAIL_TOKEN_USED);
+        expect(await logsInWith('jana.nova@example.com')).toBe(true);
+    });
+
+    it('is refused when an Admin disables the User at the same moment, and keeps the email', async () => {
+        const user = await createUser();
+        const { mailer, deps } = setup();
+        await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
+
+        const [disabled, confirmed] = await raceForUser(user.id, [
+            () => disable(user),
+            () => confirmEmailChange(tokenOf(mailer.sent), LATER)
+        ]);
+
+        expect(disabled.status).toBe('fulfilled');
+        expect(confirmed).toMatchObject({ reason: { code: ProfileErrorCode.EMAIL_TOKEN_INVALID } });
         expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).email).toBe('jana@example.com');
     });
 });

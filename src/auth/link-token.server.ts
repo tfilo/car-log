@@ -1,6 +1,7 @@
 import { addDays } from '../calendar-date';
 import { db } from '../db.server';
 import { isReached, toDbDateTime } from '../date-time.server';
+import { EmailVerificationPurpose, type Prisma } from '../generated/prisma/client';
 import { generateToken, hashToken } from './token.server';
 
 /** How long a link that verifies an email address works: for Registration, and for a User changing their email. */
@@ -34,6 +35,14 @@ export function assertLinkTokenUsable<T extends { usedAt: Date | null; expiresAt
         throw refuse('expired');
     }
     return stored;
+}
+
+/**
+ * Cancels the User's pending email change, so its link no longer works: a new password does this, and so does asking
+ * for another change. The caller holds the lock on the User's row (`lockUserRow`).
+ */
+export async function cancelPendingEmailChange(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await tx.emailVerificationToken.deleteMany({ where: { userId, purpose: EmailVerificationPurpose.EMAIL_CHANGE } });
 }
 
 /**
