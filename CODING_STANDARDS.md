@@ -24,7 +24,7 @@ Rules applied when reviewing a change.
 ## Forms
 
 - **Form validators are pure checks.** Code under `validators` (`onChange`, `onBlur`, `onSubmit` and their `…Async` forms) only reads input and returns errors. Every mutation (a server function that creates a session, registers a user, sends an email or writes data) runs in the form's `onSubmit` handler.
-- **A form reports a server refusal with `placeRefusal`** (`src/form-refusal.ts`), never by writing an error into the form itself. The form only declares `fieldOfError`, the field each error code is about, and passes the translated message. The function shows it under that field until the User changes any value, or in a toast when the refusal is about no single field or that field is not on screen.
+- **A form with a refusal about one of its fields reports refusals with `placeRefusal`** (`src/form-refusal.ts`), never by writing an error into the form itself; a form with none only shows toasts. The form only declares `fieldOfError`, the field each error code is about, and passes the translated message. The function shows it under that field until the User changes any value, or in a toast when the refusal is about no single field or that field is not on screen.
 - **A form's buttons (such as Save and Cancel) are wrapped in a `Flex`.**
 
 ## User interface
