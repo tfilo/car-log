@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createInMemoryMailer } from '../../test/in-memory-mailer';
-import { expectOneSucceeded, raceForUser } from '../../test/race-for-user';
+import { expectOneSucceeded, raceForUser } from '../../test/race';
 import { db } from '../db.server';
 import { toDbDateTime } from '../date-time.server';
 import { Role, UserState } from '../generated/prisma/client';

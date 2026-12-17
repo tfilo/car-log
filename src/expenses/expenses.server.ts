@@ -4,7 +4,7 @@ import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import type { Prisma } from '../generated/prisma/client';
 import { findOdometerConflict } from '../odometer/odometer-history.server';
 import { OdometerRecordKind } from '../odometer/odometer-record';
-import { findOwnVehicleOrThrow, lockOwnVehicleOrThrow, ofOwnVehicle } from '../vehicles/vehicle-ownership.server';
+import { changeOwnRecord, findOwnVehicleOrThrow, lockOwnVehicleOrThrow, ofOwnVehicle } from '../vehicles/vehicle-ownership.server';
 import { ExpensesError, ExpensesErrorCode } from './expenses.errors';
 import type { ExpenseInput, ExpensesPageRequest } from './expenses.schema';
 
@@ -120,26 +120,18 @@ export async function createExpense(actor: SessionUser, vehicleId: string, input
 
 /** Replaces the values of one of the User's Expenses, with the same checks as a new one. Its Vehicle stays the same. */
 export async function updateExpense(actor: SessionUser, expenseId: string, input: ExpenseInput, now: string): Promise<void> {
-    const existing = await db.expense.findFirst({
-        where: { id: expenseId, ...ofOwnVehicle(actor) },
-        select: { vehicleId: true }
-    });
-    if (!existing) {
-        throw expenseNotFound();
-    }
-    const { vehicleId } = existing;
-    await db.$transaction(async (tx) => {
-        // The Vehicle, and with it the Expense, may have been deleted since it was read.
-        await lockOwnVehicleOrThrow(tx, actor, vehicleId, expenseNotFound);
-        await checkExpense(tx, vehicleId, input, expenseId);
-        const { count } = await tx.expense.updateMany({
-            where: { id: expenseId, vehicleId },
-            data: { ...expenseData(input), updatedAt: toDbDateTime(now) }
-        });
-        if (count === 0) {
-            throw expenseNotFound();
+    await changeOwnRecord(
+        actor,
+        () => db.expense.findFirst({ where: { id: expenseId, ...ofOwnVehicle(actor) }, select: { vehicleId: true } }),
+        expenseNotFound,
+        async (tx, vehicleId) => {
+            await checkExpense(tx, vehicleId, input, expenseId);
+            return tx.expense.updateMany({
+                where: { id: expenseId, vehicleId },
+                data: { ...expenseData(input), updatedAt: toDbDateTime(now) }
+            });
         }
-    });
+    );
 }
 
 /** Deletes one of the User's Expenses. Deleting a record cannot break the odometer history, so nothing is checked. */

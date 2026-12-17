@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInMemoryMailer } from '../../test/in-memory-mailer';
-import { expectOneSucceeded, expectSucceededOrRefused, raceForUser } from '../../test/race-for-user';
+import { expectOneSucceeded, expectSucceededOrRefused, raceForUser } from '../../test/race';
 import { db } from '../db.server';
 import { toDbDateTime } from '../date-time.server';
 import { EmailVerificationPurpose, Role, UserState } from '../generated/prisma/client';

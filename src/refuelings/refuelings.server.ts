@@ -4,7 +4,7 @@ import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import type { Fuel, Prisma } from '../generated/prisma/client';
 import { findOdometerConflict } from '../odometer/odometer-history.server';
 import { OdometerRecordKind } from '../odometer/odometer-record';
-import { findOwnVehicleOrThrow, lockOwnVehicleOrThrow, ofOwnVehicle } from '../vehicles/vehicle-ownership.server';
+import { changeOwnRecord, findOwnVehicleOrThrow, lockOwnVehicleOrThrow, ofOwnVehicle } from '../vehicles/vehicle-ownership.server';
 import { RefuelingsError, RefuelingsErrorCode } from './refuelings.errors';
 import type { RefuelingInput, RefuelingsPageRequest } from './refuelings.schema';
 import { consumptionStretches, type CalculationRefueling } from './consumption';
@@ -166,26 +166,18 @@ export async function createRefueling(actor: SessionUser, vehicleId: string, inp
 
 /** Replaces the values of one of the User's Refuelings, with the same checks as a new one. Its Vehicle stays the same. */
 export async function updateRefueling(actor: SessionUser, refuelingId: string, input: RefuelingInput, now: string): Promise<void> {
-    const existing = await db.refueling.findFirst({
-        where: { id: refuelingId, ...ofOwnVehicle(actor) },
-        select: { vehicleId: true }
-    });
-    if (!existing) {
-        throw refuelingNotFound();
-    }
-    const { vehicleId } = existing;
-    await db.$transaction(async (tx) => {
-        // The Vehicle, and with it the Refueling, may have been deleted since it was read.
-        await lockOwnVehicleOrThrow(tx, actor, vehicleId, refuelingNotFound);
-        await checkRefueling(tx, vehicleId, input, refuelingId);
-        const { count } = await tx.refueling.updateMany({
-            where: { id: refuelingId, vehicleId },
-            data: { ...refuelingData(input), updatedAt: toDbDateTime(now) }
-        });
-        if (count === 0) {
-            throw refuelingNotFound();
+    await changeOwnRecord(
+        actor,
+        () => db.refueling.findFirst({ where: { id: refuelingId, ...ofOwnVehicle(actor) }, select: { vehicleId: true } }),
+        refuelingNotFound,
+        async (tx, vehicleId) => {
+            await checkRefueling(tx, vehicleId, input, refuelingId);
+            return tx.refueling.updateMany({
+                where: { id: refuelingId, vehicleId },
+                data: { ...refuelingData(input), updatedAt: toDbDateTime(now) }
+            });
         }
-    });
+    );
 }
 
 /** Deletes one of the User's Refuelings. Deleting a record cannot break the odometer history, so nothing is checked. */
