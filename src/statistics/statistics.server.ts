@@ -4,6 +4,7 @@ import { fromDbDateTime } from '../date-time.server';
 import type { Fuel } from '../generated/prisma/enums';
 import type { DateRange } from '../refuelings/consumption';
 import { FUELS } from '../vehicles/fuel';
+import { ofOwnVehicle, ownVehicleWhere } from '../vehicles/vehicle-ownership.server';
 import { VehiclesError, VehiclesErrorCode } from '../vehicles/vehicles.errors';
 import type { StatisticsRange } from './statistics.schema';
 import { calculateStatistics, type Statistics } from './statistics';
@@ -29,13 +30,13 @@ export async function vehicleStatistics(
 ): Promise<VehicleStatistics> {
     const dates = typeof range === 'string' ? presetRange(range, now) : range;
     const [vehicle, refuelings, expenses] = await db.$transaction([
-        db.vehicle.findFirst({ where: { id: vehicleId, userId: actor.id }, select: { fuels: { select: { fuel: true } } } }),
+        db.vehicle.findFirst({ where: ownVehicleWhere(actor, vehicleId), select: { fuels: { select: { fuel: true } } } }),
         db.refueling.findMany({
-            where: { vehicleId, vehicle: { userId: actor.id } },
+            where: { vehicleId, ...ofOwnVehicle(actor) },
             select: { id: true, fuel: true, amount: true, totalCost: true, odometer: true, dateTime: true, fullTank: true, missed: true }
         }),
         db.expense.findMany({
-            where: { vehicleId, vehicle: { userId: actor.id } },
+            where: { vehicleId, ...ofOwnVehicle(actor) },
             select: { categoryId: true, category: { select: { name: true } }, price: true, dateTime: true }
         })
     ]);

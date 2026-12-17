@@ -4,11 +4,16 @@ import { db } from '../db.server';
 import { fromDbDate, toDbDate, toDbDateTime } from '../date-time.server';
 import { Prisma, type Fuel } from '../generated/prisma/client';
 import { FUELS } from './fuel';
+import { findOwnVehicleOrThrow, lockOwnVehicleOrThrow, ownVehicleSql, ownVehiclesWhere } from './vehicle-ownership.server';
 import { deletePictures, readPicture, storePicture } from './vehicle-picture.server';
 import { VehiclesError, VehiclesErrorCode } from './vehicles.errors';
 import type { PictureId, VehicleInput } from './vehicles.schema';
 
 // Every query here is limited to the acting User's own Vehicles. Nobody else, an Admin included, can see or change them.
+
+function vehicleNotFound(): VehiclesError {
+    return new VehiclesError(VehiclesErrorCode.VEHICLE_NOT_FOUND);
+}
 
 /** One card on the Vozidlá page. */
 export type VehicleListItem = {
@@ -75,9 +80,11 @@ export type VehicleDetail = VehicleInput & { id: string; pictureId: PictureId | 
 
 /** One of the User's Vehicles. Someone else's is refused as if it did not exist. */
 export async function getVehicle(actor: SessionUser, vehicleId: string): Promise<VehicleDetail> {
-    const vehicle = await db.vehicle.findFirst({
-        where: { id: vehicleId, userId: actor.id },
-        select: {
+    const vehicle = await findOwnVehicleOrThrow(
+        db,
+        actor,
+        vehicleId,
+        {
             id: true,
             manufacturer: true,
             model: true,
@@ -87,11 +94,9 @@ export async function getVehicle(actor: SessionUser, vehicleId: string): Promise
             colour: true,
             pictureId: true,
             fuels: { select: { fuel: true } }
-        }
-    });
-    if (!vehicle) {
-        throw new VehiclesError(VehiclesErrorCode.VEHICLE_NOT_FOUND);
-    }
+        },
+        vehicleNotFound
+    );
     return {
         ...vehicle,
         pictureId: asPictureId(vehicle.pictureId),
@@ -101,27 +106,13 @@ export async function getVehicle(actor: SessionUser, vehicleId: string): Promise
 }
 
 /**
- * Locks one of the User's Vehicles for the rest of the transaction, and says whether the User has it. Every change to a
- * Vehicle's Fuels or to its odometer history takes this lock first, so that two changes made at once cannot together
- * break a rule that each checked on its own: a Fuel removed while a new Refueling uses it, a duplicate Refueling, or
- * Odometer readings out of order.
- */
-export async function lockOwnVehicle(tx: Prisma.TransactionClient, actor: SessionUser, vehicleId: string): Promise<boolean> {
-    const [vehicle] = await tx.$queryRaw<{ id: string }[]>`
-        SELECT id FROM "Vehicle" WHERE id = ${vehicleId}::uuid AND "userId" = ${actor.id}::uuid FOR UPDATE`;
-    return vehicle !== undefined;
-}
-
-/**
  * Replaces the details and Fuels of one of the User's Vehicles. A Fuel that one of its Refuelings uses cannot be
  * removed: the whole change is then refused.
  */
 export async function updateVehicle(actor: SessionUser, vehicleId: string, input: VehicleInput, now: string): Promise<void> {
     await db.$transaction(async (tx) => {
         // Someone else's Vehicle is refused as if it did not exist.
-        if (!(await lockOwnVehicle(tx, actor, vehicleId))) {
-            throw new VehiclesError(VehiclesErrorCode.VEHICLE_NOT_FOUND);
-        }
+        await lockOwnVehicleOrThrow(tx, actor, vehicleId, vehicleNotFound);
         const removed = { vehicleId, fuel: { notIn: input.fuels } };
         if ((await tx.refueling.count({ where: removed })) > 0) {
             throw new VehiclesError(VehiclesErrorCode.FUEL_IN_USE);
@@ -151,12 +142,9 @@ async function deleteVehiclesReturningPictures(
  * Its picture file is deleted once the Vehicle is gone.
  */
 export async function deleteVehicle(actor: SessionUser, vehicleId: string): Promise<void> {
-    const { count, pictureIds } = await deleteVehiclesReturningPictures(
-        db,
-        Prisma.sql`id = ${vehicleId}::uuid AND "userId" = ${actor.id}::uuid`
-    );
+    const { count, pictureIds } = await deleteVehiclesReturningPictures(db, ownVehicleSql(actor, vehicleId));
     if (count === 0) {
-        throw new VehiclesError(VehiclesErrorCode.VEHICLE_NOT_FOUND);
+        throw vehicleNotFound();
     }
     await deletePictures(pictureIds);
 }
@@ -177,13 +165,10 @@ export async function deleteUserVehicles(tx: Prisma.TransactionClient, userId: s
  */
 async function swapPicture(actor: SessionUser, vehicleId: string, pictureId: PictureId | null, now: string): Promise<PictureId | null> {
     return db.$transaction(async (tx) => {
-        const [vehicle] = await tx.$queryRaw<{ pictureId: PictureId | null }[]>`
-            SELECT "pictureId" FROM "Vehicle" WHERE id = ${vehicleId}::uuid AND "userId" = ${actor.id}::uuid FOR UPDATE`;
-        if (!vehicle) {
-            throw new VehiclesError(VehiclesErrorCode.VEHICLE_NOT_FOUND);
-        }
+        await lockOwnVehicleOrThrow(tx, actor, vehicleId, vehicleNotFound);
+        const previous = await tx.vehicle.findUniqueOrThrow({ where: { id: vehicleId }, select: { pictureId: true } });
         await tx.vehicle.update({ where: { id: vehicleId }, data: { pictureId, updatedAt: toDbDateTime(now) } });
-        return vehicle.pictureId;
+        return asPictureId(previous.pictureId);
     });
 }
 
@@ -193,9 +178,7 @@ async function swapPicture(actor: SessionUser, vehicleId: string, pictureId: Pic
  */
 export async function setVehiclePicture(actor: SessionUser, vehicleId: string, upload: Blob, now: string): Promise<void> {
     // Checked before the costly processing too, so nobody can make the server process pictures for someone else's Vehicle.
-    if (!(await db.vehicle.findFirst({ where: { id: vehicleId, userId: actor.id }, select: { id: true } }))) {
-        throw new VehiclesError(VehiclesErrorCode.VEHICLE_NOT_FOUND);
-    }
+    await findOwnVehicleOrThrow(db, actor, vehicleId, { id: true }, vehicleNotFound);
     const pictureId = await storePicture(upload);
     let previous: PictureId | null;
     try {
@@ -218,7 +201,7 @@ export async function removeVehiclePicture(actor: SessionUser, vehicleId: string
  * is no longer any Vehicle's, is refused as if it did not exist.
  */
 export async function readVehiclePicture(actor: SessionUser, pictureId: PictureId): Promise<Buffer> {
-    const vehicle = await db.vehicle.findFirst({ where: { pictureId, userId: actor.id }, select: { id: true } });
+    const vehicle = await db.vehicle.findFirst({ where: { pictureId, ...ownVehiclesWhere(actor) }, select: { id: true } });
     const picture = vehicle ? await readPicture(pictureId) : null;
     if (!picture) {
         throw new VehiclesError(VehiclesErrorCode.PICTURE_NOT_FOUND);
