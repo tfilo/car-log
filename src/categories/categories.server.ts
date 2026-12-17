@@ -36,15 +36,15 @@ export type CategoryListItem = {
 };
 
 /** A Vehicle's Categories, and the current odometer their Service status was measured against (null without a reading). */
-export type MeasuredCategories = { categories: CategoryListItem[]; odometer: number | null };
+export type CategoriesWithOdometer = { categories: CategoryListItem[]; odometer: number | null };
 
 /** A Vehicle's Categories, by name, each with its Service status at the wall-clock `now`. */
 export async function listCategories(actor: SessionUser, vehicleId: string, now: string): Promise<CategoryListItem[]> {
-    return (await measuredCategories(actor, vehicleId, now)).categories;
+    return (await categoriesWithOdometer(actor, vehicleId, now)).categories;
 }
 
 /** The Categories as `listCategories` gives them, together with the Vehicle's current odometer. */
-export async function measuredCategories(actor: SessionUser, vehicleId: string, now: string): Promise<MeasuredCategories> {
+export async function categoriesWithOdometer(actor: SessionUser, vehicleId: string, now: string): Promise<CategoriesWithOdometer> {
     const vehicle = await findOwnVehicleOrThrow(
         db,
         actor,

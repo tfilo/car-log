@@ -7,7 +7,7 @@ import { OdometerRecordKind } from '../odometer/odometer-record';
 import { findOwnVehicleOrThrow, lockOwnVehicleOrThrow, ofOwnVehicle } from '../vehicles/vehicle-ownership.server';
 import { RefuelingsError, RefuelingsErrorCode } from './refuelings.errors';
 import type { RefuelingInput, RefuelingsPageRequest } from './refuelings.schema';
-import { consumptionStretches, type ConsumptionRefueling, type CostRefueling } from './consumption';
+import { consumptionStretches, type CalculationRefueling } from './consumption';
 import { unitPrice } from './unit-price';
 
 // Every query here is limited to the acting User's own Vehicles. Nobody else, an Admin included, can see or change them.
@@ -19,9 +19,6 @@ function vehicleNotFound(): RefuelingsError {
 function refuelingNotFound(): RefuelingsError {
     return new RefuelingsError(RefuelingsErrorCode.REFUELING_NOT_FOUND);
 }
-
-/** A Refueling as the Consumption, Cost per 100 km and statistics calculations take it. */
-export type CalculationRefueling = ConsumptionRefueling & CostRefueling;
 
 /**
  * Every Refueling of one of the User's Vehicles, or only those of one Fuel, in the form the calculations need. It takes

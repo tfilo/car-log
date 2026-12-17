@@ -144,7 +144,7 @@ describe('dashboard', () => {
         const fabiaService = await addCategory(jana, fabia, 'Servis', null, null);
         await addExpense(jana, fabia, fabiaService, '2026-10-01T09:00:00', 30100);
         await addExpense(jana, fabia, fabiaService, '2026-11-01T09:00:00', null);
-        // Octavia's highest reading is a Refueling's, recorded before the Expense with a lower one.
+        // Octavia's highest reading is a Refueling's, entered before an earlier Expense with a lower one.
         const octaviaService = await addCategory(jana, octavia, 'Servis', null, null);
         await addRefueling(jana, octavia, '2026-11-01T09:00:00', 51000, '80');
         await addExpense(jana, octavia, octaviaService, '2026-10-01T09:00:00', 50400);

@@ -47,6 +47,9 @@ export type DateRange = { from: string | null; to: string | null };
 /** What a Refueling contributes to the Cost per 100 km: its total cost in EUR, as stored, when it was made and its reading. */
 export type CostRefueling = { totalCost: string; dateTime: string; odometer: number };
 
+/** A Refueling with all that the Consumption, Cost per 100 km and statistics calculations need. */
+export type CalculationRefueling = ConsumptionRefueling & CostRefueling;
+
 /** When a record was made and its Odometer reading. */
 type OdometerReading = { dateTime: string; odometer: number };
 

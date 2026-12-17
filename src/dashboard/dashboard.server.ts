@@ -1,6 +1,6 @@
 import type { SessionUser } from '../auth/auth.types';
 import { isCategoriesError } from '../categories/categories.errors';
-import { measuredCategories, type MeasuredCategories } from '../categories/categories.server';
+import { categoriesWithOdometer, type CategoriesWithOdometer } from '../categories/categories.server';
 import { ServiceStatus, type ServiceRemaining } from '../categories/service-status';
 import { db } from '../db.server';
 import { costPer100Km } from '../refuelings/consumption';
@@ -59,9 +59,9 @@ async function summarize(
 ): Promise<{ attention: AttentionItem[]; summary: VehicleSummary } | null> {
     // The Refuelings are read before the Categories: a deleted Vehicle just has none, and only the Categories refuse it.
     const refuelings = await refuelingsForCalculation(db, actor, vehicle.id);
-    let measured: MeasuredCategories;
+    let measured: CategoriesWithOdometer;
     try {
-        measured = await measuredCategories(actor, vehicle.id, now);
+        measured = await categoriesWithOdometer(actor, vehicle.id, now);
     } catch (error) {
         if (isCategoriesError(error)) {
             return null;
