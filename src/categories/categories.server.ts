@@ -3,7 +3,7 @@ import { byName } from '../by-name';
 import { db } from '../db.server';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import type { Prisma } from '../generated/prisma/client';
-import { lockOwnVehicle } from '../vehicles/vehicles.server';
+import { findOwnVehicleOrThrow, lockOwnVehicleOrThrow, ofOwnVehicle } from '../vehicles/vehicle-ownership.server';
 import { CategoriesError, CategoriesErrorCode } from './categories.errors';
 import type { CategoryInput } from './categories.schema';
 import { serviceRemaining, serviceStatus, type ServiceInterval, type ServiceRemaining, type ServiceStatus } from './service-status';
@@ -11,6 +11,14 @@ import { serviceRemaining, serviceStatus, type ServiceInterval, type ServiceRema
 // Every query here is limited to the acting User's own Vehicles. Nobody else, an Admin included, can see or change them.
 // Every change takes the Vehicle's lock (`lockOwnVehicle`), as Expenses do, so a Category cannot be deleted while an
 // Expense is being added to it, and two Categories of the same name cannot be added at once.
+
+function vehicleNotFound(): CategoriesError {
+    return new CategoriesError(CategoriesErrorCode.VEHICLE_NOT_FOUND);
+}
+
+function categoryNotFound(): CategoriesError {
+    return new CategoriesError(CategoriesErrorCode.CATEGORY_NOT_FOUND);
+}
 
 /** One Category of a Vehicle, as its edit page and the Výdavky page show it. */
 export type CategoryListItem = {
@@ -28,9 +36,11 @@ export type CategoryListItem = {
 
 /** A Vehicle's Categories, by name, each with its Service status at the wall-clock `now`. */
 export async function listCategories(actor: SessionUser, vehicleId: string, now: string): Promise<CategoryListItem[]> {
-    const vehicle = await db.vehicle.findFirst({
-        where: { id: vehicleId, userId: actor.id },
-        select: {
+    const vehicle = await findOwnVehicleOrThrow(
+        db,
+        actor,
+        vehicleId,
+        {
             categories: {
                 select: {
                     id: true,
@@ -40,11 +50,9 @@ export async function listCategories(actor: SessionUser, vehicleId: string, now:
                     _count: { select: { expenses: true } }
                 }
             }
-        }
-    });
-    if (!vehicle) {
-        throw new CategoriesError(CategoriesErrorCode.VEHICLE_NOT_FOUND);
-    }
+        },
+        vehicleNotFound
+    );
     // A later record never has a lower Odometer reading, so the highest reading in a Category is that of its latest
     // Expense with one, and the Vehicle's current odometer is its highest reading of any kind.
     const [expenseMaxByCategory, refuelingMax] = await db.$transaction([
@@ -100,9 +108,7 @@ async function checkName(tx: Prisma.TransactionClient, vehicleId: string, input:
 /** Adds a Category to one of the User's Vehicles. */
 export async function createCategory(actor: SessionUser, vehicleId: string, input: CategoryInput, now: string): Promise<{ id: string }> {
     return db.$transaction(async (tx) => {
-        if (!(await lockOwnVehicle(tx, actor, vehicleId))) {
-            throw new CategoriesError(CategoriesErrorCode.VEHICLE_NOT_FOUND);
-        }
+        await lockOwnVehicleOrThrow(tx, actor, vehicleId, vehicleNotFound);
         await checkName(tx, vehicleId, input, null);
         return tx.category.create({
             data: { ...input, vehicleId, createdAt: toDbDateTime(now), updatedAt: toDbDateTime(now) },
@@ -120,19 +126,17 @@ async function changeOwnCategory(
     categoryId: string,
     change: (tx: Prisma.TransactionClient, vehicleId: string) => Promise<{ count: number }>
 ): Promise<void> {
-    const existing = await db.category.findFirst({ where: { id: categoryId, vehicle: { userId: actor.id } }, select: { vehicleId: true } });
+    const existing = await db.category.findFirst({ where: { id: categoryId, ...ofOwnVehicle(actor) }, select: { vehicleId: true } });
     if (!existing) {
-        throw new CategoriesError(CategoriesErrorCode.CATEGORY_NOT_FOUND);
+        throw categoryNotFound();
     }
     const { vehicleId } = existing;
     await db.$transaction(async (tx) => {
         // The Vehicle, and with it the Category, may have been deleted since it was read.
-        if (!(await lockOwnVehicle(tx, actor, vehicleId))) {
-            throw new CategoriesError(CategoriesErrorCode.CATEGORY_NOT_FOUND);
-        }
+        await lockOwnVehicleOrThrow(tx, actor, vehicleId, categoryNotFound);
         const { count } = await change(tx, vehicleId);
         if (count === 0) {
-            throw new CategoriesError(CategoriesErrorCode.CATEGORY_NOT_FOUND);
+            throw categoryNotFound();
         }
     });
 }

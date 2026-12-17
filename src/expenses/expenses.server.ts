@@ -4,11 +4,19 @@ import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import type { Prisma } from '../generated/prisma/client';
 import { findOdometerConflict } from '../odometer/odometer-history.server';
 import { OdometerRecordKind } from '../odometer/odometer-record';
-import { lockOwnVehicle } from '../vehicles/vehicles.server';
+import { findOwnVehicleOrThrow, lockOwnVehicleOrThrow, ofOwnVehicle } from '../vehicles/vehicle-ownership.server';
 import { ExpensesError, ExpensesErrorCode } from './expenses.errors';
 import type { ExpenseInput, ExpensesPageRequest } from './expenses.schema';
 
 // Every query here is limited to the acting User's own Vehicles. Nobody else, an Admin included, can see or change them.
+
+function vehicleNotFound(): ExpensesError {
+    return new ExpensesError(ExpensesErrorCode.VEHICLE_NOT_FOUND);
+}
+
+function expenseNotFound(): ExpensesError {
+    return new ExpensesError(ExpensesErrorCode.EXPENSE_NOT_FOUND);
+}
 
 /**
  * One row of the Výdavky list. The price is a decimal string with a dot (`45.50`), never a float. Optional values are
@@ -33,9 +41,7 @@ export type ExpensesPage = { items: ExpenseListItem[]; total: number };
 /** One page of a Vehicle's Expenses, newest first, of every Category or of one. */
 export async function listExpenses(actor: SessionUser, request: ExpensesPageRequest): Promise<ExpensesPage> {
     const { vehicleId, page, pageSize, categoryId } = request;
-    if (!(await db.vehicle.findFirst({ where: { id: vehicleId, userId: actor.id }, select: { id: true } }))) {
-        throw new ExpensesError(ExpensesErrorCode.VEHICLE_NOT_FOUND);
-    }
+    await findOwnVehicleOrThrow(db, actor, vehicleId, { id: true }, vehicleNotFound);
     const where: Prisma.ExpenseWhereInput = { vehicleId, ...(categoryId === null ? {} : { categoryId }) };
     const [total, rows] = await db.$transaction([
         db.expense.count({ where }),
@@ -103,9 +109,7 @@ async function checkExpense(tx: Prisma.TransactionClient, vehicleId: string, inp
 /** Records an Expense for one of the User's Vehicles. */
 export async function createExpense(actor: SessionUser, vehicleId: string, input: ExpenseInput, now: string): Promise<{ id: string }> {
     return db.$transaction(async (tx) => {
-        if (!(await lockOwnVehicle(tx, actor, vehicleId))) {
-            throw new ExpensesError(ExpensesErrorCode.VEHICLE_NOT_FOUND);
-        }
+        await lockOwnVehicleOrThrow(tx, actor, vehicleId, vehicleNotFound);
         await checkExpense(tx, vehicleId, input, null);
         return tx.expense.create({
             data: { ...expenseData(input), vehicleId, createdAt: toDbDateTime(now), updatedAt: toDbDateTime(now) },
@@ -117,33 +121,31 @@ export async function createExpense(actor: SessionUser, vehicleId: string, input
 /** Replaces the values of one of the User's Expenses, with the same checks as a new one. Its Vehicle stays the same. */
 export async function updateExpense(actor: SessionUser, expenseId: string, input: ExpenseInput, now: string): Promise<void> {
     const existing = await db.expense.findFirst({
-        where: { id: expenseId, vehicle: { userId: actor.id } },
+        where: { id: expenseId, ...ofOwnVehicle(actor) },
         select: { vehicleId: true }
     });
     if (!existing) {
-        throw new ExpensesError(ExpensesErrorCode.EXPENSE_NOT_FOUND);
+        throw expenseNotFound();
     }
     const { vehicleId } = existing;
     await db.$transaction(async (tx) => {
         // The Vehicle, and with it the Expense, may have been deleted since it was read.
-        if (!(await lockOwnVehicle(tx, actor, vehicleId))) {
-            throw new ExpensesError(ExpensesErrorCode.EXPENSE_NOT_FOUND);
-        }
+        await lockOwnVehicleOrThrow(tx, actor, vehicleId, expenseNotFound);
         await checkExpense(tx, vehicleId, input, expenseId);
         const { count } = await tx.expense.updateMany({
             where: { id: expenseId, vehicleId },
             data: { ...expenseData(input), updatedAt: toDbDateTime(now) }
         });
         if (count === 0) {
-            throw new ExpensesError(ExpensesErrorCode.EXPENSE_NOT_FOUND);
+            throw expenseNotFound();
         }
     });
 }
 
 /** Deletes one of the User's Expenses. Deleting a record cannot break the odometer history, so nothing is checked. */
 export async function deleteExpense(actor: SessionUser, expenseId: string): Promise<void> {
-    const { count } = await db.expense.deleteMany({ where: { id: expenseId, vehicle: { userId: actor.id } } });
+    const { count } = await db.expense.deleteMany({ where: { id: expenseId, ...ofOwnVehicle(actor) } });
     if (count === 0) {
-        throw new ExpensesError(ExpensesErrorCode.EXPENSE_NOT_FOUND);
+        throw expenseNotFound();
     }
 }

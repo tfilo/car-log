@@ -4,13 +4,21 @@ import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import type { Fuel, Prisma } from '../generated/prisma/client';
 import { findOdometerConflict } from '../odometer/odometer-history.server';
 import { OdometerRecordKind } from '../odometer/odometer-record';
-import { lockOwnVehicle } from '../vehicles/vehicles.server';
+import { findOwnVehicleOrThrow, lockOwnVehicleOrThrow, ofOwnVehicle } from '../vehicles/vehicle-ownership.server';
 import { RefuelingsError, RefuelingsErrorCode } from './refuelings.errors';
 import type { RefuelingInput, RefuelingsPageRequest } from './refuelings.schema';
 import { consumptionStretches, costPer100Km, rangeConsumption, type DateRange, type RangeConsumption } from './consumption';
 import { unitPrice } from './unit-price';
 
 // Every query here is limited to the acting User's own Vehicles. Nobody else, an Admin included, can see or change them.
+
+function vehicleNotFound(): RefuelingsError {
+    return new RefuelingsError(RefuelingsErrorCode.VEHICLE_NOT_FOUND);
+}
+
+function refuelingNotFound(): RefuelingsError {
+    return new RefuelingsError(RefuelingsErrorCode.REFUELING_NOT_FOUND);
+}
 
 /** One row of the Tankovanie list. Amounts are decimal strings with a dot (`40.500`, `65.20`), never floats. */
 export type RefuelingListItem = {
@@ -40,9 +48,7 @@ export type RefuelingsPage = { items: RefuelingListItem[]; total: number };
 /** One page of a Vehicle's Refuelings, newest first, of every Fuel or of one. */
 export async function listRefuelings(actor: SessionUser, request: RefuelingsPageRequest): Promise<RefuelingsPage> {
     const { vehicleId, page, pageSize, fuel } = request;
-    if (!(await db.vehicle.findFirst({ where: { id: vehicleId, userId: actor.id }, select: { id: true } }))) {
-        throw new RefuelingsError(RefuelingsErrorCode.VEHICLE_NOT_FOUND);
-    }
+    await findOwnVehicleOrThrow(db, actor, vehicleId, { id: true }, vehicleNotFound);
     const where: Prisma.RefuelingWhereInput = { vehicleId, ...(fuel === null ? {} : { fuel }) };
     const [total, rows, stretchRefuelings] = await db.$transaction([
         db.refueling.count({ where }),
@@ -105,13 +111,7 @@ export type VehicleFigures = {
 
 /** The Consumption of each Fuel and the Cost per 100 km of one of the User's Vehicles over a date range. */
 export async function vehicleFigures(actor: SessionUser, vehicleId: string, range: DateRange): Promise<VehicleFigures> {
-    const vehicle = await db.vehicle.findFirst({
-        where: { id: vehicleId, userId: actor.id },
-        select: { _count: { select: { fuels: true } } }
-    });
-    if (!vehicle) {
-        throw new RefuelingsError(RefuelingsErrorCode.VEHICLE_NOT_FOUND);
-    }
+    const vehicle = await findOwnVehicleOrThrow(db, actor, vehicleId, { _count: { select: { fuels: true } } }, vehicleNotFound);
     const rows = await db.refueling.findMany({
         where: { vehicleId },
         select: { id: true, fuel: true, amount: true, totalCost: true, odometer: true, dateTime: true, fullTank: true, missed: true }
@@ -169,9 +169,7 @@ async function checkRefueling(tx: Prisma.TransactionClient, vehicleId: string, i
 /** Records a Refueling for one of the User's Vehicles. */
 export async function createRefueling(actor: SessionUser, vehicleId: string, input: RefuelingInput, now: string): Promise<{ id: string }> {
     return db.$transaction(async (tx) => {
-        if (!(await lockOwnVehicle(tx, actor, vehicleId))) {
-            throw new RefuelingsError(RefuelingsErrorCode.VEHICLE_NOT_FOUND);
-        }
+        await lockOwnVehicleOrThrow(tx, actor, vehicleId, vehicleNotFound);
         await checkRefueling(tx, vehicleId, input, null);
         return tx.refueling.create({
             data: { ...refuelingData(input), vehicleId, createdAt: toDbDateTime(now), updatedAt: toDbDateTime(now) },
@@ -183,33 +181,31 @@ export async function createRefueling(actor: SessionUser, vehicleId: string, inp
 /** Replaces the values of one of the User's Refuelings, with the same checks as a new one. Its Vehicle stays the same. */
 export async function updateRefueling(actor: SessionUser, refuelingId: string, input: RefuelingInput, now: string): Promise<void> {
     const existing = await db.refueling.findFirst({
-        where: { id: refuelingId, vehicle: { userId: actor.id } },
+        where: { id: refuelingId, ...ofOwnVehicle(actor) },
         select: { vehicleId: true }
     });
     if (!existing) {
-        throw new RefuelingsError(RefuelingsErrorCode.REFUELING_NOT_FOUND);
+        throw refuelingNotFound();
     }
     const { vehicleId } = existing;
     await db.$transaction(async (tx) => {
         // The Vehicle, and with it the Refueling, may have been deleted since it was read.
-        if (!(await lockOwnVehicle(tx, actor, vehicleId))) {
-            throw new RefuelingsError(RefuelingsErrorCode.REFUELING_NOT_FOUND);
-        }
+        await lockOwnVehicleOrThrow(tx, actor, vehicleId, refuelingNotFound);
         await checkRefueling(tx, vehicleId, input, refuelingId);
         const { count } = await tx.refueling.updateMany({
             where: { id: refuelingId, vehicleId },
             data: { ...refuelingData(input), updatedAt: toDbDateTime(now) }
         });
         if (count === 0) {
-            throw new RefuelingsError(RefuelingsErrorCode.REFUELING_NOT_FOUND);
+            throw refuelingNotFound();
         }
     });
 }
 
 /** Deletes one of the User's Refuelings. Deleting a record cannot break the odometer history, so nothing is checked. */
 export async function deleteRefueling(actor: SessionUser, refuelingId: string): Promise<void> {
-    const { count } = await db.refueling.deleteMany({ where: { id: refuelingId, vehicle: { userId: actor.id } } });
+    const { count } = await db.refueling.deleteMany({ where: { id: refuelingId, ...ofOwnVehicle(actor) } });
     if (count === 0) {
-        throw new RefuelingsError(RefuelingsErrorCode.REFUELING_NOT_FOUND);
+        throw refuelingNotFound();
     }
 }
