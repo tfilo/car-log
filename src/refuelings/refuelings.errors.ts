@@ -1,3 +1,4 @@
+import { DomainError } from '../domain-error';
 import type { OdometerRecord } from '../odometer/odometer-record';
 
 /** Why an operation on Refuelings was refused. Each code has a Slovak message under `refuelings.errors` in the translations. */
@@ -21,14 +22,11 @@ export const RefuelingsErrorCode = {
 export type RefuelingsErrorCode = (typeof RefuelingsErrorCode)[keyof typeof RefuelingsErrorCode];
 
 /** A typed domain error thrown by the Refueling services. An odometer refusal names the record it conflicts with. */
-export class RefuelingsError extends Error {
-    readonly code: RefuelingsErrorCode;
+export class RefuelingsError extends DomainError<RefuelingsErrorCode> {
     readonly conflict: OdometerRecord | undefined;
 
     constructor(code: RefuelingsErrorCode, conflict?: OdometerRecord) {
         super(code);
-        this.name = 'RefuelingsError';
-        this.code = code;
         this.conflict = conflict;
     }
 }

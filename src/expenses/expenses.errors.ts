@@ -1,3 +1,4 @@
+import { DomainError } from '../domain-error';
 import type { OdometerRecord } from '../odometer/odometer-record';
 
 /** Why an operation on Expenses was refused. Each code has a Slovak message under `expenses.errors` in the translations. */
@@ -21,14 +22,11 @@ export const ExpensesErrorCode = {
 export type ExpensesErrorCode = (typeof ExpensesErrorCode)[keyof typeof ExpensesErrorCode];
 
 /** A typed domain error thrown by the Expense services. An odometer refusal names the record it conflicts with. */
-export class ExpensesError extends Error {
-    readonly code: ExpensesErrorCode;
+export class ExpensesError extends DomainError<ExpensesErrorCode> {
     readonly conflict: OdometerRecord | undefined;
 
     constructor(code: ExpensesErrorCode, conflict?: OdometerRecord) {
         super(code);
-        this.name = 'ExpensesError';
-        this.code = code;
         this.conflict = conflict;
     }
 }

@@ -1,7 +1,5 @@
-import type { UNEXPECTED } from '../run-action';
+import { errorKeyFor } from '../error-key';
 import type { ProfileErrorCode } from './profile.errors';
 
 /** The translation key of a refused or failed change on the Profile page. */
-export function profileErrorKey(error: ProfileErrorCode | typeof UNEXPECTED): string {
-    return `profile.errors.${error}`;
-}
+export const profileErrorKey = errorKeyFor<ProfileErrorCode>('profile');

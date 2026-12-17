@@ -1,3 +1,5 @@
+import { DomainError } from '../domain-error';
+
 /** Why a change on the Profile page was refused. Each code has a Slovak message under `profile.errors` in the translations. */
 export const ProfileErrorCode = {
     /** The request has no session of an Active User, or the User changed meanwhile so the change no longer applies. */
@@ -16,15 +18,7 @@ export const ProfileErrorCode = {
 export type ProfileErrorCode = (typeof ProfileErrorCode)[keyof typeof ProfileErrorCode];
 
 /** A typed domain error thrown by the Profile services. */
-export class ProfileError extends Error {
-    readonly code: ProfileErrorCode;
-
-    constructor(code: ProfileErrorCode) {
-        super(code);
-        this.name = 'ProfileError';
-        this.code = code;
-    }
-}
+export class ProfileError extends DomainError<ProfileErrorCode> {}
 
 export function isProfileError(error: unknown): error is ProfileError {
     return error instanceof ProfileError;
