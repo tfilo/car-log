@@ -1,8 +1,9 @@
 // Validation shared by the Používatelia page (browser) and the users server functions.
 // Messages are looked up when a value is validated, so they always follow the current language.
 import { z } from 'zod';
-import { emailSchema, translated, usernameSchema } from '../auth/auth.schema';
+import { emailSchema, usernameSchema } from '../auth/auth.schema';
 import { Role } from '../generated/prisma/enums';
+import { translated } from '../validation';
 
 /** Names the User an Admin acts on. */
 export const userIdSchema = z.object({ userId: z.uuid({ error: translated('validation.userId.invalid') }) });

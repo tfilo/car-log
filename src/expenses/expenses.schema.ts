@@ -1,9 +1,9 @@
 // Validation shared by the Výdavky page (browser) and the Expense server functions.
 // Messages are looked up when a value is validated, so they always follow the current language.
 import { z } from 'zod';
-import { translated } from '../auth/auth.schema';
 import { costSchema, dateTimeSchema, optionalOdometerSchema } from '../record-input.schema';
 import { vehicleIdSchema } from '../vehicles/vehicles.schema';
+import { translated } from '../validation';
 
 /** Names one of the User's Expenses. */
 export const expenseIdSchema = z.object({ expenseId: z.uuid({ error: translated('validation.expense.id.invalid') }) });

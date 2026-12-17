@@ -1,9 +1,9 @@
 // Validation shared by the Štatistiky page (browser) and the statistics server function.
 // Messages are looked up when a value is validated, so they always follow the current language.
 import { z } from 'zod';
-import { translated } from '../auth/auth.schema';
 import { isCalendarDate } from '../calendar-date';
 import { vehicleIdSchema } from '../vehicles/vehicles.schema';
+import { translated } from '../validation';
 import { RangePreset } from './statistics-range';
 
 /** A calendar date `YYYY-MM-DD`, as the `date` mode of `DateTimeInput` stores it (ADR-0001). */

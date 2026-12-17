@@ -1,8 +1,8 @@
 // Validation shared by the Categories section of the vehicle edit page (browser) and the Category server functions.
 // Messages are looked up when a value is validated, so they always follow the current language.
 import { z } from 'zod';
-import { translated } from '../auth/auth.schema';
 import { vehicleIdSchema } from '../vehicles/vehicles.schema';
+import { translated } from '../validation';
 
 /** Names one of the User's Categories. */
 export const categoryIdSchema = z.object({ categoryId: z.uuid({ error: translated('validation.category.id.invalid') }) });

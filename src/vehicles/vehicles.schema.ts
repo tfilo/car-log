@@ -1,9 +1,9 @@
 // Validation shared by the Vozidlá pages (browser) and the vehicle server functions.
 // Messages are looked up when a value is validated, so they always follow the current language.
 import { z } from 'zod';
-import { translated } from '../auth/auth.schema';
 import { isCalendarDate } from '../calendar-date';
 import { Fuel } from '../generated/prisma/enums';
+import { translated } from '../validation';
 
 /** Names one of the User's Vehicles. */
 export const vehicleIdSchema = z.object({ vehicleId: z.uuid({ error: translated('validation.vehicleId.invalid') }) });
