@@ -8,6 +8,7 @@ import { ChoiceSelect } from '../../components/choice-select';
 import { DeleteButton } from '../../components/delete-button';
 import { showOutcome } from '../../components/toast';
 import { MobileRow } from '../../components/mobile-row';
+import { NUMBER_COLUMN, PAGE_SIZE, useRecordList } from '../../components/use-record-list';
 import type { Fuel } from '../../generated/prisma/enums';
 import { RefuelingFormModal } from '../../refuelings/refueling-form-modal';
 import { refuelingsErrorMessage } from '../../refuelings/refuelings-error-message';
@@ -15,7 +16,6 @@ import { formatCost, formatDateTime, formatOdometer } from '../../format';
 import { formatAmount, formatConsumption, formatUnitPrice } from '../../refuelings/refuelings-format';
 import { deleteRefuelingFn, listRefuelingsFn } from '../../refuelings/refuelings.functions';
 import type { RefuelingListItem } from '../../refuelings/refuelings.server';
-import { runAction } from '../../run-action';
 import { NoVehicles } from '../../vehicles/no-vehicles';
 import { loadSelectableVehicles } from '../../vehicles/selected-vehicle';
 import { VehicleSelector } from '../../vehicles/vehicle-selector';
@@ -39,17 +39,8 @@ export const Route = createFileRoute('/_authenticated/refuelings')({
     component: RefuelingsPage
 });
 
-/** Rows on one page of the list. */
-const PAGE_SIZE = 20;
-
-/** Columns of numbers align to the right and keep each value, with its unit, on one line. */
-const NUMBER_COLUMN = 'text-right whitespace-nowrap';
-
 /** The Fuel filter's value for Refuelings of every Fuel. */
 const ALL_FUELS = 'ALL';
-
-/** The open Refueling form: adding a new Refueling, or editing a stored one. */
-type OpenForm = { kind: 'add' } | { kind: 'edit'; refueling: RefuelingListItem };
 
 function RefuelingsPage() {
     const { t } = useTranslation();
@@ -98,47 +89,19 @@ function VehicleRefuelings({
     const { t } = useTranslation();
     const navigate = Route.useNavigate();
     const [fuel, setFuel] = useState<Fuel | null>(null);
-    const [openForm, setOpenForm] = useState<OpenForm | null>(startAdding ? { kind: 'add' } : null);
-    const closeForm = () => {
-        setOpenForm(null);
-        // The URL stops asking for the add form, so going back or reloading does not open it again.
-        if (startAdding) {
-            void navigate({ search: { vehicleId: vehicle.id }, replace: true });
-        }
-    };
-    const [deleting, setDeleting] = useState<RefuelingListItem | null>(null);
-    const [total, setTotal] = useState<number | null>(null);
-    // Raised after every change, so the list loads again from its first page.
-    const [listReloads, setListReloads] = useState(0);
-    const reloadList = () => setListReloads((count) => count + 1);
-
-    const fetchPage = useCallback(
-        async (page: number, pageSize: number) => {
-            const outcome = await runAction(() => listRefuelingsFn({ data: { vehicleId: vehicle.id, page, pageSize, fuel } }));
-            if (!outcome.ok) {
-                showOutcome('refuelings', { kind: 'error', message: refuelingsErrorMessage(t, outcome.error) });
-                // The Table then offers to try again.
-                throw new Error(outcome.error);
-            }
-            setTotal(outcome.value.total);
-            return { data: outcome.value.items, page, pageSize, totalRecords: outcome.value.total };
-        },
-        // `listReloads` is read only to load the list again after a change.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [vehicle.id, fuel, listReloads, t]
+    const loadPage = useCallback(
+        (page: number, pageSize: number) => listRefuelingsFn({ data: { vehicleId: vehicle.id, page, pageSize, fuel } }),
+        [vehicle.id, fuel]
     );
-
-    const remove = async (refueling: RefuelingListItem) => {
-        const outcome = await runAction(() => deleteRefuelingFn({ data: { refuelingId: refueling.id } }));
-        showOutcome(
-            'refuelings',
-            outcome.ok
-                ? { kind: 'success', message: t('refuelings.deleted', { dateTime: formatDateTime(refueling.dateTime) }) }
-                : { kind: 'error', message: refuelingsErrorMessage(t, outcome.error) }
-        );
-        // Also after a refusal: the Refueling was most likely deleted elsewhere.
-        reloadList();
-    };
+    const { total, fetchPage, reloadList, openForm, setOpenForm, closeForm, deleting, setDeleting, confirmDelete } = useRecordList({
+        page: 'refuelings',
+        loadPage,
+        deleteItem: (refueling: RefuelingListItem) => deleteRefuelingFn({ data: { refuelingId: refueling.id } }),
+        errorMessage: refuelingsErrorMessage,
+        deletedMessage: (refueling) => t('refuelings.deleted', { dateTime: formatDateTime(refueling.dateTime) }),
+        startAdding,
+        stopAdding: () => void navigate({ search: { vehicleId: vehicle.id }, replace: true })
+    });
 
     const hasSeveralFuels = vehicle.fuels.length > 1;
     // On a Vehicle with several Fuels, Consumption is only an estimate.
@@ -255,7 +218,7 @@ function VehicleRefuelings({
                     onFetch={fetchPage}
                     pageSize={PAGE_SIZE}
                     onRowClick={(row) => {
-                        setOpenForm({ kind: 'edit', refueling: row });
+                        setOpenForm({ kind: 'edit', item: row });
                     }}
                     renderMobileRow={(row) => (
                         <MobileRow
@@ -297,7 +260,7 @@ function VehicleRefuelings({
                 <RefuelingFormModal
                     vehicleId={vehicle.id}
                     fuels={vehicle.fuels}
-                    refueling={openForm.kind === 'edit' ? openForm.refueling : null}
+                    refueling={openForm.kind === 'edit' ? openForm.item : null}
                     onCancel={closeForm}
                     onSaved={async () => {
                         closeForm();
@@ -316,13 +279,7 @@ function VehicleRefuelings({
                 title={t('refuelings.deleteModal.title')}
                 body={t('refuelings.deleteModal.body', { dateTime: deleting ? formatDateTime(deleting.dateTime) : '' })}
                 confirmLabel={t('refuelings.deleteModal.confirm')}
-                onClose={async (confirm) => {
-                    const refueling = deleting;
-                    setDeleting(null);
-                    if (confirm && refueling) {
-                        await remove(refueling);
-                    }
-                }}
+                onClose={confirmDelete}
             />
         </>
     );

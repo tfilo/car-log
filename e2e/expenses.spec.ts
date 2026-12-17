@@ -37,6 +37,10 @@ test('a User creates a Category on the Vehicle, adds an Expense in it, and finds
     await page.getByTestId('category-modal_confirm').click();
     await expect(latestToast(page, 'categories-notice')).toHaveText('Kategória STK bola pridaná.');
     await expect(page.getByTestId('categories-table')).toContainText('STK');
+    await page.getByTestId('categories-add').click();
+    await page.getByTestId('category-name').fill('Umytie');
+    await page.getByTestId('category-modal_confirm').click();
+    await expect(latestToast(page, 'categories-notice')).toHaveText('Kategória Umytie bola pridaná.');
 
     await page.goBack();
     await expect(page.getByTestId('expenses-add')).toBeVisible();
@@ -54,6 +58,16 @@ test('a User creates a Category on the Vehicle, adds an Expense in it, and finds
     await expect(row).toContainText('STK');
     await expect(row).toContainText('45,50 €');
     await expect(row).toContainText('50 120 km');
+    await expect(row).toContainText('Emisná kontrola');
+    await expect(page.getByTestId('expenses-empty')).toHaveCount(0);
+
+    // Filtered by the other Category, the list loads again and has nothing to show; the Expense returns with its own.
+    await page.getByTestId('expenses-category-filter').click();
+    await page.getByRole('option', { name: 'Umytie' }).click();
+    await expect(page.getByTestId('expenses-empty')).toBeVisible();
+    await expect(page.getByTestId('expenses-table')).toBeHidden();
+    await page.getByTestId('expenses-category-filter').click();
+    await page.getByRole('option', { name: 'STK' }).click();
     await expect(row).toContainText('Emisná kontrola');
     await expect(page.getByTestId('expenses-empty')).toHaveCount(0);
 

@@ -11,6 +11,7 @@ import { ChoiceSelect } from '../../components/choice-select';
 import { DeleteButton } from '../../components/delete-button';
 import { showOutcome } from '../../components/toast';
 import { MobileRow } from '../../components/mobile-row';
+import { NUMBER_COLUMN, PAGE_SIZE, useRecordList } from '../../components/use-record-list';
 import { ExpenseFormModal } from '../../expenses/expense-form-modal';
 import { expensesErrorMessage } from '../../expenses/expenses-error-message';
 import { deleteExpenseFn, listExpensesFn } from '../../expenses/expenses.functions';
@@ -46,17 +47,8 @@ export const Route = createFileRoute('/_authenticated/expenses')({
     component: ExpensesPage
 });
 
-/** Rows on one page of the list. */
-const PAGE_SIZE = 20;
-
-/** Columns of numbers align to the right and keep each value, with its unit, on one line. */
-const NUMBER_COLUMN = 'text-right whitespace-nowrap';
-
 /** The Category filter's value for Expenses of every Category. */
 const ALL_CATEGORIES = 'ALL';
-
-/** The open Expense form: adding a new Expense, or editing a stored one. */
-type OpenForm = { kind: 'add' } | { kind: 'edit'; expense: ExpenseListItem };
 
 function ExpensesPage() {
     const { t } = useTranslation();
@@ -118,47 +110,19 @@ function VehicleExpenses({
     const router = useRouter();
     const navigate = Route.useNavigate();
     const [categoryId, setCategoryId] = useState<string | null>(null);
-    const [openForm, setOpenForm] = useState<OpenForm | null>(startAdding && categories.length > 0 ? { kind: 'add' } : null);
-    const closeForm = () => {
-        setOpenForm(null);
-        // The URL stops asking for the add form, so going back or reloading does not open it again.
-        if (startAdding) {
-            void navigate({ search: { vehicleId: vehicle.id }, replace: true });
-        }
-    };
-    const [deleting, setDeleting] = useState<ExpenseListItem | null>(null);
-    const [total, setTotal] = useState<number | null>(null);
-    // Raised after every change, so the list loads again from its first page.
-    const [listReloads, setListReloads] = useState(0);
-    const reloadList = () => setListReloads((count) => count + 1);
-
-    const fetchPage = useCallback(
-        async (page: number, pageSize: number) => {
-            const outcome = await runAction(() => listExpensesFn({ data: { vehicleId: vehicle.id, page, pageSize, categoryId } }));
-            if (!outcome.ok) {
-                showOutcome('expenses', { kind: 'error', message: expensesErrorMessage(t, outcome.error) });
-                // The Table then offers to try again.
-                throw new Error(outcome.error);
-            }
-            setTotal(outcome.value.total);
-            return { data: outcome.value.items, page, pageSize, totalRecords: outcome.value.total };
-        },
-        // `listReloads` is read only to load the list again after a change.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [vehicle.id, categoryId, listReloads, t]
+    const loadPage = useCallback(
+        (page: number, pageSize: number) => listExpensesFn({ data: { vehicleId: vehicle.id, page, pageSize, categoryId } }),
+        [vehicle.id, categoryId]
     );
-
-    const remove = async (expense: ExpenseListItem) => {
-        const outcome = await runAction(() => deleteExpenseFn({ data: { expenseId: expense.id } }));
-        showOutcome(
-            'expenses',
-            outcome.ok
-                ? { kind: 'success', message: t('expenses.deleted', { dateTime: formatDateTime(expense.dateTime) }) }
-                : { kind: 'error', message: expensesErrorMessage(t, outcome.error) }
-        );
-        // Also after a refusal: the Expense was most likely deleted elsewhere.
-        reloadList();
-    };
+    const { total, fetchPage, reloadList, openForm, setOpenForm, closeForm, deleting, setDeleting, confirmDelete } = useRecordList({
+        page: 'expenses',
+        loadPage,
+        deleteItem: (expense: ExpenseListItem) => deleteExpenseFn({ data: { expenseId: expense.id } }),
+        errorMessage: expensesErrorMessage,
+        deletedMessage: (expense) => t('expenses.deleted', { dateTime: formatDateTime(expense.dateTime) }),
+        startAdding: startAdding && categories.length > 0,
+        stopAdding: () => void navigate({ search: { vehicleId: vehicle.id }, replace: true })
+    });
 
     const hasCategories = categories.length > 0;
     const hasSeveralCategories = categories.length > 1;
@@ -249,7 +213,7 @@ function VehicleExpenses({
                     onFetch={fetchPage}
                     pageSize={PAGE_SIZE}
                     onRowClick={(row) => {
-                        setOpenForm({ kind: 'edit', expense: row });
+                        setOpenForm({ kind: 'edit', item: row });
                     }}
                     renderMobileRow={(row) => (
                         <MobileRow
@@ -282,7 +246,7 @@ function VehicleExpenses({
                     categories={categories}
                     // A new Expense starts in the Category the list is filtered by, if any.
                     defaultCategoryId={categoryId ?? categories[0].id}
-                    expense={openForm.kind === 'edit' ? openForm.expense : null}
+                    expense={openForm.kind === 'edit' ? openForm.item : null}
                     onCancel={closeForm}
                     onSaved={async () => {
                         closeForm();
@@ -301,13 +265,7 @@ function VehicleExpenses({
                 title={t('expenses.deleteModal.title')}
                 body={t('expenses.deleteModal.body', { dateTime: deleting ? formatDateTime(deleting.dateTime) : '' })}
                 confirmLabel={t('expenses.deleteModal.confirm')}
-                onClose={async (confirm) => {
-                    const expense = deleting;
-                    setDeleting(null);
-                    if (confirm && expense) {
-                        await remove(expense);
-                    }
-                }}
+                onClose={confirmDelete}
             />
         </>
     );
