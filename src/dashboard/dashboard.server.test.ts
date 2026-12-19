@@ -24,7 +24,7 @@ async function addRefueling(owner: SessionUser, vehicleId: string, dateTime: str
     await createRefueling(
         owner,
         vehicleId,
-        { fuel: Fuel.PETROL, amount: '40', totalCost, odometer, dateTime, fullTank: true, missed: false },
+        { fuel: Fuel.PETROL, amount: '40', totalCost, odometer, dateTime, fullTank: true, missed: false, location: null },
         NOW
     );
 }

@@ -11,7 +11,7 @@ import { deleteVehicle, getVehicle, updateVehicle } from '../vehicles/vehicles.s
 import type { VehicleInput } from '../vehicles/vehicles.schema';
 import { RefuelingsErrorCode } from './refuelings.errors';
 import type { RefuelingInput } from './refuelings.schema';
-import { createRefueling, deleteRefueling, listRefuelings, updateRefueling } from './refuelings.server';
+import { createRefueling, deleteRefueling, latestLocation, listRefuelings, updateRefueling } from './refuelings.server';
 
 const NOW = '2026-12-12T10:00:00';
 const LATER = '2026-12-13T08:30:00';
@@ -37,6 +37,7 @@ function refueling(change: Partial<RefuelingInput> = {}): RefuelingInput {
         dateTime: '2026-03-01T14:05:00',
         fullTank: true,
         missed: false,
+        location: null,
         ...change
     };
 }
@@ -368,13 +369,15 @@ describe('updateRefueling and deleteRefueling', () => {
             odometer: 50200,
             dateTime: '2026-03-02T07:00:00',
             fullTank: false,
-            missed: true
+            missed: true,
+            location: { latitude: 48.716386, longitude: 21.261075 }
         });
 
         await updateRefueling(jana, id, changed, LATER);
 
+        const { location, ...values } = changed;
         expect((await listAll(jana, vehicleId)).items).toEqual([
-            { ...changed, id, amount: '30.125', totalCost: '25.00', unitPrice: '0.830' }
+            { ...values, ...location, id, amount: '30.125', totalCost: '25.00', unitPrice: '0.830' }
         ]);
         expect(await db.refueling.findUnique({ where: { id }, select: { createdAt: true, updatedAt: true } })).toEqual({
             createdAt: toDbDateTime(NOW),
@@ -498,6 +501,80 @@ describe.each([
         expectSucceededOrRefused(edited, RefuelingsErrorCode.REFUELING_NOT_FOUND);
         expect(deleted).toMatchObject({ status: 'fulfilled' });
         expect(await db.refueling.count()).toBe(0);
+    });
+});
+
+describe('Location', () => {
+    const BRATISLAVA = { latitude: 48.148598, longitude: 17.107748 };
+    const KOSICE = { latitude: 48.716386, longitude: 21.261075 };
+
+    /** The Location of each listed Refueling, newest first. */
+    async function listedLocations(owner: SessionUser, vehicleId: string) {
+        return (await listAll(owner, vehicleId)).items.map(({ latitude, longitude }) => ({ latitude, longitude }));
+    }
+
+    it('stores a Location, rounded to 6 decimals, and a Refueling without one', async () => {
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createOctavia(jana);
+
+        await createRefueling(jana, vehicleId, refueling({ location: { latitude: 48.1485984999, longitude: -17.1077485001 } }), NOW);
+        await createRefueling(jana, vehicleId, refueling({ dateTime: '2026-03-02T08:00:00', odometer: 50500 }), NOW);
+
+        expect(await listedLocations(jana, vehicleId)).toEqual([
+            { latitude: undefined, longitude: undefined },
+            { latitude: 48.148598, longitude: -17.107749 }
+        ]);
+    });
+
+    it('replaces a Location on edit, keeps it when the edit sends it back, and removes it when the edit sends none', async () => {
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createOctavia(jana);
+        const { id } = await createRefueling(jana, vehicleId, refueling({ location: BRATISLAVA }), NOW);
+
+        await updateRefueling(jana, id, refueling({ amount: '41', location: BRATISLAVA }), LATER);
+        expect(await listedLocations(jana, vehicleId)).toEqual([BRATISLAVA]);
+
+        await updateRefueling(jana, id, refueling({ location: KOSICE }), LATER);
+        expect(await listedLocations(jana, vehicleId)).toEqual([KOSICE]);
+
+        await updateRefueling(jana, id, refueling({ location: null }), LATER);
+        expect(await listedLocations(jana, vehicleId)).toEqual([{ latitude: undefined, longitude: undefined }]);
+    });
+
+    it("gives the Location of the Vehicle's latest Refueling that has one", async () => {
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createOctavia(jana);
+        expect(await latestLocation(jana, vehicleId)).toBeNull();
+
+        await createRefueling(jana, vehicleId, refueling({ dateTime: '2026-03-01T08:00:00', odometer: 50000, location: KOSICE }), NOW);
+        await createRefueling(jana, vehicleId, refueling({ dateTime: '2026-02-01T08:00:00', odometer: 49000, location: BRATISLAVA }), NOW);
+        await createRefueling(jana, vehicleId, refueling({ dateTime: '2026-04-01T08:00:00', odometer: 51000, location: null }), NOW);
+
+        expect(await latestLocation(jana, vehicleId)).toEqual(KOSICE);
+    });
+
+    it("treats another User's Vehicle as if it did not exist", async () => {
+        const jana = await createTestUser('jana', NOW);
+        const peter = await createTestUser('peter', NOW);
+        const vehicleId = await createOctavia(jana);
+        await createRefueling(jana, vehicleId, refueling({ location: BRATISLAVA }), NOW);
+
+        await expect(latestLocation(peter, vehicleId)).rejects.toMatchObject({ code: RefuelingsErrorCode.VEHICLE_NOT_FOUND });
+        await expect(latestLocation(jana, MISSING_ID)).rejects.toMatchObject({ code: RefuelingsErrorCode.VEHICLE_NOT_FOUND });
+    });
+
+    it('cannot store only one half of a Location, nor one off the map', async () => {
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createOctavia(jana);
+        const { id } = await createRefueling(jana, vehicleId, refueling(), NOW);
+
+        await expect(db.refueling.update({ where: { id }, data: { latitude: 48 } })).rejects.toThrow(/Refueling_location_check/);
+        await expect(db.refueling.update({ where: { id }, data: { latitude: 91, longitude: 17 } })).rejects.toThrow(
+            /Refueling_location_check|out of range|overflow/
+        );
+        await expect(db.refueling.update({ where: { id }, data: { latitude: 48, longitude: 180.5 } })).rejects.toThrow(
+            /Refueling_location_check/
+        );
     });
 });
 

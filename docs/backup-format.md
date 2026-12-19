@@ -115,15 +115,16 @@ Every field is required. A field that may be empty takes `null`; it may not be l
 
 ### Refueling
 
-| Field       | Value                                                                                 |
-| ----------- | ------------------------------------------------------------------------------------- |
-| `fuel`      | One of the Vehicle's `fuels`.                                                         |
-| `amount`    | A decimal string, more than 0 and up to `99999.999`, with up to 3 decimals.           |
-| `totalCost` | A decimal string, EUR, from `0` up to `99999999.99`, with up to 2 decimals.           |
-| `odometer`  | An integer, whole km, from 0 to 9 999 999.                                            |
-| `dateTime`  | A real wall-clock date and time `YYYY-MM-DDTHH:mm:ss`.                                |
-| `fullTank`  | `true` when the tank was filled up, or the battery charged to its usual target level. |
-| `missed`    | `true` when at least one earlier Refueling was not recorded.                          |
+| Field       | Value                                                                                                                                                                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fuel`      | One of the Vehicle's `fuels`.                                                                                                                                                                                                                           |
+| `amount`    | A decimal string, more than 0 and up to `99999.999`, with up to 3 decimals.                                                                                                                                                                             |
+| `totalCost` | A decimal string, EUR, from `0` up to `99999999.99`, with up to 2 decimals.                                                                                                                                                                             |
+| `odometer`  | An integer, whole km, from 0 to 9 999 999.                                                                                                                                                                                                              |
+| `dateTime`  | A real wall-clock date and time `YYYY-MM-DDTHH:mm:ss`.                                                                                                                                                                                                  |
+| `fullTank`  | `true` when the tank was filled up, or the battery charged to its usual target level.                                                                                                                                                                   |
+| `missed`    | `true` when at least one earlier Refueling was not recorded.                                                                                                                                                                                            |
+| `location`  | Optional. Where the Refueling happened, `{ "latitude": 48.148598, "longitude": 17.107748 }` in degrees (WGS 84) as JSON numbers: `latitude` from -90 to 90, `longitude` from -180 to 180, stored with 6 decimals. `null` or a missing field means none. |
 
 ### Expense
 

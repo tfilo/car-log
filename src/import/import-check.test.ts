@@ -77,7 +77,8 @@ describe('checkImportFile', () => {
                         vin: null,
                         colour: null,
                         fuels: ['PETROL', 'LPG'],
-                        refuelings: [refueling()],
+                        // A file without Locations, such as one from Refueling Log, has none.
+                        refuelings: [{ ...refueling(), location: null }],
                         expenses: [expense({ description: null })]
                     }
                 ]
@@ -208,6 +209,28 @@ describe('checkImportFile', () => {
         expect(issuesOf(fileWith({ refuelings: [refueling({ odometer })] }))).toEqual([
             { ...firstRefueling, field: 'odometer', message: 'Zadajte stav tachometra ako celé číslo km od 0 do 9 999 999.' }
         ]);
+    });
+
+    it.each([
+        ['a Location', { latitude: 48.148598, longitude: 17.107748 }],
+        ['the edges of the map', { latitude: -90, longitude: 180 }],
+        ['no Location', null]
+    ])('accepts %s on a Refueling', (_, location) => {
+        const result = checkImportFile(fileWith({ refuelings: [refueling({ location })] }));
+        expect(result.ok && result.file.vehicles[0].refuelings[0].location).toEqual(location);
+    });
+
+    it.each([
+        [{ latitude: 90.5, longitude: 17 }, 'location.latitude', 'Zadajte zemepisnú šírku ako číslo od -90 do 90.'],
+        [{ latitude: -91, longitude: 17 }, 'location.latitude', 'Zadajte zemepisnú šírku ako číslo od -90 do 90.'],
+        [{ latitude: '48.1', longitude: 17 }, 'location.latitude', 'Zadajte zemepisnú šírku ako číslo od -90 do 90.'],
+        [{ latitude: 48, longitude: 180.000001 }, 'location.longitude', 'Zadajte zemepisnú dĺžku ako číslo od -180 do 180.'],
+        [{ latitude: 48, longitude: -181 }, 'location.longitude', 'Zadajte zemepisnú dĺžku ako číslo od -180 do 180.'],
+        [{ latitude: 48 }, 'location.longitude', 'Chýba povinné pole.'],
+        [{ latitude: 48, longitude: 17, altitude: 140 }, 'location', 'Neznáme polia: altitude.'],
+        ['48.1,17.1', 'location', 'Nesprávny typ hodnoty.']
+    ])('refuses the Location %j', (location, field, message) => {
+        expect(issuesOf(fileWith({ refuelings: [refueling({ location })] }))).toEqual([{ ...firstRefueling, field, message }]);
     });
 
     it('accepts an Expense without an Odometer reading, a description or a cost', () => {

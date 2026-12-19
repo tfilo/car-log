@@ -165,6 +165,9 @@ model Refueling {
   dateTime    DateTime    @db.Timestamp(0)
   fullTank    Boolean
   missed      Boolean
+  // The Location, in degrees (WGS 84): both set or both null, latitude -90 to 90, longitude -180 to 180.
+  latitude    Decimal?    @db.Decimal(8, 6)
+  longitude   Decimal?    @db.Decimal(9, 6)
   createdAt   DateTime    @db.Timestamp(0)
   updatedAt   DateTime    @db.Timestamp(0)
 

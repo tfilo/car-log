@@ -7,6 +7,7 @@ const INVALID_AMOUNT = 'Zadajte množstvo väčšie ako 0, najviac 99 999,999 s 
 const INVALID_COST = 'Zadajte sumu od 0 do 99 999 999,99 € s najviac 2 desatinnými miestami.';
 const INVALID_ODOMETER = 'Zadajte stav tachometra v celých km, najviac 9 999 999.';
 const INVALID_DATE_TIME = 'Zadajte platný dátum a čas v tvare DD.MM.RRRR HH:mm:ss.';
+const INVALID_LOCATION = 'Neplatná poloha na mape.';
 const VEHICLE_ID = '0193a5e2-7c1d-7000-8000-000000000000';
 
 const valid = {
@@ -16,7 +17,8 @@ const valid = {
     odometer: '120000',
     dateTime: '2026-03-01T14:05:00',
     fullTank: true,
-    missed: false
+    missed: false,
+    location: null
 };
 
 function issuesOf(value: unknown) {
@@ -32,7 +34,8 @@ describe('refuelingSchema', () => {
             odometer: 120000,
             dateTime: '2026-03-01T14:05:00',
             fullTank: true,
-            missed: false
+            missed: false,
+            location: null
         });
     });
 
@@ -97,6 +100,31 @@ describe('refuelingSchema', () => {
         ['no Fuel', { fuel: '' }, 'fuel', INVALID_FUEL]
     ])('rejects %s', (_, change, field, message) => {
         expect(issuesOf({ ...valid, ...change })).toEqual([{ path: [field], message }]);
+    });
+
+    it.each([
+        ['a Location', { latitude: 48.148598, longitude: 17.107748 }],
+        ['the south-west edge of the map', { latitude: -90, longitude: -180 }],
+        ['the north-east edge of the map', { latitude: 90, longitude: 180 }],
+        ['a Location with more than 6 decimals, which is rounded when stored', { latitude: 48.1485981234, longitude: 17.1077481234 }]
+    ])('accepts %s', (_, location) => {
+        expect(refuelingSchema.parse({ ...valid, location }).location).toEqual(location);
+    });
+
+    it.each([
+        ['a latitude below -90', { latitude: -90.000001, longitude: 17 }, ['location', 'latitude']],
+        ['a latitude above 90', { latitude: 90.000001, longitude: 17 }, ['location', 'latitude']],
+        ['a longitude below -180', { latitude: 48, longitude: -180.000001 }, ['location', 'longitude']],
+        ['a longitude above 180', { latitude: 48, longitude: 180.000001 }, ['location', 'longitude']],
+        ['a latitude that is not a number', { latitude: 'NaN', longitude: 17 }, ['location', 'latitude']],
+        ['a latitude of NaN', { latitude: Number.NaN, longitude: 17 }, ['location', 'latitude']],
+        ['an infinite longitude', { latitude: 48, longitude: Number.POSITIVE_INFINITY }, ['location', 'longitude']],
+        ['a latitude without a longitude', { latitude: 48 }, ['location', 'longitude']],
+        ['a longitude without a latitude', { longitude: 17 }, ['location', 'latitude']],
+        ['a Location that is not an object', '48.1,17.1', ['location']],
+        ['a Location left out instead of null', undefined, ['location']]
+    ])('rejects %s', (_, location, path) => {
+        expect(issuesOf({ ...valid, location })).toEqual([{ path, message: INVALID_LOCATION }]);
     });
 
     it('rejects a Full tank or Missed refueling mark that is not true or false', () => {

@@ -63,6 +63,10 @@ _Avoid_: Mileage, km state
 One time a **Fuel** was added to a **Vehicle**, including charging with electricity. It has the amount added, the total cost and an **Odometer reading**. Only one **Refueling** per **Vehicle**, **Fuel** and date and time.
 _Avoid_: Fill-up, charging, charge, tanking, fuel expense
 
+**Location**:
+The place where a **Refueling** happened, as a point on a map. A **Refueling** may have none. A new **Refueling** starts at the device's current position when the **User** allows it; the **User** can place, move or remove it by hand at any time, and editing a **Refueling** never changes its **Location** on its own.
+_Avoid_: GPS, position, coordinates, place
+
 **Full tank**:
 A mark on a **Refueling** meaning the tank was filled up completely, or the battery was charged to its usual target level. **Consumption** is measured only between two **Full tank** **Refuelings**.
 

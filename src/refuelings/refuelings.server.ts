@@ -7,7 +7,7 @@ import { OdometerRecordKind } from '../odometer/odometer-record';
 import { findOdometerConflict } from '../odometer/odometer-rule';
 import { changeOwnRecord, findOwnVehicleOrThrow, lockOwnVehicleOrThrow, ofOwnVehicle } from '../vehicles/vehicle-ownership.server';
 import { RefuelingsError, RefuelingsErrorCode } from './refuelings.errors';
-import type { RefuelingInput, RefuelingsPageRequest } from './refuelings.schema';
+import type { Location, RefuelingInput, RefuelingsPageRequest } from './refuelings.schema';
 import { consumptionStretches, type CalculationRefueling } from './consumption';
 import { unitPrice } from './unit-price';
 
@@ -60,6 +60,12 @@ export type RefuelingListItem = {
     fullTank: boolean;
     missed: boolean;
     /**
+     * The Location's latitude and longitude in degrees, both undefined when it has none (the Table's rows cannot hold
+     * an object or null).
+     */
+    latitude: number | undefined;
+    longitude: number | undefined;
+    /**
      * The Consumption of the stretch this Refueling ends, per 100 km in the Fuel's unit with 2 decimals, or undefined
      * when it ends no measured stretch (the Table's rows cannot hold null). Calculated, never stored.
      */
@@ -90,14 +96,16 @@ export async function listRefuelings(actor: SessionUser, request: RefuelingsPage
                 odometer: true,
                 dateTime: true,
                 fullTank: true,
-                missed: true
+                missed: true,
+                latitude: true,
+                longitude: true
             }
         }),
         // A stretch can start on an earlier page, so its Consumption needs every Refueling of the listed Fuels.
         refuelings: await refuelingsForCalculation(tx, actor, vehicleId, fuel)
     }));
     const consumption = new Map(consumptionStretches(refuelings).map((stretch) => [stretch.endId, stretch.consumption]));
-    const items = rows.map((row) => {
+    const items = rows.map(({ latitude, longitude, ...row }) => {
         const amount = row.amount.toFixed(3);
         const totalCost = row.totalCost.toFixed(2);
         const price = unitPrice(totalCost, amount);
@@ -110,15 +118,38 @@ export async function listRefuelings(actor: SessionUser, request: RefuelingsPage
             totalCost,
             unitPrice: price,
             dateTime: fromDbDateTime(row.dateTime),
+            latitude: latitude?.toNumber(),
+            longitude: longitude?.toNumber(),
             consumption: consumption.get(row.id)
         };
     });
     return { items, total };
 }
 
-/** The stored form of a Refueling's values: the same, with the date and time as Prisma writes it. */
-function refuelingData(input: RefuelingInput) {
-    return { ...input, dateTime: toDbDateTime(input.dateTime) };
+/** The Location stored in a Refueling's columns, or null when it has none. */
+export function storedLocation(latitude: Prisma.Decimal | null, longitude: Prisma.Decimal | null): Location | null {
+    return latitude === null || longitude === null ? null : { latitude: latitude.toNumber(), longitude: longitude.toNumber() };
+}
+
+/** The Location of the Vehicle's latest Refueling that has one, or null when none has. */
+export async function latestLocation(actor: SessionUser, vehicleId: string): Promise<Location | null> {
+    await findOwnVehicleOrThrow(db, actor, vehicleId, { id: true }, vehicleNotFound);
+    const row = await db.refueling.findFirst({
+        where: { vehicleId, ...ofOwnVehicle(actor), latitude: { not: null }, longitude: { not: null } },
+        orderBy: [{ dateTime: 'desc' }, { id: 'desc' }],
+        select: { latitude: true, longitude: true }
+    });
+    return row === null ? null : storedLocation(row.latitude, row.longitude);
+}
+
+/** The stored form of a Refueling's values: the date and time as Prisma writes it, and the Location in two columns. */
+export function refuelingData({ location, ...input }: RefuelingInput) {
+    return {
+        ...input,
+        dateTime: toDbDateTime(input.dateTime),
+        latitude: location?.latitude ?? null,
+        longitude: location?.longitude ?? null
+    };
 }
 
 /**

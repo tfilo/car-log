@@ -27,7 +27,8 @@ function vehicle(change: Record<string, unknown> = {}) {
                 odometer: 50120,
                 dateTime: '2026-03-01T14:05:00',
                 fullTank: true,
-                missed: false
+                missed: false,
+                location: { latitude: 48.148598, longitude: 17.107748 }
             },
             { fuel: 'LPG', amount: '30', totalCost: '24', odometer: 50120, dateTime: '2026-03-01T14:05:00', fullTank: false, missed: true }
         ],
@@ -73,7 +74,7 @@ describe('importBackup', () => {
         });
         const refuelings = await listRefuelings(jana, { vehicleId, page: 0, pageSize: 100, fuel: null });
         expect(
-            refuelings.items.map(({ fuel, amount, totalCost, unitPrice, odometer, dateTime, fullTank, missed }) => ({
+            refuelings.items.map(({ fuel, amount, totalCost, unitPrice, odometer, dateTime, fullTank, missed, latitude, longitude }) => ({
                 fuel,
                 amount,
                 totalCost,
@@ -81,7 +82,9 @@ describe('importBackup', () => {
                 odometer,
                 dateTime,
                 fullTank,
-                missed
+                missed,
+                latitude,
+                longitude
             }))
         ).toEqual([
             {
@@ -92,7 +95,9 @@ describe('importBackup', () => {
                 odometer: 50120,
                 dateTime: '2026-03-01T14:05:00',
                 fullTank: false,
-                missed: true
+                missed: true,
+                latitude: undefined,
+                longitude: undefined
             },
             {
                 fuel: Fuel.PETROL,
@@ -102,7 +107,9 @@ describe('importBackup', () => {
                 odometer: 50120,
                 dateTime: '2026-03-01T14:05:00',
                 fullTank: true,
-                missed: false
+                missed: false,
+                latitude: 48.148598,
+                longitude: 17.107748
             }
         ]);
         const expenses = await listExpenses(jana, { vehicleId, page: 0, pageSize: 100, categoryId: null });

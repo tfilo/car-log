@@ -36,7 +36,7 @@ function expense(categoryId: string, change: Partial<ExpenseInput> = {}): Expens
 
 /** A petrol Refueling at a date and time and an Odometer reading. */
 function refuelingAt(dateTime: string, odometer: number) {
-    return { fuel: Fuel.PETROL, amount: '40', totalCost: '64', odometer, dateTime, fullTank: true, missed: false };
+    return { fuel: Fuel.PETROL, amount: '40', totalCost: '64', odometer, dateTime, fullTank: true, missed: false, location: null };
 }
 
 async function listAll(owner: SessionUser, vehicleId: string, categoryId: string | null = null) {

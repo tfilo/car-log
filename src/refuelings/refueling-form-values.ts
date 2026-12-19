@@ -5,7 +5,7 @@ import type { RefuelingListItem } from './refuelings.server';
 
 /** The form of a new Refueling: the Vehicle's first Fuel, at the wall-clock `now`, with a Full tank and nothing missed. */
 export function newRefuelingFormValues(fuels: Fuel[], now: string): RefuelingFormValues {
-    return { fuel: fuels[0], amount: '', totalCost: '', odometer: '', dateTime: now, fullTank: true, missed: false };
+    return { fuel: fuels[0], amount: '', totalCost: '', odometer: '', dateTime: now, fullTank: true, missed: false, location: null };
 }
 
 /** The form values of a stored Refueling, with its numbers as the User types them (`40,5` rather than `40.500`). */
@@ -17,6 +17,10 @@ export function refuelingFormValues(refueling: RefuelingListItem): RefuelingForm
         odometer: String(refueling.odometer),
         dateTime: refueling.dateTime,
         fullTank: refueling.fullTank,
-        missed: refueling.missed
+        missed: refueling.missed,
+        location:
+            refueling.latitude === undefined || refueling.longitude === undefined
+                ? null
+                : { latitude: refueling.latitude, longitude: refueling.longitude }
     };
 }

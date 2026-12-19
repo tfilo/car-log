@@ -1,10 +1,14 @@
 import { useSelector } from '@tanstack/react-form';
 import { Column, Grid, useAppForm } from '@tfilo/tope-ui';
-import { useId } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { FormModal } from '../components/form-modal';
 import { placeRefusal } from '../form-refusal';
 import type { Fuel } from '../generated/prisma/enums';
+import { formatLocation } from '../map/location';
+import { LocationPicker } from '../map/location-picker';
+import { useCurrentLocation, type CurrentLocationStatus } from '../map/use-current-location';
 import type { OdometerRecord } from '../odometer/odometer-record';
 import { runAction } from '../run-action';
 import { FUEL_UNIT } from '../vehicles/fuel';
@@ -13,8 +17,8 @@ import { refuelingsErrorMessage } from './refuelings-error-message';
 import { refuelingFormValues, newRefuelingFormValues } from './refueling-form-values';
 import { formatUnitPrice } from './refuelings-format';
 import { RefuelingsErrorCode } from './refuelings.errors';
-import { createRefuelingFn, updateRefuelingFn } from './refuelings.functions';
-import { refuelingSchema, typedUnitPrice } from './refuelings.schema';
+import { createRefuelingFn, latestLocationFn, updateRefuelingFn } from './refuelings.functions';
+import { refuelingSchema, typedUnitPrice, type Location } from './refuelings.schema';
 import type { RefuelingListItem } from './refuelings.server';
 
 /** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
@@ -27,7 +31,9 @@ const fieldOfError = {
 
 /**
  * Adds a Refueling to a Vehicle, or edits one (`refueling`). Mount it only while it is open, so that a new Refueling
- * starts at the current date and time. The Unit price is worked out live as the User types.
+ * starts at the current date and time, and at the device's current position when the browser gives it. An edited
+ * Refueling keeps its Location until the User moves or removes the pin. The Unit price is worked out live as the User
+ * types.
  */
 export function RefuelingFormModal({
     vehicleId,
@@ -69,6 +75,15 @@ export function RefuelingFormModal({
             await onSaved();
         }
     });
+
+    // Once the User has placed, moved or removed the pin, a position the device finds later is ignored.
+    const pinTouched = useRef(false);
+    const locationStatus = useCurrentLocation(refueling === null, (location) => {
+        if (!pinTouched.current) {
+            form.setFieldValue('location', location);
+        }
+    });
+    const fallbackCenter = useLatestLocation(vehicleId);
 
     const fuel = useSelector(form.store, (state) => state.values.fuel);
     const price = useSelector(form.store, (state) => typedUnitPrice(state.values.totalCost, state.values.amount));
@@ -185,7 +200,67 @@ export function RefuelingFormModal({
                         ? t('refuelings.form.unitPriceUnknown')
                         : t('refuelings.form.unitPrice', { price: formatUnitPrice(price, fuel) })}
                 </p>
+                <Column colspan={2}>
+                    <form.Field name='location'>
+                        {(field) => (
+                            <>
+                                <LocationPicker
+                                    testId='refueling-location'
+                                    value={field.state.value}
+                                    fallbackCenter={fallbackCenter}
+                                    onPlace={(location) => {
+                                        pinTouched.current = true;
+                                        field.handleChange(location);
+                                    }}
+                                    onRemove={() => {
+                                        pinTouched.current = true;
+                                        field.handleChange(null);
+                                    }}
+                                />
+                                <p
+                                    data-testid='refueling-location-hint'
+                                    className='text-sm text-secondary'
+                                    aria-live='polite'
+                                >
+                                    {locationHint(t, field.state.value, locationStatus)}
+                                </p>
+                            </>
+                        )}
+                    </form.Field>
+                </Column>
             </Grid>
         </FormModal>
     );
+}
+
+/** What the hint under the map says: the pin's Location and how to move it, or how to place one. */
+function locationHint(t: TFunction, location: Location | null, status: CurrentLocationStatus): string {
+    if (location !== null) {
+        return t('refuelings.form.locationPlaced', { location: formatLocation(location) });
+    }
+    if (status === 'locating') {
+        return t('refuelings.form.locationLocating');
+    }
+    return t(status === 'unavailable' ? 'refuelings.form.locationUnavailable' : 'refuelings.form.locationNone');
+}
+
+/**
+ * The Location of the Vehicle's latest Refueling that has one, where the map starts when there is no pin. Until it is
+ * known, and when it cannot be loaded, the map shows all of Slovakia: nothing else depends on it, so a failure is not
+ * reported.
+ */
+function useLatestLocation(vehicleId: string): Location | null {
+    const [location, setLocation] = useState<Location | null>(null);
+    useEffect(() => {
+        let active = true;
+        void runAction(() => latestLocationFn({ data: { vehicleId } })).then((result) => {
+            if (active && result.ok) {
+                setLocation(result.value);
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, [vehicleId]);
+    return location;
 }

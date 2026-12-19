@@ -16,6 +16,20 @@ const amountSchema = typedNumber(/^\d{1,5}(\.\d{1,3})?$/, 'validation.refueling.
     { error: translated('validation.refueling.amount.invalid') }
 );
 
+const locationError = { error: translated('validation.refueling.location.invalid') };
+
+/** A Location: a point on the map, in degrees (WGS 84), latitude north and longitude east. Stored with 6 decimals. */
+export const locationSchema = z.object(
+    {
+        latitude: z.number(locationError).min(-90, locationError).max(90, locationError),
+        longitude: z.number(locationError).min(-180, locationError).max(180, locationError)
+    },
+    locationError
+);
+
+/** A Location. */
+export type Location = z.output<typeof locationSchema>;
+
 const fuelSchema = z.enum(Fuel, { error: translated('validation.vehicle.fuels.invalid') });
 
 /**
@@ -29,7 +43,9 @@ export const refuelingSchema = z.object({
     odometer: odometerSchema,
     dateTime: dateTimeSchema,
     fullTank: z.boolean(),
-    missed: z.boolean()
+    missed: z.boolean(),
+    /** The Location, or null when the Refueling has none. */
+    location: locationSchema.nullable()
 });
 
 /** A new Refueling for one of the User's Vehicles. */

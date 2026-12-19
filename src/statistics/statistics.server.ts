@@ -2,8 +2,9 @@ import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
 import { fromDbDateTime } from '../date-time.server';
 import type { Fuel } from '../generated/prisma/enums';
-import type { DateRange } from '../refuelings/consumption';
-import { refuelingsForCalculation } from '../refuelings/refuelings.server';
+import { inDateRange, type DateRange } from '../refuelings/consumption';
+import type { Location } from '../refuelings/refuelings.schema';
+import { refuelingsForCalculation, storedLocation } from '../refuelings/refuelings.server';
 import { FUELS } from '../vehicles/fuel';
 import { findOwnVehicleOrThrow, ofOwnVehicle } from '../vehicles/vehicle-ownership.server';
 import { VehiclesError, VehiclesErrorCode } from '../vehicles/vehicles.errors';
@@ -17,6 +18,19 @@ function vehicleNotFound(): VehiclesError {
     return new VehiclesError(VehiclesErrorCode.VEHICLE_NOT_FOUND);
 }
 
+/** A Refueling with a Location, as a pin on the Štatistiky map. Amounts are decimal strings with a dot. */
+export type RefuelingPin = {
+    id: string;
+    fuel: Fuel;
+    /** In the Fuel's unit, with 3 decimals. */
+    amount: string;
+    /** In EUR, with 2 decimals. */
+    totalCost: string;
+    /** Wall-clock `YYYY-MM-DDTHH:mm:ss` (ADR-0001). */
+    dateTime: string;
+    location: Location;
+};
+
 /** What Štatistiky shows for a Vehicle, and the calendar dates it covers. */
 export type VehicleStatistics = Statistics &
     DateRange & {
@@ -24,6 +38,8 @@ export type VehicleStatistics = Statistics &
         fuels: Fuel[];
         /** Whether Consumption is only an estimate, as on a Vehicle with more than one Fuel. */
         estimate: boolean;
+        /** The Refuelings in the range that have a Location, oldest first. */
+        pins: RefuelingPin[];
     };
 
 /** The statistics of one of the User's Vehicles over a range; a preset range ends on the day of the wall-clock `now`. */
@@ -34,14 +50,27 @@ export async function vehicleStatistics(
     now: string
 ): Promise<VehicleStatistics> {
     const dates = typeof range === 'string' ? presetRange(range, now) : range;
-    const { vehicle, refuelings, expenses } = await db.$transaction(async (tx) => ({
+    const { vehicle, refuelings, expenses, located } = await db.$transaction(async (tx) => ({
         vehicle: await findOwnVehicleOrThrow(tx, actor, vehicleId, { fuels: { select: { fuel: true } } }, vehicleNotFound),
         refuelings: await refuelingsForCalculation(tx, actor, vehicleId),
         expenses: await tx.expense.findMany({
             where: { vehicleId, ...ofOwnVehicle(actor) },
             select: { categoryId: true, category: { select: { name: true } }, price: true, dateTime: true }
+        }),
+        located: await tx.refueling.findMany({
+            where: { vehicleId, ...ofOwnVehicle(actor), latitude: { not: null }, longitude: { not: null } },
+            orderBy: [{ dateTime: 'asc' }, { id: 'asc' }],
+            select: { id: true, fuel: true, amount: true, totalCost: true, dateTime: true, latitude: true, longitude: true }
         })
     }));
+    const inRange = inDateRange(dates);
+    const pins = located.flatMap(({ latitude, longitude, ...row }): RefuelingPin[] => {
+        const location = storedLocation(latitude, longitude);
+        const dateTime = fromDbDateTime(row.dateTime);
+        return location !== null && inRange(dateTime)
+            ? [{ ...row, amount: row.amount.toFixed(3), totalCost: row.totalCost.toFixed(2), dateTime, location }]
+            : [];
+    });
     const statistics = calculateStatistics(
         refuelings,
         expenses.map((row) => ({
@@ -57,6 +86,7 @@ export async function vehicleStatistics(
         ...statistics,
         fuels: FUELS.filter((fuel) => fuels.includes(fuel)),
         estimate: fuels.length > 1,
+        pins,
         ...dates
     };
 }
