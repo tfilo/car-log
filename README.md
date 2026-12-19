@@ -21,7 +21,7 @@ docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --target migrate -t
 
 The images are built for the platform they are built on; add `--platform linux/arm64` (or `linux/amd64`) to build for another one.
 
-Publishing a GitHub release builds both images and pushes them to Docker Hub as `<DOCKER_USER>/car-log` and `<DOCKER_USER>/car-log-migrate`, each tagged with the release's tag and `latest` (`.github/workflows/docker.yaml`, `linux/amd64` only). The workflow needs two repository secrets: `DOCKER_USER`, the Docker Hub user, and `DOCKER_PASSWORD`, a Docker Hub access token. The same account also pulls the `dhi.io` base images. Create the `car-log` and `car-log-migrate` repositories on Docker Hub first, or let the first push create them, depending on the account's settings.
+Publishing a GitHub release builds both images and pushes them to one Docker Hub repository, `<DOCKER_USER>/car-log`: the runtime image tagged with the release's tag and `latest` (for example `1.0.0`), the migration image with the same tags ending in `-migrations` (for example `1.0.0-migrations` and `latest-migrations`) (`.github/workflows/docker.yaml`, `linux/amd64` only). The workflow needs two repository secrets: `DOCKER_USER`, the Docker Hub user, and `DOCKER_PASSWORD`, a Docker Hub access token. The same account also pulls the `dhi.io` base images. Create the `car-log` repository on Docker Hub first, or let the first push create them, depending on the account's settings.
 
 ### Health check
 
@@ -35,7 +35,7 @@ The runtime image has a built-in `HEALTHCHECK`: every 30 seconds `docker/app/hea
 - The PostgreSQL database is external: `DATABASE_URL` points at it. The stack runs no database of its own.
 - `UPLOAD_DIR` is `/data/uploads` on the `uploads` volume, so pictures survive a new image. Back that volume up together with the database.
 - The app's port is published on `127.0.0.1:3000` only, for the reverse proxy on the same host.
-- `CAR_LOG_IMAGE` and `CAR_LOG_MIGRATE_IMAGE` choose the images (default `car-log` and `car-log-migrate`), for example `<user>/car-log:v1.0.0` and `<user>/car-log-migrate:v1.0.0` from Docker Hub. Build or pull both from the same commit or release, so the migrations match the app.
+- `CAR_LOG_IMAGE` and `CAR_LOG_MIGRATE_IMAGE` choose the images (default `car-log` and `car-log-migrate`), for example `<user>/car-log:1.0.0` and `<user>/car-log:1.0.0-migrations` from Docker Hub. Build or pull both from the same commit or release, so the migrations match the app.
 
 ### Environment variables in production
 

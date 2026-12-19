@@ -1,7 +1,8 @@
 name: Docker
 
-# Publishing a GitHub release builds both production images and pushes them to Docker Hub, tagged with the
-# release's tag and `latest`. Needs the repository secrets DOCKER_USER and DOCKER_PASSWORD (a Docker Hub access token).
+# Publishing a GitHub release builds both production images and pushes them to one Docker Hub repository,
+# <DOCKER_USER>/car-log, tagged with the release's tag and `latest`; the migrate image's tags end in `-migrations`.
+# Needs the repository secrets DOCKER_USER and DOCKER_PASSWORD (a Docker Hub access token).
 on:
     release:
         types: [published]
@@ -20,9 +21,9 @@ jobs:
             matrix:
                 include:
                     - target: runtime
-                      image: car-log
+                      suffix: ''
                     - target: migrate
-                      image: car-log-migrate
+                      suffix: -migrations
         steps:
             - name: Check out
               uses: actions/checkout@v7
@@ -53,5 +54,5 @@ jobs:
                   secrets: |
                       NODE_AUTH_TOKEN=${{ secrets.GITHUB_TOKEN }}
                   tags: |
-                      ${{ secrets.DOCKER_USER }}/${{ matrix.image }}:${{ github.event.release.tag_name }}
-                      ${{ secrets.DOCKER_USER }}/${{ matrix.image }}:latest
+                      ${{ secrets.DOCKER_USER }}/car-log:${{ github.event.release.tag_name }}${{ matrix.suffix }}
+                      ${{ secrets.DOCKER_USER }}/car-log:latest${{ matrix.suffix }}
