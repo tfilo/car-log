@@ -258,7 +258,7 @@ describe('changeUsername', () => {
     });
 
     it('refuses a User who no longer exists', async () => {
-        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
+        const user = await createTestUser('jana', NOW);
         await db.user.delete({ where: { id: user.id } });
 
         await expect(changeUsername(user, { username: 'jana2' }, LATER)).rejects.toMatchObject({ code: ProfileErrorCode.UNAUTHENTICATED });
