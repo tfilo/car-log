@@ -203,7 +203,8 @@ export function RefuelingFormModal({
                 <Column colspan={2}>
                     <form.Field name='location'>
                         {(field) => (
-                            <>
+                            // The hint keeps the same gap below the map, or below the remove button, as the button has below the map.
+                            <div className='flex flex-col gap-sm'>
                                 <LocationPicker
                                     testId='refueling-location'
                                     value={field.state.value}
@@ -224,7 +225,7 @@ export function RefuelingFormModal({
                                 >
                                     {locationHint(t, field.state.value, locationStatus)}
                                 </p>
-                            </>
+                            </div>
                         )}
                     </form.Field>
                 </Column>
