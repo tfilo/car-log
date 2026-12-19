@@ -259,6 +259,20 @@ describe('checkImportFile', () => {
         ]);
     });
 
+    it('names the last of the equal lowest readings at the same date and time, Refuelings before Expenses', () => {
+        const refuelings = [refueling(), refueling({ fuel: 'LPG', odometer: 50121 })];
+        const expenses = [expense({ dateTime: '2026-03-01T14:05:00', odometer: 50120 })];
+
+        expect(issuesOf(fileWith({ refuelings, expenses }))).toEqual([
+            {
+                vehicle: 0,
+                record: { kind: 'REFUELING', index: 1 },
+                field: 'odometer',
+                message: 'Stav tachometra musí byť ≤ 50\u00a0120 km (výdavok 1.3.2026 14:05).'
+            }
+        ]);
+    });
+
     it('names the lowest reading when three records at the same date and time all have different readings', () => {
         const refuelings = [refueling({ odometer: 50122 }), refueling({ fuel: 'LPG', odometer: 50121 })];
         const expenses = [expense({ dateTime: '2026-03-01T14:05:00', odometer: 50120 })];

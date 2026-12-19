@@ -10,7 +10,7 @@ import { OdometerRecordKind, type OdometerRecord } from './odometer-record';
 export type ExcludedRecord = { kind: OdometerRecordKind; id: string };
 
 /** Leaves out the excluded record when it is of this kind. */
-function without(kind: OdometerRecordKind, exclude: ExcludedRecord | null): { id?: { not: string } } {
+function whereNotExcluded(kind: OdometerRecordKind, exclude: ExcludedRecord | null): { id?: { not: string } } {
     return exclude?.kind === kind ? { id: { not: exclude.id } } : {};
 }
 
@@ -29,8 +29,11 @@ export async function loadOdometerHistory(
 ): Promise<OdometerRecord[]> {
     const select = { dateTime: true, odometer: true } as const;
     const [refuelings, expenses] = await Promise.all([
-        tx.refueling.findMany({ where: { vehicleId, ...without(OdometerRecordKind.REFUELING, exclude) }, select }),
-        tx.expense.findMany({ where: { vehicleId, odometer: { not: null }, ...without(OdometerRecordKind.EXPENSE, exclude) }, select })
+        tx.refueling.findMany({ where: { vehicleId, ...whereNotExcluded(OdometerRecordKind.REFUELING, exclude) }, select }),
+        tx.expense.findMany({
+            where: { vehicleId, odometer: { not: null }, ...whereNotExcluded(OdometerRecordKind.EXPENSE, exclude) },
+            select
+        })
     ]);
     return [
         ...refuelings.map(({ dateTime, odometer }) => ({

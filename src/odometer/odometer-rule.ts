@@ -66,7 +66,7 @@ export type OdometerListConflict<R extends OdometerRecord> = { record: R; confli
  * Every record of a list that breaks the order of the history: what Import checks. The list is sorted by date and time,
  * then reading, keeping the given order among ties, and of a conflicting pair only the later record is blamed. Each
  * record is checked against those before it: `TOO_LOW` names the highest reading so far (among equal readings, the last
- * one), and `TOO_HIGH` the lowest reading at the same date and time (among equal readings, the first one). Returns the
+ * one), and `TOO_HIGH` the lowest reading at the same date and time (among equal readings, also the last one). Returns the
  * records in sorted order, as the caller gave them, so it can tell where each one came from.
  *
  * One sort and one pass, so it stays fast on the largest Import file.
@@ -75,21 +75,23 @@ export function odometerListConflicts<R extends OdometerRecord>(records: readonl
     const sorted = [...records].sort((a, b) => compareText(a.dateTime, b.dateTime) || a.odometer - b.odometer);
     const conflicts: OdometerListConflict<R>[] = [];
     let highest: R | undefined;
-    let firstAtSameTime: R | undefined;
+    let lowestAtSameTime: R | undefined;
     for (const record of sorted) {
-        if (firstAtSameTime?.dateTime !== record.dateTime) {
-            firstAtSameTime = undefined;
+        if (lowestAtSameTime?.dateTime !== record.dateTime) {
+            lowestAtSameTime = undefined;
         }
         // Earlier records all have a date and time at or before this one's, and only those at the same date and time can
-        // be after it too; sorted by reading, the first of them has the lowest.
-        const conflict = conflictOf(record.odometer, highest, firstAtSameTime);
+        // be after it too; sorted by reading, the first of them have the lowest.
+        const conflict = conflictOf(record.odometer, highest, lowestAtSameTime);
         if (conflict) {
             conflicts.push({ record, conflict });
         }
         if (!highest || record.odometer >= highest.odometer) {
             highest = record;
         }
-        firstAtSameTime ??= record;
+        if (!lowestAtSameTime || record.odometer === lowestAtSameTime.odometer) {
+            lowestAtSameTime = record;
+        }
     }
     return conflicts;
 }
