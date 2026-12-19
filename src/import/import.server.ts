@@ -2,6 +2,7 @@ import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
 import { toDbDate, toDbDateTime } from '../date-time.server';
 import type { Prisma } from '../generated/prisma/client';
+import { refuelingData } from '../refuelings/refuelings.server';
 import { checkImportFile } from './import-check';
 import { ImportError, ImportErrorCode } from './import.errors';
 import type { ImportVehicle } from './import.schema';
@@ -46,12 +47,7 @@ async function addVehicle(tx: Prisma.TransactionClient, actor: SessionUser, vehi
     });
     const categoryIds = new Map(categories.map(({ id, name }) => [name.toLowerCase(), id]));
     await tx.refueling.createMany({
-        data: vehicle.refuelings.map((refueling) => ({
-            ...refueling,
-            vehicleId,
-            dateTime: toDbDateTime(refueling.dateTime),
-            ...timestamps
-        }))
+        data: vehicle.refuelings.map((refueling) => ({ ...refuelingData(refueling), vehicleId, ...timestamps }))
     });
     await tx.expense.createMany({
         data: vehicle.expenses.map(({ expenseType, ...expense }) => ({

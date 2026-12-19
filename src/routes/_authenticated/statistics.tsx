@@ -7,6 +7,7 @@ import { ChoiceSelect } from '../../components/choice-select';
 import { formatCost, formatDate } from '../../format';
 import { runAction } from '../../run-action';
 import { ConsumptionChart, ExpensesByCategoryChart, MonthlyCostsChart, UnitPriceChart } from '../../statistics/statistics-charts';
+import { RefuelingsMap } from '../../statistics/refuelings-map';
 import { RangePreset } from '../../statistics/statistics-range';
 import { statisticsFn } from '../../statistics/statistics.functions';
 import {
@@ -180,6 +181,9 @@ function VehicleStatisticsView({
                     </Column>
                     <Column>
                         <MonthlyCostsChart months={statistics.months} />
+                    </Column>
+                    <Column colspan={2}>
+                        <RefuelingsMap pins={statistics.pins} />
                     </Column>
                 </Grid>
             )}

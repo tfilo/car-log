@@ -13,10 +13,42 @@ import { vehicleStatistics } from './statistics.server';
 const NOW = '2026-12-12T10:00:00';
 
 async function addRefueling(owner: SessionUser, vehicleId: string, dateTime: string, odometer: number, amount: string, totalCost: string) {
-    await createRefueling(owner, vehicleId, { fuel: Fuel.LPG, amount, totalCost, odometer, dateTime, fullTank: true, missed: false }, NOW);
+    await createRefueling(
+        owner,
+        vehicleId,
+        { fuel: Fuel.LPG, amount, totalCost, odometer, dateTime, fullTank: true, missed: false, location: null },
+        NOW
+    );
 }
 
 describe('vehicleStatistics', () => {
+    it('pins the Refuelings in the range that have a Location, oldest first', async () => {
+        const jana = await createTestUser('jana', NOW);
+        const octavia = await createTestVehicle(jana, NOW, { fuels: [Fuel.PETROL, Fuel.LPG] });
+        const BRATISLAVA = { latitude: 48.148598, longitude: 17.107748 };
+        const KOSICE = { latitude: 48.716386, longitude: 21.261075 };
+        const add = (dateTime: string, odometer: number, fuel: Fuel, location: typeof BRATISLAVA | null) =>
+            createRefueling(
+                jana,
+                octavia,
+                { fuel, amount: '40.5', totalCost: '50', odometer, dateTime, fullTank: true, missed: false, location },
+                NOW
+            );
+        // Before the range, inside it without a Location, inside it with one, and after it.
+        await add('2026-02-28T23:59:59', 10_000, Fuel.PETROL, BRATISLAVA);
+        await add('2026-03-05T08:00:00', 10_200, Fuel.PETROL, null);
+        const { id: lpg } = await add('2026-03-20T08:00:00', 10_400, Fuel.LPG, KOSICE);
+        const { id: petrol } = await add('2026-03-01T00:00:00', 10_100, Fuel.PETROL, BRATISLAVA);
+        await add('2026-04-01T00:00:00', 10_600, Fuel.PETROL, KOSICE);
+
+        const statistics = await vehicleStatistics(jana, octavia, { from: '2026-03-01', to: '2026-03-31' }, NOW);
+
+        expect(statistics.pins).toEqual([
+            { id: petrol, fuel: Fuel.PETROL, amount: '40.500', totalCost: '50.00', dateTime: '2026-03-01T00:00:00', location: BRATISLAVA },
+            { id: lpg, fuel: Fuel.LPG, amount: '40.500', totalCost: '50.00', dateTime: '2026-03-20T08:00:00', location: KOSICE }
+        ]);
+    });
+
     it("adds up a preset range of the Vehicle's records, ending on the day of now", async () => {
         const jana = await createTestUser('jana', NOW);
         const octavia = await createTestVehicle(jana, NOW, { fuels: [Fuel.PETROL, Fuel.LPG] });
@@ -82,7 +114,7 @@ describe('vehicleStatistics', () => {
             { dateTime: '2026-03-20T08:00:00', odometer: 11_000, fuel: Fuel.LPG, amount: '36', totalCost: '30' },
             { dateTime: '2026-04-05T08:00:00', odometer: 11_500, fuel: Fuel.PETROL, amount: '30', totalCost: '48' }
         ]) {
-            await createRefueling(jana, octavia, { ...refueling, fullTank: true, missed: false }, NOW);
+            await createRefueling(jana, octavia, { ...refueling, fullTank: true, missed: false, location: null }, NOW);
         }
 
         const statistics = await vehicleStatistics(jana, octavia, { from: '2026-03-01', to: '2026-03-31' }, NOW);
@@ -105,6 +137,7 @@ describe('vehicleStatistics', () => {
             to: null,
             fuels: [Fuel.DIESEL],
             estimate: false,
+            pins: [],
             empty: true,
             totals: { refuelings: '0.00', expenses: '0.00', total: '0.00', costPer100Km: null },
             months: [],

@@ -317,7 +317,8 @@ describe('Service interval and Service status', () => {
                 odometer: 55_000,
                 dateTime: '2026-04-01T08:00:00',
                 fullTank: true,
-                missed: false
+                missed: false,
+                location: null
             },
             NOW
         );
@@ -341,7 +342,8 @@ describe('Service interval and Service status', () => {
                 odometer: 90_000,
                 dateTime: '2026-07-01T08:00:00',
                 fullTank: true,
-                missed: false
+                missed: false,
+                location: null
             },
             NOW
         );

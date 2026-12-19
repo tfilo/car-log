@@ -85,6 +85,22 @@ const dateTimeSchema = z
 
 const fuelSchema = z.enum(Fuel, { error: wrongType('import.validation.fuel') });
 
+/** Degrees from `-limit` to `limit`, as a JSON number. */
+const degrees = (limit: number, key: string) =>
+    z
+        .number({ error: wrongType(key) })
+        .min(-limit, { error: translated(key) })
+        .max(limit, { error: translated(key) });
+
+/** A Location in degrees (WGS 84), or null. A file without the field, such as one from Refueling Log, has none. */
+const locationSchema = z
+    .strictObject({
+        latitude: degrees(90, 'import.validation.latitude'),
+        longitude: degrees(180, 'import.validation.longitude')
+    })
+    .nullable()
+    .default(null);
+
 /** One time a Fuel was added to the Vehicle. */
 const importRefuelingSchema = z.strictObject({
     fuel: fuelSchema,
@@ -93,7 +109,8 @@ const importRefuelingSchema = z.strictObject({
     odometer: odometerSchema,
     dateTime: dateTimeSchema,
     fullTank: z.boolean({ error: wrongType('import.validation.boolean') }),
-    missed: z.boolean({ error: wrongType('import.validation.boolean') })
+    missed: z.boolean({ error: wrongType('import.validation.boolean') }),
+    location: locationSchema
 });
 
 /** A cost other than a Refueling. Its expense type becomes a Category of the Vehicle. */

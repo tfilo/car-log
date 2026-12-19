@@ -134,6 +134,7 @@ Run scripts with `npm run <script>` from the repository root.
 - **Database:** PostgreSQL 19 and Prisma with the PostgreSQL adapter.
 - **Interface:** `@tfilo/tope-ui`, Tailwind CSS, and i18next; Slovak translations, English source and documentation.
 - **Charts:** Recharts.
+- **Maps:** Leaflet with Leaflet.markercluster and OpenStreetMap tiles. Browsers give the device's position (Geolocation API) only over HTTPS or on `localhost`.
 - **Server utilities:** Node.js native Argon2id, Sharp images, and Nodemailer/Handlebars email.
 - **Tooling:** Vitest, Playwright, ESLint, Prettier, Docker Compose, and GitHub Actions.
 

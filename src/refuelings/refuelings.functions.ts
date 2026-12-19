@@ -8,8 +8,16 @@ import { readSessionUser } from '../auth/session-cookie.server';
 import { wallClockNow } from '../wall-clock';
 import type { OdometerRecord } from '../odometer/odometer-record';
 import { RefuelingsError, RefuelingsErrorCode, isRefuelingsError } from './refuelings.errors';
-import { createRefuelingSchema, listRefuelingsSchema, refuelingIdSchema, updateRefuelingSchema } from './refuelings.schema';
-import { createRefueling, deleteRefueling, listRefuelings, updateRefueling, type RefuelingsPage } from './refuelings.server';
+import { vehicleIdSchema } from '../vehicles/vehicles.schema';
+import { createRefuelingSchema, listRefuelingsSchema, refuelingIdSchema, updateRefuelingSchema, type Location } from './refuelings.schema';
+import {
+    createRefueling,
+    deleteRefueling,
+    latestLocation,
+    listRefuelings,
+    updateRefueling,
+    type RefuelingsPage
+} from './refuelings.server';
 
 /** The outcome of an action on Refuelings: its value, or why it was refused and, for an odometer refusal, the conflicting record. */
 export type RefuelingsResult<T> = ActionResult<T, RefuelingsErrorCode, OdometerRecord>;
@@ -32,6 +40,12 @@ export const listRefuelingsFn = createServerFn({ method: 'GET' })
     .validator(listRefuelingsSchema)
     .handler(({ data }): Promise<RefuelingsResult<RefuelingsPage>> =>
         refuelingsResult(async () => listRefuelings(await requireOwner(), data))
+    );
+
+export const latestLocationFn = createServerFn({ method: 'GET' })
+    .validator(vehicleIdSchema)
+    .handler(({ data }): Promise<RefuelingsResult<Location | null>> =>
+        refuelingsResult(async () => latestLocation(await requireOwner(), data.vehicleId))
     );
 
 export const createRefuelingFn = createServerFn({ method: 'POST' })
