@@ -262,6 +262,31 @@ describe('the odometer history shared with Refuelings', () => {
         ]);
     });
 
+    it('refuses an edit to a reading that does not fit, and changes nothing', async () => {
+        const jana = await createUser('jana');
+        const { vehicleId, stk } = await createOctavia(jana);
+        await createRefueling(jana, vehicleId, refuelingAt('2026-03-01T14:05:00', 50120), NOW);
+        await createRefueling(jana, vehicleId, refuelingAt('2026-03-10T18:30:00', 50800), NOW);
+        const { id } = await createExpense(jana, vehicleId, expense(stk, { dateTime: '2026-03-05T12:00:00', odometer: 50500 }), NOW);
+
+        await expect(
+            updateExpense(jana, id, expense(stk, { dateTime: '2026-03-05T12:00:00', odometer: 50801, price: '99' }), LATER)
+        ).rejects.toMatchObject({
+            code: ExpensesErrorCode.ODOMETER_TOO_HIGH,
+            conflict: { kind: OdometerRecordKind.REFUELING, dateTime: '2026-03-10T18:30:00', odometer: 50800 }
+        });
+        await expect(
+            updateExpense(jana, id, expense(stk, { dateTime: '2026-03-05T12:00:00', odometer: 50100, price: '99' }), LATER)
+        ).rejects.toMatchObject({
+            code: ExpensesErrorCode.ODOMETER_TOO_LOW,
+            conflict: { kind: OdometerRecordKind.REFUELING, dateTime: '2026-03-01T14:05:00', odometer: 50120 }
+        });
+
+        expect((await listAll(jana, vehicleId)).items).toEqual([
+            expect.objectContaining({ id, dateTime: '2026-03-05T12:00:00', odometer: 50500, price: '120.00' })
+        ]);
+    });
+
     it('leaves Expense readings out of the km driven for the Cost per 100 km', async () => {
         const jana = await createUser('jana');
         const { vehicleId, stk } = await createOctavia(jana);
