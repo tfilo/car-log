@@ -16,6 +16,7 @@ export const e2eEnv = {
     SMTP_PASSWORD: '',
     SMTP_FROM: 'Denník vozidla <noreply@localhost>',
     UPLOAD_DIR: join(tmpdir(), 'car-log-e2e-uploads'),
+    PASSWORD_PEPPER: 'e2e-pepper-of-at-least-32-characters',
     PORT: String(port)
 };
 

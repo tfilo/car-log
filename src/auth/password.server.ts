@@ -1,27 +1,39 @@
 import { argon2, randomBytes, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { getEnv } from '../config/env.server';
 
 const argon2Async = promisify(argon2);
 
-// OWASP's recommended minimum for argon2id: 19 MiB of memory, 2 passes, 1 lane.
-const PARAMETERS = { memory: 19_456, passes: 2, parallelism: 1, tagLength: 32 };
+const TAG_LENGTH = 32;
 const SALT_BYTES = 16;
 
-// Stored in the PHC string format, e.g. `$argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>` (base64 without padding),
-// so the parameters can be raised later without breaking existing hashes.
+// Stored in the PHC string format, e.g. `$argon2id$v=19$m=65536,t=3,p=1$<salt>$<hash>` (base64 without padding),
+// so the parameters (ARGON2_MEMORY, ARGON2_PASSES, ARGON2_PARALLELISM) can be raised later without breaking existing
+// hashes. The pepper (PASSWORD_PEPPER) is passed as argon2's secret and is never stored.
 const PHC = /^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$/;
 
 const toBase64 = (bytes: Buffer) => bytes.toString('base64').replace(/=+$/, '');
 
-/** Hashes a password with argon2id and a random salt. */
+/** Hashes a password with argon2id, a random salt, the pepper and the configured parameters. */
 export async function hashPassword(password: string): Promise<string> {
+    const { pepper, memory, passes, parallelism } = getEnv().passwordHashing;
     const salt = randomBytes(SALT_BYTES);
-    const hash = await argon2Async('argon2id', { message: password, nonce: salt, ...PARAMETERS });
-    const { memory, passes, parallelism } = PARAMETERS;
+    const hash = await argon2Async('argon2id', {
+        message: password,
+        nonce: salt,
+        secret: pepper,
+        memory,
+        passes,
+        parallelism,
+        tagLength: TAG_LENGTH
+    });
     return `$argon2id$v=19$m=${memory},t=${passes},p=${parallelism}$${toBase64(salt)}$${toBase64(hash)}`;
 }
 
-/** Checks a password against a stored hash in constant time. A malformed hash never matches. */
+/**
+ * Checks a password against a stored hash in constant time, with the parameters stored in the hash and the current
+ * pepper. A malformed hash never matches.
+ */
 export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
     const match = PHC.exec(storedHash);
     if (!match) {
@@ -32,6 +44,7 @@ export async function verifyPassword(password: string, storedHash: string): Prom
     const actual = await argon2Async('argon2id', {
         message: password,
         nonce: Buffer.from(salt, 'base64'),
+        secret: getEnv().passwordHashing.pepper,
         memory: Number(memory),
         passes: Number(passes),
         parallelism: Number(parallelism),

@@ -16,6 +16,15 @@ export type Env = {
     uploadDir: string;
     /** The most pixels a Vehicle picture's longer side may have. */
     vehiclePictureSize: number;
+    /** How new password hashes are made. A stored hash keeps the parameters it was made with; the pepper is never stored. */
+    passwordHashing: {
+        /** Passed to argon2id as its secret when hashing and verifying. Changing it makes every stored password stop matching. */
+        pepper: string;
+        /** Memory cost in KiB. */
+        memory: number;
+        passes: number;
+        parallelism: number;
+    };
 };
 
 /** An empty value counts as not set, so `SMTP_USER=` in an .env file means "no authentication". */
@@ -24,17 +33,18 @@ const optionalString = z
     .optional()
     .transform((value) => (value === '' ? undefined : value));
 
-/** A positive whole number of pixels, or `fallback` when the variable is unset or empty. */
-function optionalPixels(fallback: number) {
+/** A whole number from 1 to `max`, or `fallback` when the variable is unset or empty. */
+function optionalPositiveInteger(fallback: number, message: string, max = Number.MAX_SAFE_INTEGER) {
     return optionalString.pipe(
-        z
-            .string()
-            .regex(/^\d+$/, 'Expected a positive whole number of pixels')
-            .transform(Number)
-            .pipe(z.number().int().positive('Expected a positive whole number of pixels'))
-            .default(fallback)
+        z.string().regex(/^\d+$/, message).transform(Number).pipe(z.number().int().min(1, message).max(max, message)).default(fallback)
     );
 }
+
+// The limits node:crypto's argon2 accepts.
+const ARGON2_MAX = 2 ** 32 - 1;
+const ARGON2_MAX_PARALLELISM = 2 ** 24 - 1;
+/** Shorter peppers are too easy to guess; `openssl rand -base64 32` makes a 44-character one. */
+const MIN_PEPPER_LENGTH = 32;
 
 const envSchema = z
     .object({
@@ -47,16 +57,29 @@ const envSchema = z
         SMTP_PASSWORD: optionalString,
         SMTP_FROM: z.string().min(1),
         UPLOAD_DIR: z.string().min(1),
-        VEHICLE_PICTURE_SIZE: optionalPixels(800)
+        VEHICLE_PICTURE_SIZE: optionalPositiveInteger(800, 'Expected a positive whole number of pixels'),
+        PASSWORD_PEPPER: z.string().min(MIN_PEPPER_LENGTH, `Expected at least ${MIN_PEPPER_LENGTH} characters`),
+        ARGON2_MEMORY: optionalPositiveInteger(65_536, `Expected a whole number of KiB from 1 to ${ARGON2_MAX}`, ARGON2_MAX),
+        ARGON2_PASSES: optionalPositiveInteger(3, `Expected a whole number from 1 to ${ARGON2_MAX}`, ARGON2_MAX),
+        ARGON2_PARALLELISM: optionalPositiveInteger(
+            1,
+            `Expected a whole number from 1 to ${ARGON2_MAX_PARALLELISM}`,
+            ARGON2_MAX_PARALLELISM
+        )
     })
     .refine((value) => (value.SMTP_USER === undefined) === (value.SMTP_PASSWORD === undefined), {
         error: 'SMTP_USER and SMTP_PASSWORD must be set together, or both left empty',
         path: ['SMTP_PASSWORD']
+    })
+    .refine((value) => value.ARGON2_MEMORY >= 8 * value.ARGON2_PARALLELISM, {
+        error: 'ARGON2_MEMORY must be at least 8 KiB for each lane of ARGON2_PARALLELISM',
+        path: ['ARGON2_MEMORY']
     });
 
 /**
  * Validates raw environment variables. Throws one error that lists every missing or invalid variable.
- * The SMTP_USER/SMTP_PASSWORD pairing is checked only once every variable is valid on its own.
+ * The SMTP_USER/SMTP_PASSWORD pairing and the ARGON2_MEMORY/ARGON2_PARALLELISM minimum are checked only once every
+ * variable is valid on its own.
  */
 export function parseEnv(source: Record<string, string | undefined>): Env {
     const result = envSchema.safeParse(source);
@@ -76,7 +99,13 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
             from: parsed.SMTP_FROM
         },
         uploadDir: parsed.UPLOAD_DIR,
-        vehiclePictureSize: parsed.VEHICLE_PICTURE_SIZE
+        vehiclePictureSize: parsed.VEHICLE_PICTURE_SIZE,
+        passwordHashing: {
+            pepper: parsed.PASSWORD_PEPPER,
+            memory: parsed.ARGON2_MEMORY,
+            passes: parsed.ARGON2_PASSES,
+            parallelism: parsed.ARGON2_PARALLELISM
+        }
     };
 }
 
