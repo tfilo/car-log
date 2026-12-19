@@ -32,6 +32,10 @@ services:
             SMTP_FROM: ${SMTP_FROM:?set SMTP_FROM}
             UPLOAD_DIR: /data/uploads
             VEHICLE_PICTURE_SIZE: ${VEHICLE_PICTURE_SIZE:-}
+            PASSWORD_PEPPER: ${PASSWORD_PEPPER:?set PASSWORD_PEPPER}
+            ARGON2_MEMORY: ${ARGON2_MEMORY:-}
+            ARGON2_PASSES: ${ARGON2_PASSES:-}
+            ARGON2_PARALLELISM: ${ARGON2_PARALLELISM:-}
             TZ: ${TZ:-Europe/Bratislava}
         volumes:
             - uploads:/data/uploads

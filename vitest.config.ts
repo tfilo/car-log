@@ -23,7 +23,8 @@ export default defineConfig({
             SMTP_HOST: 'localhost',
             SMTP_PORT: '1025',
             SMTP_FROM: 'Denník vozidla <noreply@localhost>',
-            UPLOAD_DIR: join(tmpdir(), 'car-log-vitest-uploads')
+            UPLOAD_DIR: join(tmpdir(), 'car-log-vitest-uploads'),
+            PASSWORD_PEPPER: 'vitest-pepper-of-at-least-32-characters'
         }
     }
 });
