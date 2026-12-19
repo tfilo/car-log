@@ -259,6 +259,72 @@ describe('checkImportFile', () => {
         ]);
     });
 
+    it('names the last of the equal lowest readings at the same date and time, Refuelings before Expenses', () => {
+        const refuelings = [refueling(), refueling({ fuel: 'LPG', odometer: 50121 })];
+        const expenses = [expense({ dateTime: '2026-03-01T14:05:00', odometer: 50120 })];
+
+        expect(issuesOf(fileWith({ refuelings, expenses }))).toEqual([
+            {
+                vehicle: 0,
+                record: { kind: 'REFUELING', index: 1 },
+                field: 'odometer',
+                message: 'Stav tachometra musí byť ≤ 50\u00a0120 km (výdavok 1.3.2026 14:05).'
+            }
+        ]);
+    });
+
+    it('names the lowest reading when three records at the same date and time all have different readings', () => {
+        const refuelings = [refueling({ odometer: 50122 }), refueling({ fuel: 'LPG', odometer: 50121 })];
+        const expenses = [expense({ dateTime: '2026-03-01T14:05:00', odometer: 50120 })];
+
+        expect(issuesOf(fileWith({ refuelings, expenses }))).toEqual([
+            {
+                vehicle: 0,
+                record: { kind: 'REFUELING', index: 0 },
+                field: 'odometer',
+                message: 'Stav tachometra musí byť ≤ 50\u00a0120 km (výdavok 1.3.2026 14:05).'
+            },
+            {
+                vehicle: 0,
+                record: { kind: 'REFUELING', index: 1 },
+                field: 'odometer',
+                message: 'Stav tachometra musí byť ≤ 50\u00a0120 km (výdavok 1.3.2026 14:05).'
+            }
+        ]);
+    });
+
+    it('reports each record below one earlier high reading against that reading', () => {
+        const refuelings = [
+            refueling({ dateTime: '2026-03-01T14:05:00', odometer: 60000 }),
+            refueling({ dateTime: '2026-03-05T14:05:00', odometer: 50500 }),
+            refueling({ dateTime: '2026-03-10T14:05:00', odometer: 50600 })
+        ];
+        const tooLow = 'Stav tachometra musí byť ≥ 60\u00a0000 km (tankovanie 1.3.2026 14:05).';
+
+        expect(issuesOf(fileWith({ refuelings, expenses: [] }))).toEqual([
+            { vehicle: 0, record: { kind: 'REFUELING', index: 1 }, field: 'odometer', message: tooLow },
+            { vehicle: 0, record: { kind: 'REFUELING', index: 2 }, field: 'odometer', message: tooLow }
+        ]);
+    });
+
+    it('accepts equal Odometer readings at different dates, and at the same date and time', () => {
+        const refuelings = [refueling(), refueling({ fuel: 'LPG' }), refueling({ dateTime: '2026-03-02T08:00:00' })];
+
+        expect(
+            checkImportFile(fileWith({ refuelings, expenses: [expense({ dateTime: '2026-03-03T08:00:00', odometer: 50120 })] })).ok
+        ).toBe(true);
+    });
+
+    it('leaves an Expense without an Odometer reading out of the order', () => {
+        const refuelings = [refueling(), refueling({ dateTime: '2026-03-10T08:00:00', odometer: 50800 })];
+        const expenses = [
+            expense({ dateTime: '2026-03-05T08:00:00', odometer: null }),
+            expense({ dateTime: '2026-03-20T08:00:00', odometer: null })
+        ];
+
+        expect(checkImportFile(fileWith({ refuelings, expenses })).ok).toBe(true);
+    });
+
     it('lists every problem of every Vehicle, in the order of the file', () => {
         const valid = JSON.parse(fileWith()).vehicles[0];
         const content = JSON.stringify({

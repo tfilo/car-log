@@ -2,8 +2,9 @@ import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import type { Fuel, Prisma } from '../generated/prisma/client';
-import { findOdometerConflict } from '../odometer/odometer-history.server';
+import { loadOdometerHistory } from '../odometer/odometer-history.server';
 import { OdometerRecordKind } from '../odometer/odometer-record';
+import { findOdometerConflict } from '../odometer/odometer-rule';
 import { changeOwnRecord, findOwnVehicleOrThrow, lockOwnVehicleOrThrow, ofOwnVehicle } from '../vehicles/vehicle-ownership.server';
 import { RefuelingsError, RefuelingsErrorCode } from './refuelings.errors';
 import type { RefuelingInput, RefuelingsPageRequest } from './refuelings.schema';
@@ -141,12 +142,12 @@ async function checkRefueling(tx: Prisma.TransactionClient, vehicleId: string, i
     if (duplicate) {
         throw new RefuelingsError(RefuelingsErrorCode.DUPLICATE);
     }
-    const conflict = await findOdometerConflict(
+    const history = await loadOdometerHistory(
         tx,
         vehicleId,
-        input,
         refuelingId === null ? null : { kind: OdometerRecordKind.REFUELING, id: refuelingId }
     );
+    const conflict = findOdometerConflict(input, history);
     if (conflict) {
         throw new RefuelingsError(RefuelingsErrorCode[`ODOMETER_${conflict.bound}`], conflict.record);
     }

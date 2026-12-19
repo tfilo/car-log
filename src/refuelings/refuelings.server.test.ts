@@ -265,6 +265,34 @@ describe('the odometer history', () => {
         });
     });
 
+    it('names the highest earlier or the lowest later of several conflicting records, and among equal readings the nearest', async () => {
+        const jana = await createUser('jana');
+        const vehicleId = await createOctavia(jana);
+        for (const [dateTime, odometer] of [
+            ['2026-03-01T08:00:00', 50100],
+            ['2026-03-02T08:00:00', 50200],
+            ['2026-03-03T08:00:00', 50200],
+            ['2026-03-10T08:00:00', 50800],
+            ['2026-03-11T08:00:00', 50800],
+            ['2026-03-12T08:00:00', 50900]
+        ] as const) {
+            await createRefueling(jana, vehicleId, refueling({ dateTime, odometer }), NOW);
+        }
+
+        await expect(
+            createRefueling(jana, vehicleId, refueling({ dateTime: '2026-03-05T12:00:00', odometer: 50000 }), NOW)
+        ).rejects.toMatchObject({
+            code: RefuelingsErrorCode.ODOMETER_TOO_LOW,
+            conflict: { dateTime: '2026-03-03T08:00:00', odometer: 50200 }
+        });
+        await expect(
+            createRefueling(jana, vehicleId, refueling({ dateTime: '2026-03-05T12:00:00', odometer: 51000 }), NOW)
+        ).rejects.toMatchObject({
+            code: RefuelingsErrorCode.ODOMETER_TOO_HIGH,
+            conflict: { dateTime: '2026-03-10T08:00:00', odometer: 50800 }
+        });
+    });
+
     it('checks the first and the latest record against only one neighbour', async () => {
         const jana = await createUser('jana');
         const vehicleId = await createOctavia(jana);

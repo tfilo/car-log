@@ -2,8 +2,9 @@ import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import type { Prisma } from '../generated/prisma/client';
-import { findOdometerConflict } from '../odometer/odometer-history.server';
+import { loadOdometerHistory } from '../odometer/odometer-history.server';
 import { OdometerRecordKind } from '../odometer/odometer-record';
+import { findOdometerConflict } from '../odometer/odometer-rule';
 import { changeOwnRecord, findOwnVehicleOrThrow, lockOwnVehicleOrThrow, ofOwnVehicle } from '../vehicles/vehicle-ownership.server';
 import { ExpensesError, ExpensesErrorCode } from './expenses.errors';
 import type { ExpenseInput, ExpensesPageRequest } from './expenses.schema';
@@ -95,12 +96,12 @@ async function checkExpense(tx: Prisma.TransactionClient, vehicleId: string, inp
         }
         return;
     }
-    const conflict = await findOdometerConflict(
+    const history = await loadOdometerHistory(
         tx,
         vehicleId,
-        { dateTime: input.dateTime, odometer: input.odometer },
         expenseId === null ? null : { kind: OdometerRecordKind.EXPENSE, id: expenseId }
     );
+    const conflict = findOdometerConflict({ dateTime: input.dateTime, odometer: input.odometer }, history);
     if (conflict) {
         throw new ExpensesError(ExpensesErrorCode[`ODOMETER_${conflict.bound}`], conflict.record);
     }

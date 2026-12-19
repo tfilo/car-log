@@ -4,6 +4,7 @@
 import type { z } from 'zod';
 import { odometerConflictValues } from '../odometer/odometer-conflict-message';
 import { OdometerRecordKind, type OdometerRecord } from '../odometer/odometer-record';
+import { odometerListConflicts } from '../odometer/odometer-rule';
 import { i18n } from '../i18n';
 import { importFileSchema, importHeaderSchema, type ImportFile, type ImportVehicle } from './import.schema';
 
@@ -75,10 +76,10 @@ function schemaIssues(error: z.ZodError): ImportIssue[] {
     return error.issues.map((issue) => issueAt(issue.path, issue.message));
 }
 
-/** A record with an Odometer reading, for the Vehicle's odometer history. */
+/** A record with an Odometer reading, for the Vehicle's odometer history, and where it is in the file. */
 type HistoryRecord = OdometerRecord & { ref: ImportRecordRef };
 
-/** The Vehicle's odometer history: its Refuelings, and its Expenses that have a reading, oldest first. */
+/** The Vehicle's odometer history: its Refuelings, then its Expenses that have a reading, in the order of the file. */
 function odometerHistory(vehicle: ImportVehicle): HistoryRecord[] {
     const refuelings = vehicle.refuelings.map(({ dateTime, odometer }, index) => ({
         kind: OdometerRecordKind.REFUELING,
@@ -91,35 +92,17 @@ function odometerHistory(vehicle: ImportVehicle): HistoryRecord[] {
             ? []
             : [{ kind: OdometerRecordKind.EXPENSE, dateTime, odometer, ref: { kind: OdometerRecordKind.EXPENSE, index } }]
     );
-    // Wall-clock strings in one fixed format compare correctly as text.
-    return [...refuelings, ...expenses].sort((a, b) =>
-        a.dateTime < b.dateTime ? -1 : a.dateTime > b.dateTime ? 1 : a.odometer - b.odometer
-    );
+    return [...refuelings, ...expenses];
 }
 
-/**
- * The records of a Vehicle's odometer history, oldest first, that break the order of Odometer readings: a reading lower
- * than an earlier one, or different from that of a record at the same date and time.
- */
+/** The records of the Vehicle at `vehicle` that break the order of Odometer readings (see `odometerListConflicts`). */
 function odometerIssues(vehicle: number, history: HistoryRecord[]): ImportIssue[] {
-    const issues: ImportIssue[] = [];
-    let highest: HistoryRecord | undefined;
-    let previous: HistoryRecord | undefined;
-    for (const record of history) {
-        const at = { vehicle, record: record.ref, field: 'odometer' };
-        if (highest && highest.odometer > record.odometer) {
-            // A later record never has a lower reading.
-            issues.push({ ...at, message: t('import.errors.ODOMETER_TOO_LOW', odometerConflictValues(t, highest)) });
-        } else if (previous?.dateTime === record.dateTime && previous.odometer < record.odometer) {
-            // Records at the same date and time must have the same reading.
-            issues.push({ ...at, message: t('import.errors.ODOMETER_TOO_HIGH', odometerConflictValues(t, previous)) });
-        }
-        if (!highest || record.odometer >= highest.odometer) {
-            highest = record;
-        }
-        previous = record;
-    }
-    return issues;
+    return odometerListConflicts(history).map(({ record, conflict }) => ({
+        vehicle,
+        record: record.ref,
+        field: 'odometer',
+        message: t(`import.errors.ODOMETER_${conflict.bound}`, odometerConflictValues(t, conflict.record))
+    }));
 }
 
 /** What breaks the rules for the Vehicle at `index` among its own records. */
