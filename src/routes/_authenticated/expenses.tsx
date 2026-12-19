@@ -19,7 +19,7 @@ import type { ExpenseListItem } from '../../expenses/expenses.server';
 import { formatCost, formatDateTime, formatOdometer } from '../../format';
 import { runAction } from '../../run-action';
 import { NoVehicles } from '../../vehicles/no-vehicles';
-import { loadSelectableVehicles } from '../../vehicles/selected-vehicle';
+import { loadSelectedVehicle } from '../../vehicles/selected-vehicle';
 import { VehicleSelector } from '../../vehicles/vehicle-selector';
 import { vehiclesErrorKey } from '../../vehicles/vehicles-error-key';
 import { selectedVehicleSearchSchema } from '../../vehicles/vehicles.schema';
@@ -33,16 +33,15 @@ export const Route = createFileRoute('/_authenticated/expenses')({
     validateSearch: selectedVehicleSearchSchema,
     loaderDeps: ({ search }) => ({ vehicleId: search.vehicleId }),
     loader: async ({ deps }) => {
-        const { result, redirectTo } = await loadSelectableVehicles(deps.vehicleId);
-        if (redirectTo !== null) {
-            throw redirect({ to: '/expenses', search: { vehicleId: redirectTo }, replace: true });
+        const selection = await loadSelectedVehicle(deps.vehicleId);
+        if (selection.kind === 'move') {
+            throw redirect({ to: '/expenses', search: { vehicleId: selection.vehicleId }, replace: true });
         }
-        const vehicleId = deps.vehicleId;
-        const categories =
-            result.ok && vehicleId !== undefined && result.value.length > 0
-                ? await runAction(() => listCategoriesFn({ data: { vehicleId } }))
-                : null;
-        return { result, categories };
+        if (selection.kind !== 'selected') {
+            return selection;
+        }
+        const categories = await runAction(() => listCategoriesFn({ data: { vehicleId: selection.vehicle.id } }));
+        return { ...selection, categories };
     },
     component: ExpensesPage
 });
@@ -52,43 +51,39 @@ const ALL_CATEGORIES = 'ALL';
 
 function ExpensesPage() {
     const { t } = useTranslation();
-    const { result, categories } = Route.useLoaderData();
-    const { vehicleId, add } = Route.useSearch();
-    // The loader has made sure the URL names one of the User's Vehicles, if they have any.
-    const vehicle = result.ok ? result.value.find(({ id }) => id === vehicleId) : undefined;
+    const selection = Route.useLoaderData();
+    const { add } = Route.useSearch();
 
     return (
         <Page
             data-testid='expenses'
             title={t('expenses.title')}
         >
-            {!result.ok ? (
+            {selection.kind === 'failed' ? (
                 <Notice
                     variant='danger'
                     data-testid='expenses-error'
                 >
-                    {t(vehiclesErrorKey(result.error))}
+                    {t(vehiclesErrorKey(selection.error))}
                 </Notice>
-            ) : vehicle === undefined ? (
+            ) : selection.kind === 'noVehicles' ? (
                 <NoVehicles testIdPrefix='expenses' />
-            ) : categories?.ok ? (
+            ) : selection.categories.ok ? (
                 <VehicleExpenses
                     // Mounted afresh for each Vehicle, so its Category filter and messages start over.
-                    key={vehicle.id}
-                    vehicles={result.value}
-                    vehicle={vehicle}
+                    key={selection.vehicle.id}
+                    vehicles={selection.vehicles}
+                    vehicle={selection.vehicle}
                     startAdding={add === true}
-                    categories={categories.value}
+                    categories={selection.categories.value}
                 />
             ) : (
-                categories && (
-                    <Notice
-                        variant='danger'
-                        data-testid='expenses-error'
-                    >
-                        {t(categoriesErrorKey(categories.error))}
-                    </Notice>
-                )
+                <Notice
+                    variant='danger'
+                    data-testid='expenses-error'
+                >
+                    {t(categoriesErrorKey(selection.categories.error))}
+                </Notice>
             )}
         </Page>
     );

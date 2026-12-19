@@ -19,7 +19,7 @@ import {
 } from '../../statistics/statistics.schema';
 import type { VehicleStatistics } from '../../statistics/statistics.server';
 import { NoVehicles } from '../../vehicles/no-vehicles';
-import { loadSelectableVehicles } from '../../vehicles/selected-vehicle';
+import { loadSelectedVehicle } from '../../vehicles/selected-vehicle';
 import { VehicleSelector } from '../../vehicles/vehicle-selector';
 import { vehiclesErrorKey } from '../../vehicles/vehicles-error-key';
 import type { VehicleListItem } from '../../vehicles/vehicles.server';
@@ -31,49 +31,52 @@ export const Route = createFileRoute('/_authenticated/statistics')({
     validateSearch: statisticsSearchSchema,
     loaderDeps: ({ search }) => search,
     loader: async ({ deps }) => {
-        const { result: vehicles, redirectTo } = await loadSelectableVehicles(deps.vehicleId);
-        if (redirectTo !== null) {
-            throw redirect({ to: '/statistics', search: { ...deps, vehicleId: redirectTo }, replace: true });
+        const selection = await loadSelectedVehicle(deps.vehicleId);
+        if (selection.kind === 'move') {
+            throw redirect({ to: '/statistics', search: { ...deps, vehicleId: selection.vehicleId }, replace: true });
         }
-        const { vehicleId } = deps;
-        const statistics =
-            vehicles.ok && vehicleId !== undefined
-                ? await runAction(() => statisticsFn({ data: { vehicleId, range: searchRange(deps) } }))
-                : null;
-        return { vehicles, statistics };
+        if (selection.kind !== 'selected') {
+            return selection;
+        }
+        const statistics = await runAction(() => statisticsFn({ data: { vehicleId: selection.vehicle.id, range: searchRange(deps) } }));
+        return { ...selection, statistics };
     },
     component: StatisticsPage
 });
 
 function StatisticsPage() {
     const { t } = useTranslation();
-    const { vehicles, statistics } = Route.useLoaderData();
+    const selection = Route.useLoaderData();
     const search = Route.useSearch();
-    // The loader has made sure the URL names one of the User's Vehicles, if they have any.
-    const vehicle = vehicles.ok ? vehicles.value.find(({ id }) => id === search.vehicleId) : undefined;
-    const error = !vehicles.ok ? vehicles.error : statistics?.ok === false ? statistics.error : null;
 
     return (
         <Page
             data-testid='statistics'
             title={t('statistics.title')}
         >
-            {error !== null ? (
+            {selection.kind === 'failed' ? (
                 <Notice
                     variant='danger'
                     data-testid='statistics-error'
                 >
-                    {t(vehiclesErrorKey(error))}
+                    {t(vehiclesErrorKey(selection.error))}
                 </Notice>
-            ) : vehicle === undefined || !vehicles.ok || !statistics?.ok ? (
+            ) : selection.kind === 'noVehicles' ? (
                 <NoVehicles testIdPrefix='statistics' />
-            ) : (
+            ) : selection.statistics.ok ? (
                 <VehicleStatisticsView
-                    vehicles={vehicles.value}
-                    vehicle={vehicle}
+                    vehicles={selection.vehicles}
+                    vehicle={selection.vehicle}
                     search={search}
-                    statistics={statistics.value}
+                    statistics={selection.statistics.value}
                 />
+            ) : (
+                <Notice
+                    variant='danger'
+                    data-testid='statistics-error'
+                >
+                    {t(vehiclesErrorKey(selection.statistics.error))}
+                </Notice>
             )}
         </Page>
     );

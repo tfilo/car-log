@@ -17,7 +17,7 @@ import { formatAmount, formatConsumption, formatUnitPrice } from '../../refuelin
 import { deleteRefuelingFn, listRefuelingsFn } from '../../refuelings/refuelings.functions';
 import type { RefuelingListItem } from '../../refuelings/refuelings.server';
 import { NoVehicles } from '../../vehicles/no-vehicles';
-import { loadSelectableVehicles } from '../../vehicles/selected-vehicle';
+import { loadSelectedVehicle } from '../../vehicles/selected-vehicle';
 import { VehicleSelector } from '../../vehicles/vehicle-selector';
 import { vehiclesErrorKey } from '../../vehicles/vehicles-error-key';
 import { selectedVehicleSearchSchema } from '../../vehicles/vehicles.schema';
@@ -30,11 +30,11 @@ export const Route = createFileRoute('/_authenticated/refuelings')({
     validateSearch: selectedVehicleSearchSchema,
     loaderDeps: ({ search }) => ({ vehicleId: search.vehicleId }),
     loader: async ({ deps }) => {
-        const { result, redirectTo } = await loadSelectableVehicles(deps.vehicleId);
-        if (redirectTo !== null) {
-            throw redirect({ to: '/refuelings', search: { vehicleId: redirectTo }, replace: true });
+        const selection = await loadSelectedVehicle(deps.vehicleId);
+        if (selection.kind === 'move') {
+            throw redirect({ to: '/refuelings', search: { vehicleId: selection.vehicleId }, replace: true });
         }
-        return result;
+        return selection;
     },
     component: RefuelingsPage
 });
@@ -44,31 +44,29 @@ const ALL_FUELS = 'ALL';
 
 function RefuelingsPage() {
     const { t } = useTranslation();
-    const result = Route.useLoaderData();
-    const { vehicleId, add } = Route.useSearch();
-    // The loader has made sure the URL names one of the User's Vehicles, if they have any.
-    const vehicle = result.ok ? result.value.find(({ id }) => id === vehicleId) : undefined;
+    const selection = Route.useLoaderData();
+    const { add } = Route.useSearch();
 
     return (
         <Page
             data-testid='refuelings'
             title={t('refuelings.title')}
         >
-            {!result.ok ? (
+            {selection.kind === 'failed' ? (
                 <Notice
                     variant='danger'
                     data-testid='refuelings-error'
                 >
-                    {t(vehiclesErrorKey(result.error))}
+                    {t(vehiclesErrorKey(selection.error))}
                 </Notice>
-            ) : vehicle === undefined ? (
+            ) : selection.kind === 'noVehicles' ? (
                 <NoVehicles testIdPrefix='refuelings' />
             ) : (
                 <VehicleRefuelings
                     // Mounted afresh for each Vehicle, so its Fuel filter and messages start over.
-                    key={vehicle.id}
-                    vehicles={result.value}
-                    vehicle={vehicle}
+                    key={selection.vehicle.id}
+                    vehicles={selection.vehicles}
+                    vehicle={selection.vehicle}
                     startAdding={add === true}
                 />
             )}
