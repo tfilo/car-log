@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createInMemoryMailer } from '../../test/in-memory-mailer';
+import { createTestUser } from '../../test/test-user';
 import { db } from '../db.server';
 import { toDbDateTime } from '../date-time.server';
-import { EmailVerificationPurpose, Role, UserState } from '../generated/prisma/client';
+import { EmailVerificationPurpose } from '../generated/prisma/client';
 import { checkEmailChangeToken } from '../profile/profile.server';
 import { ProfileErrorCode } from '../profile/profile.errors';
 import { AuthErrorCode } from './auth.errors';
@@ -55,17 +56,7 @@ describe('deleteLongExpiredVerificationLinks', () => {
     });
 
     it('keeps a used email change link until 7 days after it expires, so opening it again still says it was used', async () => {
-        const user = await db.user.create({
-            data: {
-                username: 'jana',
-                email: 'jana@example.com',
-                passwordHash: 'not-used-here',
-                role: Role.USER,
-                state: UserState.ACTIVE,
-                createdAt: toDbDateTime(NOW),
-                updatedAt: toDbDateTime(NOW)
-            }
-        });
+        const user = await createTestUser('jana', NOW);
         await storeLink('used', { expiresAt: '2026-12-09T10:00:00', usedAt: '2026-12-08T10:05:00', userId: user.id });
 
         expect(await deleteLongExpiredVerificationLinks(SECOND_BEFORE)).toBe(0);

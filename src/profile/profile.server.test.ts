@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createInMemoryMailer } from '../../test/in-memory-mailer';
 import { expectOneSucceeded, expectSucceededOrRefused, raceForUser } from '../../test/race';
+import { createTestUser } from '../../test/test-user';
 import { db } from '../db.server';
 import { toDbDateTime } from '../date-time.server';
 import { EmailVerificationPurpose, Role, UserState } from '../generated/prisma/client';
@@ -8,7 +9,6 @@ import type { Email } from '../mail/mailer.types';
 import { createLinkToken } from '../auth/link-token.server';
 import { AuthErrorCode } from '../auth/auth.errors';
 import type { SessionUser } from '../auth/auth.types';
-import { hashPassword } from '../auth/password.server';
 import { resetPassword, sendPasswordLink } from '../auth/password-reset.server';
 import { login, resolveSession } from '../auth/session.server';
 import { disableUser } from '../users/users.server';
@@ -21,22 +21,6 @@ const APP_URL = 'https://car-log.example.com';
 const OLD_PASSWORD = 'Abcdefghij12';
 const NEW_PASSWORD = 'Zyxwvutsrq98';
 const OTHER_PASSWORD = 'Another12345';
-
-async function createUser({ username = 'jana', email = 'jana@example.com' } = {}): Promise<SessionUser> {
-    return db.user.create({
-        data: {
-            username,
-            email,
-            passwordHash: await hashPassword(OLD_PASSWORD),
-            passwordSetAt: toDbDateTime(NOW),
-            role: Role.USER,
-            state: UserState.ACTIVE,
-            createdAt: toDbDateTime(NOW),
-            updatedAt: toDbDateTime(NOW)
-        },
-        select: { id: true, username: true, email: true, role: true }
-    });
-}
 
 /** Logs the User in and returns the session cookie's token. */
 async function logIn(identifier: string, password = OLD_PASSWORD): Promise<string> {
@@ -78,7 +62,7 @@ async function workingPasswords(): Promise<string[]> {
 
 describe('changePassword', () => {
     it('sets the new password, so only it logs in afterwards', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const session = await logIn('jana');
 
         await changePassword(
@@ -95,10 +79,10 @@ describe('changePassword', () => {
     });
 
     it('ends every other session of the User but keeps the one that changed it', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const current = await logIn('jana');
         const other = await logIn('jana@example.com');
-        const someoneElse = await logIn((await createUser({ username: 'peter', email: 'peter@example.com' })).username);
+        const someoneElse = await logIn((await createTestUser('peter', NOW, { password: OLD_PASSWORD })).username);
 
         await changePassword(
             user,
@@ -113,7 +97,7 @@ describe('changePassword', () => {
     });
 
     it('cancels a pending email change, so its link no longer works', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const session = await logIn('jana');
         const { mailer, deps } = setup();
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
@@ -129,7 +113,7 @@ describe('changePassword', () => {
     });
 
     it('refuses a wrong current password and keeps the password and the sessions', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const current = await logIn('jana');
         const other = await logIn('jana');
 
@@ -147,7 +131,7 @@ describe('changePassword', () => {
     });
 
     it('uses up every password link the User was sent, so an older email cannot change the password again', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const session = await logIn('jana');
         const first = await passwordLinkToken(user);
         const second = await passwordLinkToken(user);
@@ -161,7 +145,7 @@ describe('changePassword', () => {
     });
 
     it('lets only one of two simultaneous changes through', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const session = await logIn('jana');
 
         const outcomes = await raceForUser(user.id, [() => change(user, session), () => change(user, session, OTHER_PASSWORD)]);
@@ -171,7 +155,7 @@ describe('changePassword', () => {
     });
 
     it('is refused when an Admin disables the User at the same moment, and keeps the password', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const session = await logIn('jana');
 
         const [disabled, changed] = await raceForUser(user.id, [() => disable(user), () => change(user, session)]);
@@ -187,7 +171,7 @@ describe('changePassword', () => {
         ['the other one starts first', true]
     ])('at the same moment as another change, when %s', (_, lastFirst) => {
         it('leaves one working password when a password link is used', async () => {
-            const user = await createUser();
+            const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
             const session = await logIn('jana');
             const token = await passwordLinkToken(user);
 
@@ -203,7 +187,7 @@ describe('changePassword', () => {
         });
 
         it('succeeds when a new email is confirmed, which is either changed or refused', async () => {
-            const user = await createUser();
+            const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
             const session = await logIn('jana');
             const { mailer, deps } = setup();
             await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
@@ -221,7 +205,7 @@ describe('changePassword', () => {
         });
 
         it('succeeds when an email change is asked for with the old password, and leaves no usable link', async () => {
-            const user = await createUser();
+            const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
             const session = await logIn('jana');
             const { mailer, deps } = setup();
 
@@ -249,7 +233,7 @@ describe('changePassword', () => {
 
 describe('changeUsername', () => {
     it('renames the User, so they log in with the new username', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
 
         await changeUsername(user, { username: 'jana.novakova' }, LATER);
 
@@ -260,21 +244,21 @@ describe('changeUsername', () => {
     });
 
     it('refuses a username another User has, even in a different letter case', async () => {
-        const user = await createUser();
-        await createUser({ username: 'peter', email: 'peter@example.com' });
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
+        await createTestUser('peter', NOW);
 
         await expect(changeUsername(user, { username: 'PETER' }, LATER)).rejects.toMatchObject({ code: ProfileErrorCode.USERNAME_TAKEN });
         await expect(login({ identifier: 'jana', password: OLD_PASSWORD }, LATER)).resolves.toBeDefined();
     });
 
     it('accepts the username the User already has', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW);
 
         await expect(changeUsername(user, { username: 'jana' }, LATER)).resolves.toBeUndefined();
     });
 
     it('refuses a User who no longer exists', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW);
         await db.user.delete({ where: { id: user.id } });
 
         await expect(changeUsername(user, { username: 'jana2' }, LATER)).rejects.toMatchObject({ code: ProfileErrorCode.UNAUTHENTICATED });
@@ -308,7 +292,7 @@ async function logsInWith(email: string): Promise<boolean> {
 
 describe('requestEmailChange', () => {
     it('emails a single-use verification link, valid for 24 hours, to the new address and keeps the old email until it is used', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const { mailer, deps } = setup();
 
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
@@ -326,7 +310,7 @@ describe('requestEmailChange', () => {
     });
 
     it('tells the current address which address the change was asked for, so its owner can stop it', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const { mailer, deps } = setup();
 
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
@@ -340,7 +324,7 @@ describe('requestEmailChange', () => {
     });
 
     it('refuses a wrong current password and sends nothing', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const { mailer, deps } = setup();
 
         await expect(
@@ -350,8 +334,8 @@ describe('requestEmailChange', () => {
     });
 
     it('refuses an email another User has, even in a different letter case, and sends nothing', async () => {
-        const user = await createUser();
-        await createUser({ username: 'peter', email: 'peter@example.com' });
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
+        await createTestUser('peter', NOW);
         const { mailer, deps } = setup();
 
         await expect(
@@ -363,7 +347,7 @@ describe('requestEmailChange', () => {
     });
 
     it('refuses the email the User already has', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const { mailer, deps } = setup();
 
         await expect(
@@ -375,7 +359,7 @@ describe('requestEmailChange', () => {
     });
 
     it("accepts the User's own email in a different letter case", async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const { mailer, deps } = setup();
 
         await requestEmailChange(deps, user, { email: 'Jana@Example.com', currentPassword: OLD_PASSWORD }, NOW);
@@ -385,7 +369,7 @@ describe('requestEmailChange', () => {
     });
 
     it('refuses a User who no longer exists', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         await db.user.delete({ where: { id: user.id } });
         const { mailer, deps } = setup();
 
@@ -400,7 +384,7 @@ describe('requestEmailChange', () => {
 
 describe('confirmEmailChange', () => {
     it('changes the email to the verified address', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const { mailer, deps } = setup();
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
 
@@ -411,7 +395,7 @@ describe('confirmEmailChange', () => {
     });
 
     it('works only once', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const { mailer, deps } = setup();
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
         const token = tokenOf(mailer.sent);
@@ -421,7 +405,7 @@ describe('confirmEmailChange', () => {
     });
 
     it('refuses a link 24 hours after it was sent', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const { mailer, deps } = setup();
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
         const token = tokenOf(mailer.sent);
@@ -434,7 +418,7 @@ describe('confirmEmailChange', () => {
     });
 
     it('refuses a made-up token and a Registration token', async () => {
-        await createUser();
+        await createTestUser('jana', NOW);
         const { tokenHash, link } = createLinkToken(APP_URL, '/register/verify');
         const registrationToken = new URL(link).searchParams.get('token')!;
         await db.emailVerificationToken.create({
@@ -452,7 +436,7 @@ describe('confirmEmailChange', () => {
     });
 
     it('stops an earlier link from working once a newer one is requested', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const { mailer, deps } = setup();
         await requestEmailChange(deps, user, { email: 'first@example.com', currentPassword: OLD_PASSWORD }, NOW);
         await requestEmailChange(deps, user, { email: 'second@example.com', currentPassword: OLD_PASSWORD }, NOW);
@@ -465,11 +449,11 @@ describe('confirmEmailChange', () => {
     });
 
     it('refuses the link when another User took the address after it was sent, and keeps it usable', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const { mailer, deps } = setup();
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
         const token = tokenOf(mailer.sent);
-        const peter = await createUser({ username: 'peter', email: 'JANA.NOVA@example.com' });
+        const peter = await createTestUser('peter', NOW, { email: 'JANA.NOVA@example.com' });
 
         await expect(confirmEmailChange(token, LATER)).rejects.toMatchObject({ code: ProfileErrorCode.EMAIL_TAKEN });
         expect(await logsInWith('jana@example.com')).toBe(true);
@@ -480,7 +464,7 @@ describe('confirmEmailChange', () => {
     });
 
     it('refuses the link of a User who was disabled after it was sent', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const { mailer, deps } = setup();
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
         await db.user.update({ where: { id: user.id }, data: { state: UserState.DISABLED } });
@@ -492,7 +476,7 @@ describe('confirmEmailChange', () => {
     });
 
     it('lets only one of two simultaneous uses of one link through', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const { mailer, deps } = setup();
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
         const token = tokenOf(mailer.sent);
@@ -504,7 +488,7 @@ describe('confirmEmailChange', () => {
     });
 
     it('is refused when an Admin disables the User at the same moment, and keeps the email', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const { mailer, deps } = setup();
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
 

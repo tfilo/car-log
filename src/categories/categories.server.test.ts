@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { expectOneSucceeded, raceForVehicle } from '../../test/race';
+import { createTestUser } from '../../test/test-user';
+import { createTestVehicle } from '../../test/test-vehicle';
 import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
 import { toDbDateTime } from '../date-time.server';
-import { Fuel, Role, UserState } from '../generated/prisma/client';
+import { Fuel } from '../generated/prisma/client';
 import { createExpense, deleteExpense } from '../expenses/expenses.server';
 import { createRefueling } from '../refuelings/refuelings.server';
-import { createVehicle, deleteVehicle } from '../vehicles/vehicles.server';
+import { deleteVehicle } from '../vehicles/vehicles.server';
 import { CategoriesErrorCode } from './categories.errors';
 import { createCategory, deleteCategory, listCategories, updateCategory } from './categories.server';
 import { ServiceStatus } from './service-status';
@@ -22,39 +24,6 @@ const LISTED_WITHOUT_INTERVAL = {
     serviceRemaining: { km: null, days: null }
 };
 
-async function createUser(username: string): Promise<SessionUser> {
-    return db.user.create({
-        data: {
-            username,
-            email: `${username}@example.com`,
-            passwordHash: 'not-a-real-hash',
-            passwordSetAt: toDbDateTime(NOW),
-            role: Role.USER,
-            state: UserState.ACTIVE,
-            createdAt: toDbDateTime(NOW),
-            updatedAt: toDbDateTime(NOW)
-        },
-        select: { id: true, username: true, email: true, role: true }
-    });
-}
-
-async function createOctavia(owner: SessionUser): Promise<string> {
-    const { id } = await createVehicle(
-        owner,
-        {
-            manufacturer: 'Škoda',
-            model: 'Octavia',
-            fuels: [Fuel.PETROL],
-            firstRegistration: null,
-            licensePlate: null,
-            vin: null,
-            colour: null
-        },
-        NOW
-    );
-    return id;
-}
-
 /** An Expense of 120 EUR in the Category, with no description and no Odometer reading. */
 async function addExpense(owner: SessionUser, vehicleId: string, categoryId: string) {
     return createExpense(
@@ -67,15 +36,15 @@ async function addExpense(owner: SessionUser, vehicleId: string, categoryId: str
 
 describe('createCategory and listCategories', () => {
     it('gives a new Vehicle no Categories', async () => {
-        const jana = await createUser('jana');
-        const vehicleId = await createOctavia(jana);
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createTestVehicle(jana, NOW);
 
         expect(await listCategories(jana, vehicleId, NOW)).toEqual([]);
     });
 
     it('adds Categories and lists them by name in Slovak order, ignoring letter case, with how many Expenses each has', async () => {
-        const jana = await createUser('jana');
-        const vehicleId = await createOctavia(jana);
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createTestVehicle(jana, NOW);
         const tyres = await createCategory(jana, vehicleId, { name: 'Pneumatiky', ...NO_INTERVAL }, NOW);
         const stk = await createCategory(jana, vehicleId, { name: 'STK', ...NO_INTERVAL }, NOW);
         const insurance = await createCategory(jana, vehicleId, { name: 'poistenie', ...NO_INTERVAL }, NOW);
@@ -92,8 +61,8 @@ describe('createCategory and listCategories', () => {
     });
 
     it('stores the creation time from `now`', async () => {
-        const jana = await createUser('jana');
-        const vehicleId = await createOctavia(jana);
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createTestVehicle(jana, NOW);
 
         const { id } = await createCategory(jana, vehicleId, { name: 'STK', ...NO_INTERVAL }, NOW);
 
@@ -104,9 +73,9 @@ describe('createCategory and listCategories', () => {
     });
 
     it('refuses a name the Vehicle already has, whatever its letter case, but allows it on another Vehicle', async () => {
-        const jana = await createUser('jana');
-        const octavia = await createOctavia(jana);
-        const fabia = await createOctavia(jana);
+        const jana = await createTestUser('jana', NOW);
+        const octavia = await createTestVehicle(jana, NOW);
+        const fabia = await createTestVehicle(jana, NOW);
         await createCategory(jana, octavia, { name: 'Servis', ...NO_INTERVAL }, NOW);
 
         await expect(createCategory(jana, octavia, { name: 'SERVIS', ...NO_INTERVAL }, NOW)).rejects.toMatchObject({
@@ -116,8 +85,8 @@ describe('createCategory and listCategories', () => {
     });
 
     it("deletes a Vehicle's Categories and Expenses with it", async () => {
-        const jana = await createUser('jana');
-        const vehicleId = await createOctavia(jana);
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createTestVehicle(jana, NOW);
         const { id } = await createCategory(jana, vehicleId, { name: 'STK', ...NO_INTERVAL }, NOW);
         await addExpense(jana, vehicleId, id);
 
@@ -130,8 +99,8 @@ describe('createCategory and listCategories', () => {
 
 describe('updateCategory', () => {
     it('edits a Category at any time, also while it has Expenses, and keeps its creation time', async () => {
-        const jana = await createUser('jana');
-        const vehicleId = await createOctavia(jana);
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createTestVehicle(jana, NOW);
         const { id } = await createCategory(jana, vehicleId, { name: 'Servs', ...NO_INTERVAL }, NOW);
         await addExpense(jana, vehicleId, id);
 
@@ -145,8 +114,8 @@ describe('updateCategory', () => {
     });
 
     it("lets a Category change only its own name's letter case, but refuses another Category's name", async () => {
-        const jana = await createUser('jana');
-        const vehicleId = await createOctavia(jana);
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createTestVehicle(jana, NOW);
         const { id } = await createCategory(jana, vehicleId, { name: 'stk', ...NO_INTERVAL }, NOW);
         await createCategory(jana, vehicleId, { name: 'Servis', ...NO_INTERVAL }, NOW);
 
@@ -163,8 +132,8 @@ describe.each([
     ['the other one starts first', true]
 ])('two renames at the same moment, when %s', (_, lastFirst) => {
     it('refuses one of two Categories renamed to the same name', async () => {
-        const jana = await createUser('jana');
-        const vehicleId = await createOctavia(jana);
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createTestVehicle(jana, NOW);
         const stk = await createCategory(jana, vehicleId, { name: 'STK', ...NO_INTERVAL }, NOW);
         const tyres = await createCategory(jana, vehicleId, { name: 'Pneumatiky', ...NO_INTERVAL }, NOW);
 
@@ -186,8 +155,8 @@ describe.each([
 
 describe('deleteCategory', () => {
     it('deletes a Category that has no Expenses, and refuses to delete it again', async () => {
-        const jana = await createUser('jana');
-        const vehicleId = await createOctavia(jana);
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createTestVehicle(jana, NOW);
         const { id } = await createCategory(jana, vehicleId, { name: 'STK', ...NO_INTERVAL }, NOW);
 
         await deleteCategory(jana, id);
@@ -197,8 +166,8 @@ describe('deleteCategory', () => {
     });
 
     it('refuses to delete a Category while it has Expenses, and deletes it once they are gone', async () => {
-        const jana = await createUser('jana');
-        const vehicleId = await createOctavia(jana);
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createTestVehicle(jana, NOW);
         const { id } = await createCategory(jana, vehicleId, { name: 'STK', ...NO_INTERVAL }, NOW);
         const expense = await addExpense(jana, vehicleId, id);
 
@@ -213,9 +182,9 @@ describe('deleteCategory', () => {
 
 describe('ownership', () => {
     it("treats another User's Vehicle as if it did not exist", async () => {
-        const jana = await createUser('jana');
-        const peter = await createUser('peter');
-        const vehicleId = await createOctavia(jana);
+        const jana = await createTestUser('jana', NOW);
+        const peter = await createTestUser('peter', NOW);
+        const vehicleId = await createTestVehicle(jana, NOW);
         await createCategory(jana, vehicleId, { name: 'STK', ...NO_INTERVAL }, NOW);
 
         await expect(listCategories(peter, vehicleId, NOW)).rejects.toMatchObject({ code: CategoriesErrorCode.VEHICLE_NOT_FOUND });
@@ -226,9 +195,9 @@ describe('ownership', () => {
     });
 
     it("treats another User's Category as if it did not exist, and leaves it unchanged", async () => {
-        const jana = await createUser('jana');
-        const peter = await createUser('peter');
-        const vehicleId = await createOctavia(jana);
+        const jana = await createTestUser('jana', NOW);
+        const peter = await createTestUser('peter', NOW);
+        const vehicleId = await createTestVehicle(jana, NOW);
         const { id } = await createCategory(jana, vehicleId, { name: 'STK', ...NO_INTERVAL }, NOW);
 
         await expect(updateCategory(peter, id, { name: 'Servis', ...NO_INTERVAL }, LATER)).rejects.toMatchObject({
@@ -239,7 +208,7 @@ describe('ownership', () => {
     });
 
     it('refuses a Vehicle or Category that does not exist', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
 
         await expect(listCategories(jana, MISSING_ID, NOW)).rejects.toMatchObject({ code: CategoriesErrorCode.VEHICLE_NOT_FOUND });
         await expect(createCategory(jana, MISSING_ID, { name: 'STK', ...NO_INTERVAL }, NOW)).rejects.toMatchObject({
@@ -259,8 +228,8 @@ describe('Service interval and Service status', () => {
     }
 
     it('stores an interval in km, in months, both or neither, and changes it at any time', async () => {
-        const jana = await createUser('jana');
-        const vehicleId = await createOctavia(jana);
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createTestVehicle(jana, NOW);
         const { id } = await createCategory(jana, vehicleId, { name: 'Olej', serviceIntervalKm: 15_000, serviceIntervalMonths: 12 }, NOW);
         const intervalOf = async () => {
             const [category] = await listCategories(jana, vehicleId, NOW);
@@ -277,8 +246,8 @@ describe('Service interval and Service status', () => {
     });
 
     it('lists each Category with its status at `now`, and none for a Category without an interval', async () => {
-        const jana = await createUser('jana');
-        const vehicleId = await createOctavia(jana);
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createTestVehicle(jana, NOW);
         const { id: never } = await createCategory(
             jana,
             vehicleId,
@@ -321,8 +290,8 @@ describe('Service interval and Service status', () => {
     });
 
     it("measures the distance against the Vehicle's highest reading of any kind", async () => {
-        const jana = await createUser('jana');
-        const vehicleId = await createOctavia(jana);
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createTestVehicle(jana, NOW);
         const { id: oil } = await createCategory(
             jana,
             vehicleId,
@@ -356,8 +325,8 @@ describe('Service interval and Service status', () => {
     });
 
     it('applies only the time part while no Expense of the Category has a reading', async () => {
-        const jana = await createUser('jana');
-        const vehicleId = await createOctavia(jana);
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createTestVehicle(jana, NOW);
         // The interval was added after an Expense without a reading was recorded.
         const { id } = await createCategory(jana, vehicleId, { name: 'Olej', ...NO_INTERVAL }, NOW);
         await addExpenseAt(jana, vehicleId, id, '2026-06-01T08:00:00', null);

@@ -1,29 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { SessionUser } from '../auth/auth.types';
+import { createTestUser } from '../../test/test-user';
 import { db } from '../db.server';
 import { toDbDateTime } from '../date-time.server';
-import { Fuel, Role, UserState } from '../generated/prisma/client';
+import { Fuel, Role } from '../generated/prisma/client';
 import { VehiclesErrorCode } from './vehicles.errors';
 import { createVehicle, deleteVehicle, getVehicle, listVehicles, updateVehicle } from './vehicles.server';
 import type { VehicleInput } from './vehicles.schema';
 
 const NOW = '2026-12-12T10:00:00';
-
-async function createUser(username: string, role: Role = Role.USER): Promise<SessionUser> {
-    return db.user.create({
-        data: {
-            username,
-            email: `${username}@example.com`,
-            passwordHash: 'not-a-real-hash',
-            passwordSetAt: toDbDateTime(NOW),
-            role,
-            state: UserState.ACTIVE,
-            createdAt: toDbDateTime(NOW),
-            updatedAt: toDbDateTime(NOW)
-        },
-        select: { id: true, username: true, email: true, role: true }
-    });
-}
 
 /** A Refueling, written straight to the database until Refuelings have their own services. */
 async function addRefueling(vehicleId: string, fuel: Fuel, dateTime = NOW) {
@@ -57,7 +41,7 @@ const octavia: VehicleInput = {
 
 describe('createVehicle and listVehicles', () => {
     it("adds a Vehicle to the User's list", async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
 
         const { id } = await createVehicle(jana, octavia, NOW);
 
@@ -69,7 +53,7 @@ describe('createVehicle and listVehicles', () => {
 
 describe('getVehicle', () => {
     it('returns every detail of the Vehicle, with its Fuels in the order of the fixed list', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { id } = await createVehicle(
             jana,
             {
@@ -98,7 +82,7 @@ describe('getVehicle', () => {
     });
 
     it('refuses a Vehicle that does not exist', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
 
         await expect(getVehicle(jana, '0193a5e2-7c1d-7000-8000-000000000000')).rejects.toMatchObject({
             code: VehiclesErrorCode.VEHICLE_NOT_FOUND
@@ -108,7 +92,7 @@ describe('getVehicle', () => {
 
 describe('updateVehicle', () => {
     it("replaces the Vehicle's details and Fuels", async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { id } = await createVehicle(jana, { ...octavia, fuels: [Fuel.PETROL, Fuel.LPG] }, NOW);
         const changed: VehicleInput = {
             manufacturer: 'Škoda',
@@ -130,7 +114,7 @@ describe('updateVehicle', () => {
     });
 
     it('removes a Fuel that no Refueling uses, and keeps one that Refuelings use', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { id } = await createVehicle(jana, { ...octavia, fuels: [Fuel.PETROL, Fuel.LPG] }, NOW);
         await addRefueling(id, Fuel.PETROL);
 
@@ -140,7 +124,7 @@ describe('updateVehicle', () => {
     });
 
     it('refuses to remove a Fuel that a Refueling uses, and changes nothing', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { id } = await createVehicle(jana, { ...octavia, fuels: [Fuel.PETROL, Fuel.LPG] }, NOW);
         await addRefueling(id, Fuel.LPG);
 
@@ -151,7 +135,7 @@ describe('updateVehicle', () => {
     });
 
     it('refuses a Vehicle that does not exist', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
 
         await expect(updateVehicle(jana, '0193a5e2-7c1d-7000-8000-000000000000', octavia, LATER)).rejects.toMatchObject({
             code: VehiclesErrorCode.VEHICLE_NOT_FOUND
@@ -161,7 +145,7 @@ describe('updateVehicle', () => {
 
 describe('deleteVehicle', () => {
     it('deletes the Vehicle and, through the database, its Fuels and Refuelings', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { id } = await createVehicle(jana, { ...octavia, fuels: [Fuel.PETROL, Fuel.LPG] }, NOW);
         const kept = await createVehicle(jana, { ...octavia, model: 'Fabia', fuels: [Fuel.PETROL] }, NOW);
         await addRefueling(id, Fuel.PETROL);
@@ -177,7 +161,7 @@ describe('deleteVehicle', () => {
     });
 
     it('refuses a Vehicle that was already deleted', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { id } = await createVehicle(jana, octavia, NOW);
         await deleteVehicle(jana, id);
 
@@ -185,7 +169,7 @@ describe('deleteVehicle', () => {
     });
 
     it('goes with its User when an Admin deletes the User, Refuelings included', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { id } = await createVehicle(jana, octavia, NOW);
         await addRefueling(id, Fuel.DIESEL);
 
@@ -201,8 +185,8 @@ describe('ownership', () => {
         ['another User', Role.USER],
         ['an Admin', Role.ADMIN]
     ])("keeps a User's Vehicles away from %s", async (_, role) => {
-        const jana = await createUser('jana');
-        const other = await createUser('peter', role);
+        const jana = await createTestUser('jana', NOW);
+        const other = await createTestUser('peter', NOW, { role });
         const { id } = await createVehicle(jana, octavia, NOW);
 
         expect(await listVehicles(other)).toEqual([]);
@@ -215,8 +199,8 @@ describe('ownership', () => {
     });
 
     it("lists only the User's own Vehicles, by manufacturer and model name in Slovak order, ignoring letter case", async () => {
-        const jana = await createUser('jana');
-        const peter = await createUser('peter');
+        const jana = await createTestUser('jana', NOW);
+        const peter = await createTestUser('peter', NOW);
         const fabia = await createVehicle(jana, { ...octavia, model: 'Fabia' }, NOW);
         await createVehicle(peter, { ...octavia, model: 'Kodiaq' }, NOW);
         const passat = await createVehicle(jana, { ...octavia, manufacturer: 'Volkswagen', model: 'Passat' }, NOW);

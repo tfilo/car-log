@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { SessionUser } from '../auth/auth.types';
+import { createTestUser } from '../../test/test-user';
 import { db } from '../db.server';
-import { toDbDateTime } from '../date-time.server';
-import { Fuel, Role, UserState } from '../generated/prisma/client';
+import { Fuel } from '../generated/prisma/client';
 import { listExpenses } from '../expenses/expenses.server';
 import { listRefuelings } from '../refuelings/refuelings.server';
 import { createVehicle, getVehicle, listVehicles } from '../vehicles/vehicles.server';
@@ -10,22 +9,6 @@ import { ImportErrorCode, type ImportError } from './import.errors';
 import { importBackup } from './import.server';
 
 const NOW = '2026-12-12T10:00:00';
-
-async function createUser(username: string): Promise<SessionUser> {
-    return db.user.create({
-        data: {
-            username,
-            email: `${username}@example.com`,
-            passwordHash: 'not-a-real-hash',
-            passwordSetAt: toDbDateTime(NOW),
-            role: Role.USER,
-            state: UserState.ACTIVE,
-            createdAt: toDbDateTime(NOW),
-            updatedAt: toDbDateTime(NOW)
-        },
-        select: { id: true, username: true, email: true, role: true }
-    });
-}
 
 function vehicle(change: Record<string, unknown> = {}) {
     return {
@@ -72,7 +55,7 @@ async function refusal(promise: Promise<unknown>): Promise<ImportError> {
 
 describe('importBackup', () => {
     it('adds each Vehicle of the file with its Fuels, Refuelings and Expenses', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
 
         expect(await importBackup(jana, file(vehicle()), NOW)).toEqual({ vehicles: 1, refuelings: 2, expenses: 3 });
 
@@ -139,7 +122,7 @@ describe('importBackup', () => {
     });
 
     it('creates Categories only on the Vehicles whose Expenses use them, one per name whatever the case, without Service intervals', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const felicia = vehicle({
             manufacturer: 'Škoda',
             model: 'Felicia',
@@ -162,7 +145,7 @@ describe('importBackup', () => {
     });
 
     it('adds new Vehicles and never merges them into the User’s existing ones', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const existing = await createVehicle(
             jana,
             {
@@ -185,7 +168,7 @@ describe('importBackup', () => {
     });
 
     it('imports nothing when any Vehicle breaks a rule, and lists every problem', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const broken = vehicle({ model: 'Fabia', fuels: ['DIESEL'] });
 
         const error = await refusal(importBackup(jana, file(vehicle(), broken), NOW));
@@ -202,7 +185,7 @@ describe('importBackup', () => {
     });
 
     it('imports nothing when writing fails part way', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const fabia = vehicle({
             model: 'Fabia',
             expenses: [{ expenseType: 'STK', price: '1', odometer: null, dateTime: '2026-01-01T08:00:00', description: 'fails' }]

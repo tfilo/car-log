@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { expectOneSucceeded, expectSucceededOrRefused, raceForVehicle } from '../../test/race';
+import { createTestUser } from '../../test/test-user';
+import { createTestVehicle } from '../../test/test-vehicle';
 import type { SessionUser } from '../auth/auth.types';
 import { CategoriesErrorCode } from '../categories/categories.errors';
 import { createCategory, deleteCategory, listCategories } from '../categories/categories.server';
 import { db } from '../db.server';
 import { toDbDateTime } from '../date-time.server';
-import { Fuel, Role, UserState } from '../generated/prisma/client';
+import { Fuel } from '../generated/prisma/client';
 import { OdometerRecordKind } from '../odometer/odometer-record';
 import { RefuelingsErrorCode } from '../refuelings/refuelings.errors';
 import { createRefueling, listRefuelings, updateRefueling } from '../refuelings/refuelings.server';
 import { vehicleStatistics } from '../statistics/statistics.server';
-import { createVehicle } from '../vehicles/vehicles.server';
 import { ExpensesErrorCode } from './expenses.errors';
 import type { ExpenseInput } from './expenses.schema';
 import { createExpense, deleteExpense, listExpenses, updateExpense } from './expenses.server';
@@ -19,37 +20,9 @@ const NOW = '2026-12-12T10:00:00';
 const LATER = '2026-12-13T08:30:00';
 const MISSING_ID = '0193a5e2-7c1d-7000-8000-000000000000';
 
-async function createUser(username: string): Promise<SessionUser> {
-    return db.user.create({
-        data: {
-            username,
-            email: `${username}@example.com`,
-            passwordHash: 'not-a-real-hash',
-            passwordSetAt: toDbDateTime(NOW),
-            role: Role.USER,
-            state: UserState.ACTIVE,
-            createdAt: toDbDateTime(NOW),
-            updatedAt: toDbDateTime(NOW)
-        },
-        select: { id: true, username: true, email: true, role: true }
-    });
-}
-
 /** A Škoda Octavia with the Categories STK and Servis. */
 async function createOctavia(owner: SessionUser) {
-    const { id: vehicleId } = await createVehicle(
-        owner,
-        {
-            manufacturer: 'Škoda',
-            model: 'Octavia',
-            fuels: [Fuel.PETROL],
-            firstRegistration: null,
-            licensePlate: null,
-            vin: null,
-            colour: null
-        },
-        NOW
-    );
+    const vehicleId = await createTestVehicle(owner, NOW);
     const noInterval = { serviceIntervalKm: null, serviceIntervalMonths: null };
     const stk = await createCategory(owner, vehicleId, { name: 'STK', ...noInterval }, NOW);
     const service = await createCategory(owner, vehicleId, { name: 'Servis', ...noInterval }, NOW);
@@ -72,7 +45,7 @@ async function listAll(owner: SessionUser, vehicleId: string, categoryId: string
 
 describe('createExpense and listExpenses', () => {
     it('records an Expense with every field and lists it with its Category', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, stk } = await createOctavia(jana);
 
         const { id } = await createExpense(
@@ -99,7 +72,7 @@ describe('createExpense and listExpenses', () => {
     });
 
     it('records an Expense with a price of 0 and without a description or reading', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, service } = await createOctavia(jana);
 
         const { id } = await createExpense(jana, vehicleId, expense(service, { price: '0' }), NOW);
@@ -122,7 +95,7 @@ describe('createExpense and listExpenses', () => {
     });
 
     it('stores the creation time from `now`', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, stk } = await createOctavia(jana);
 
         const { id } = await createExpense(jana, vehicleId, expense(stk), NOW);
@@ -134,7 +107,7 @@ describe('createExpense and listExpenses', () => {
     });
 
     it('lists newest first, one page at a time, with the total over all pages', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, stk } = await createOctavia(jana);
         for (const day of ['03', '01', '04', '02', '05']) {
             await createExpense(jana, vehicleId, expense(stk, { dateTime: `2026-03-${day}T08:00:00`, price: day }), NOW);
@@ -149,7 +122,7 @@ describe('createExpense and listExpenses', () => {
     });
 
     it('lists only the Expenses of one Category when filtered', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, stk, service } = await createOctavia(jana);
         await createExpense(jana, vehicleId, expense(stk), NOW);
         await createExpense(jana, vehicleId, expense(service), NOW);
@@ -162,7 +135,7 @@ describe('createExpense and listExpenses', () => {
     });
 
     it('refuses a Category of another Vehicle, or one that does not exist', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const octavia = await createOctavia(jana);
         const fabia = await createOctavia(jana);
 
@@ -178,7 +151,7 @@ describe('createExpense and listExpenses', () => {
 
 describe('the odometer history shared with Refuelings', () => {
     it('checks an Expense against Refuelings, and names the Refueling it conflicts with', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, stk } = await createOctavia(jana);
         await createRefueling(jana, vehicleId, refuelingAt('2026-03-01T14:05:00', 50120), NOW);
         await createRefueling(jana, vehicleId, refuelingAt('2026-03-10T18:30:00', 50800), NOW);
@@ -199,7 +172,7 @@ describe('the odometer history shared with Refuelings', () => {
     });
 
     it('checks a Refueling against Expenses, and names the Expense it conflicts with', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, service } = await createOctavia(jana);
         await createExpense(jana, vehicleId, expense(service, { dateTime: '2026-03-05T12:00:00', odometer: 50500 }), NOW);
 
@@ -215,7 +188,7 @@ describe('the odometer history shared with Refuelings', () => {
     });
 
     it('checks Expenses against each other', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, stk, service } = await createOctavia(jana);
         await createExpense(jana, vehicleId, expense(stk, { dateTime: '2026-03-05T12:00:00', odometer: 50500 }), NOW);
 
@@ -228,7 +201,7 @@ describe('the odometer history shared with Refuelings', () => {
     });
 
     it('skips Expenses without a reading, in both directions', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, stk } = await createOctavia(jana);
         await createRefueling(jana, vehicleId, refuelingAt('2026-03-10T18:30:00', 50800), NOW);
 
@@ -242,7 +215,7 @@ describe('the odometer history shared with Refuelings', () => {
     });
 
     it('lets an edit keep its reading without conflicting with the Expense itself, and checks a moved one against its new neighbours', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, stk } = await createOctavia(jana);
         await createRefueling(jana, vehicleId, refuelingAt('2026-03-10T18:30:00', 50800), NOW);
         const { id } = await createExpense(jana, vehicleId, expense(stk, { dateTime: '2026-03-05T12:00:00', odometer: 50500 }), NOW);
@@ -263,7 +236,7 @@ describe('the odometer history shared with Refuelings', () => {
     });
 
     it('names the highest earlier or the lowest later of several conflicting records, and among equal readings the nearest', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, stk } = await createOctavia(jana);
         await createRefueling(jana, vehicleId, refuelingAt('2026-03-01T08:00:00', 50100), NOW);
         await createExpense(jana, vehicleId, expense(stk, { dateTime: '2026-03-02T08:00:00', odometer: 50200 }), NOW);
@@ -287,7 +260,7 @@ describe('the odometer history shared with Refuelings', () => {
     });
 
     it('refuses an edit to a reading that does not fit, and changes nothing', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, stk } = await createOctavia(jana);
         await createRefueling(jana, vehicleId, refuelingAt('2026-03-01T14:05:00', 50120), NOW);
         await createRefueling(jana, vehicleId, refuelingAt('2026-03-10T18:30:00', 50800), NOW);
@@ -312,7 +285,7 @@ describe('the odometer history shared with Refuelings', () => {
     });
 
     it('leaves Expense readings out of the km driven for the Cost per 100 km', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, stk } = await createOctavia(jana);
         await createRefueling(jana, vehicleId, refuelingAt('2026-02-20T08:00:00', 10_000), NOW);
         await createExpense(jana, vehicleId, expense(stk, { dateTime: '2026-02-28T08:00:00', odometer: 10_300 }), NOW);
@@ -328,7 +301,7 @@ describe('the odometer history shared with Refuelings', () => {
 
 describe('updateExpense and deleteExpense', () => {
     it('replaces every value, its Category included, and keeps the creation time', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, stk, service } = await createOctavia(jana);
         const { id } = await createExpense(jana, vehicleId, expense(stk, { description: 'Emisná kontrola', odometer: 50120 }), NOW);
 
@@ -357,7 +330,7 @@ describe('updateExpense and deleteExpense', () => {
     });
 
     it("refuses to move an Expense to another Vehicle's Category, and changes nothing", async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const octavia = await createOctavia(jana);
         const fabia = await createOctavia(jana);
         const { id } = await createExpense(jana, octavia.vehicleId, expense(octavia.stk), NOW);
@@ -371,7 +344,7 @@ describe('updateExpense and deleteExpense', () => {
     });
 
     it('deletes an Expense, and refuses to delete or edit it again', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, stk } = await createOctavia(jana);
         const { id } = await createExpense(jana, vehicleId, expense(stk), NOW);
 
@@ -388,7 +361,7 @@ describe.each([
     ['the other one starts first', true]
 ])('two changes at the same moment, when %s', (_, lastFirst) => {
     it('keeps the Odometer readings in order when a Refueling and an Expense are edited', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, stk } = await createOctavia(jana);
         const refueling = await createRefueling(jana, vehicleId, refuelingAt('2026-03-01T08:00:00', 50120), NOW);
         const later = { dateTime: '2026-03-10T18:30:00' };
@@ -412,7 +385,7 @@ describe.each([
     });
 
     it('never leaves an Expense in a Category that is deleted', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, stk, service } = await createOctavia(jana);
         const { id } = await createExpense(jana, vehicleId, expense(stk), NOW);
 
@@ -429,7 +402,7 @@ describe.each([
     });
 
     it('deletes an Expense that is being edited', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, stk } = await createOctavia(jana);
         const { id } = await createExpense(jana, vehicleId, expense(stk), NOW);
 
@@ -447,8 +420,8 @@ describe.each([
 
 describe('ownership', () => {
     it("treats another User's Vehicle and Category as if they did not exist", async () => {
-        const jana = await createUser('jana');
-        const peter = await createUser('peter');
+        const jana = await createTestUser('jana', NOW);
+        const peter = await createTestUser('peter', NOW);
         const { vehicleId, stk } = await createOctavia(jana);
         const peters = await createOctavia(peter);
         await createExpense(jana, vehicleId, expense(stk), NOW);
@@ -466,8 +439,8 @@ describe('ownership', () => {
     });
 
     it("treats another User's Expense as if it did not exist, and leaves it unchanged", async () => {
-        const jana = await createUser('jana');
-        const peter = await createUser('peter');
+        const jana = await createTestUser('jana', NOW);
+        const peter = await createTestUser('peter', NOW);
         const { vehicleId, stk } = await createOctavia(jana);
         const { id } = await createExpense(jana, vehicleId, expense(stk), NOW);
 
@@ -479,7 +452,7 @@ describe('ownership', () => {
     });
 
     it('refuses a Vehicle or Expense that does not exist', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { stk } = await createOctavia(jana);
 
         await expect(listAll(jana, MISSING_ID)).rejects.toMatchObject({ code: ExpensesErrorCode.VEHICLE_NOT_FOUND });
@@ -494,7 +467,7 @@ describe('ownership', () => {
 
 describe('Odometer reading in a Category with a distance interval', () => {
     it('is required on create and on edit, and not in a Category with only a time interval', async () => {
-        const jana = await createUser('jana');
+        const jana = await createTestUser('jana', NOW);
         const { vehicleId, stk } = await createOctavia(jana);
         const { id: oil } = await createCategory(
             jana,
