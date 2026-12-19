@@ -1,31 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { createTestUser } from '../../test/test-user';
 import { db } from '../db.server';
-import { toDbDateTime } from '../date-time.server';
 import { Role, UserState } from '../generated/prisma/client';
 import { AuthErrorCode } from './auth.errors';
-import { hashPassword } from './password.server';
 import { deleteExpiredSessions, login, logout, resolveSession } from './session.server';
 
 const NOW = '2026-12-08T10:00:00';
 const PASSWORD = 'Abcdefghij12';
 
-async function createUser({ username = 'jana', email = 'jana@example.com', state = UserState.ACTIVE as UserState } = {}) {
-    return db.user.create({
-        data: {
-            username,
-            email,
-            passwordHash: await hashPassword(PASSWORD),
-            role: Role.ADMIN,
-            state,
-            createdAt: toDbDateTime(NOW),
-            updatedAt: toDbDateTime(NOW)
-        }
-    });
-}
-
 describe('login', () => {
     it('starts a session for a username and password, which then identifies the User', async () => {
-        const user = await createUser();
+        const user = await createTestUser('jana', NOW, { password: PASSWORD, role: Role.ADMIN });
 
         const { token } = await login({ identifier: 'jana', password: PASSWORD }, NOW);
 
@@ -34,7 +19,7 @@ describe('login', () => {
     });
 
     it('accepts the email instead of the username, ignoring letter case', async () => {
-        await createUser();
+        await createTestUser('jana', NOW, { password: PASSWORD });
 
         const { token } = await login({ identifier: 'Jana@Example.COM', password: PASSWORD }, NOW);
 
@@ -46,7 +31,7 @@ describe('login', () => {
         ['an unknown username', 'peter', PASSWORD],
         ['an unknown email', 'peter@example.com', PASSWORD]
     ])('refuses %s with one message that does not say which part is wrong', async (_, identifier, password) => {
-        await createUser();
+        await createTestUser('jana', NOW, { password: PASSWORD });
 
         await expect(login({ identifier, password }, NOW)).rejects.toMatchObject({ code: AuthErrorCode.INVALID_CREDENTIALS });
     });
@@ -55,7 +40,7 @@ describe('login', () => {
         [UserState.PENDING, AuthErrorCode.USER_PENDING],
         [UserState.DISABLED, AuthErrorCode.USER_DISABLED]
     ])('refuses a %s User with the right password, saying why', async (state, code) => {
-        await createUser({ state });
+        await createTestUser('jana', NOW, { state, password: PASSWORD });
 
         await expect(login({ identifier: 'jana', password: PASSWORD }, NOW)).rejects.toMatchObject({ code });
         await expect(login({ identifier: 'jana', password: 'Abcdefghij13' }, NOW)).rejects.toMatchObject({
@@ -65,7 +50,7 @@ describe('login', () => {
     });
 
     it('stores only a hash of the session token', async () => {
-        await createUser();
+        await createTestUser('jana', NOW, { password: PASSWORD });
 
         const { token } = await login({ identifier: 'jana', password: PASSWORD }, NOW);
 
@@ -77,7 +62,7 @@ describe('login', () => {
 
 describe('resolveSession', () => {
     async function loggedIn(now = NOW) {
-        await createUser();
+        await createTestUser('jana', NOW, { password: PASSWORD });
         return (await login({ identifier: 'jana', password: PASSWORD }, now)).token;
     }
 
@@ -125,7 +110,7 @@ describe('resolveSession', () => {
 
 describe('logout', () => {
     it('ends only the session it is given', async () => {
-        await createUser();
+        await createTestUser('jana', NOW, { password: PASSWORD });
         const first = (await login({ identifier: 'jana', password: PASSWORD }, NOW)).token;
         const second = (await login({ identifier: 'jana', password: PASSWORD }, NOW)).token;
 
@@ -138,7 +123,7 @@ describe('logout', () => {
 
 describe('deleteExpiredSessions', () => {
     it('deletes a session from its expiresAt on, without its cookie, and keeps one that expires a second later', async () => {
-        await createUser();
+        await createTestUser('jana', NOW, { password: PASSWORD });
         // Both sessions last 30 days, so they expire at 2027-01-07T10:00:00 and 10:00:01.
         const expiring = (await login({ identifier: 'jana', password: PASSWORD }, '2026-12-08T10:00:00')).token;
         const valid = (await login({ identifier: 'jana', password: PASSWORD }, '2026-12-08T10:00:01')).token;
@@ -154,7 +139,7 @@ describe('deleteExpiredSessions', () => {
     });
 
     it('can run again, or at the same time, with nothing left to delete', async () => {
-        await createUser();
+        await createTestUser('jana', NOW, { password: PASSWORD });
         await login({ identifier: 'jana', password: PASSWORD }, NOW);
 
         const counts = await Promise.all([deleteExpiredSessions('2027-01-07T10:00:00'), deleteExpiredSessions('2027-01-07T10:00:00')]);

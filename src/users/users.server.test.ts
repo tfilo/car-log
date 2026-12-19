@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createInMemoryMailer } from '../../test/in-memory-mailer';
+import { createTestUser } from '../../test/test-user';
 import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
 import { toDbDateTime } from '../date-time.server';
@@ -27,27 +28,8 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-async function createUser(
-    username: string,
-    { role = Role.USER as Role, state = UserState.ACTIVE as UserState, createdAt = NOW, hasPassword = true } = {}
-) {
-    return db.user.create({
-        data: {
-            username,
-            email: `${username}@example.com`,
-            passwordHash: 'not-a-real-hash',
-            passwordSetAt: hasPassword ? toDbDateTime(createdAt) : null,
-            role,
-            state,
-            createdAt: toDbDateTime(createdAt),
-            updatedAt: toDbDateTime(createdAt)
-        },
-        select: { id: true, username: true, email: true, role: true }
-    });
-}
-
 function createAdmin(username = 'jana'): Promise<SessionUser> {
-    return createUser(username, { role: Role.ADMIN });
+    return createTestUser(username, NOW, { role: Role.ADMIN });
 }
 
 const APP_URL = 'https://car-log.example.com';
@@ -84,10 +66,10 @@ function stateOf(username: string) {
 describe('listUsers', () => {
     it('lists Pending Users first, longest waiting first, then everyone else by username, each with their state and Role', async () => {
         const admin = await createAdmin('jana');
-        await createUser('zuzana', { state: UserState.PENDING, createdAt: '2026-12-04T09:00:00' });
-        await createUser('adam', { state: UserState.DISABLED });
-        await createUser('boris', { state: UserState.PENDING, createdAt: '2026-12-05T09:00:00' });
-        await createUser('cyril');
+        await createTestUser('zuzana', NOW, { state: UserState.PENDING, createdAt: '2026-12-04T09:00:00' });
+        await createTestUser('adam', NOW, { state: UserState.DISABLED });
+        await createTestUser('boris', NOW, { state: UserState.PENDING, createdAt: '2026-12-05T09:00:00' });
+        await createTestUser('cyril', NOW);
 
         const users = await listUsers(admin);
 
@@ -101,7 +83,7 @@ describe('listUsers', () => {
     });
 
     it('is refused to a User who is not an Admin', async () => {
-        const user = await createUser('peter');
+        const user = await createTestUser('peter', NOW);
 
         await expect(listUsers(user)).rejects.toMatchObject({ code: UsersErrorCode.FORBIDDEN });
     });
@@ -110,7 +92,7 @@ describe('listUsers', () => {
 describe('approveUser', () => {
     it('makes a Pending User Active, emails them that they were approved and reports them notified', async () => {
         const admin = await createAdmin();
-        const peter = await createUser('peter', { state: UserState.PENDING });
+        const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
         const { mailer, deps } = setup();
 
         const outcome = await approveUser(deps, admin, peter.id, LATER);
@@ -125,7 +107,7 @@ describe('approveUser', () => {
     // The email must describe a decision that is really saved.
     it('sends the email only after the User is saved as Active', async () => {
         const admin = await createAdmin();
-        const peter = await createUser('peter', { state: UserState.PENDING });
+        const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
         const { seen, mailer } = createObservingMailer();
 
         await approveUser({ mailer, appUrl: APP_URL }, admin, peter.id, LATER);
@@ -136,7 +118,7 @@ describe('approveUser', () => {
     // The decision stands; the Admin is told the person was not notified, so they can tell them another way.
     it('keeps the User Active when the email cannot be sent, logs the failure and reports them not notified', async () => {
         const admin = await createAdmin();
-        const peter = await createUser('peter', { state: UserState.PENDING });
+        const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
         const errorLog = captureErrorLog();
 
         const outcome = await approveUser({ mailer: failingMailer, appUrl: APP_URL }, admin, peter.id, LATER);
@@ -151,7 +133,7 @@ describe('approveUser', () => {
 
     it.each([UserState.ACTIVE, UserState.DISABLED])('refuses a User who is %s, and changes and sends nothing', async (state) => {
         const admin = await createAdmin();
-        const peter = await createUser('peter', { state });
+        const peter = await createTestUser('peter', NOW, { state });
         const { mailer, deps } = setup();
 
         await expect(approveUser(deps, admin, peter.id, LATER)).rejects.toMatchObject({ code: UsersErrorCode.INVALID_USER_STATE });
@@ -171,8 +153,8 @@ describe('approveUser', () => {
     });
 
     it('is refused to a User who is not an Admin, and changes and sends nothing', async () => {
-        const fero = await createUser('fero');
-        const peter = await createUser('peter', { state: UserState.PENDING });
+        const fero = await createTestUser('fero', NOW);
+        const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
         const { mailer, deps } = setup();
 
         await expect(approveUser(deps, fero, peter.id, LATER)).rejects.toMatchObject({ code: UsersErrorCode.FORBIDDEN });
@@ -185,7 +167,7 @@ describe('approveUser', () => {
 describe('rejectUser', () => {
     it('deletes a Pending User, emails them that they were rejected and reports them notified', async () => {
         const admin = await createAdmin();
-        const peter = await createUser('peter', { state: UserState.PENDING });
+        const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
         const { mailer, deps } = setup();
 
         const outcome = await rejectUser(deps, admin, peter.id);
@@ -198,7 +180,7 @@ describe('rejectUser', () => {
     // The email must describe a decision that is really saved.
     it('sends the email only after the User is deleted', async () => {
         const admin = await createAdmin();
-        const peter = await createUser('peter', { state: UserState.PENDING });
+        const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
         const { seen, mailer } = createObservingMailer();
 
         await rejectUser({ mailer, appUrl: APP_URL }, admin, peter.id);
@@ -209,7 +191,7 @@ describe('rejectUser', () => {
     // The decision stands; the Admin is told the person was not notified, so they can tell them another way.
     it('keeps the User deleted when the email cannot be sent, logs the failure and reports them not notified', async () => {
         const admin = await createAdmin();
-        const peter = await createUser('peter', { state: UserState.PENDING });
+        const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
         const errorLog = captureErrorLog();
 
         const outcome = await rejectUser({ mailer: failingMailer, appUrl: APP_URL }, admin, peter.id);
@@ -225,7 +207,7 @@ describe('rejectUser', () => {
     // Rejecting is only for Pending Users: an Active or Disabled User keeps their data.
     it.each([UserState.ACTIVE, UserState.DISABLED])('refuses a User who is %s, and deletes and sends nothing', async (state) => {
         const admin = await createAdmin();
-        const peter = await createUser('peter', { state });
+        const peter = await createTestUser('peter', NOW, { state });
         const { mailer, deps } = setup();
 
         await expect(rejectUser(deps, admin, peter.id)).rejects.toMatchObject({ code: UsersErrorCode.INVALID_USER_STATE });
@@ -236,7 +218,7 @@ describe('rejectUser', () => {
 
     it('refuses a User who does not exist, for example one another Admin has just rejected', async () => {
         const admin = await createAdmin();
-        const peter = await createUser('peter', { state: UserState.PENDING });
+        const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
         const { mailer, deps } = setup();
         await rejectUser(deps, admin, peter.id);
 
@@ -245,8 +227,8 @@ describe('rejectUser', () => {
     });
 
     it('is refused to a User who is not an Admin, and deletes and sends nothing', async () => {
-        const fero = await createUser('fero');
-        const peter = await createUser('peter', { state: UserState.PENDING });
+        const fero = await createTestUser('fero', NOW);
+        const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
         const { mailer, deps } = setup();
 
         await expect(rejectUser(deps, fero, peter.id)).rejects.toMatchObject({ code: UsersErrorCode.FORBIDDEN });
@@ -261,7 +243,7 @@ describe('simultaneous decisions', () => {
     it('lets only one of a simultaneous approve and reject take effect, and sends exactly one email', async () => {
         const admin = await createAdmin();
         const jozef = await createAdmin('jozef');
-        const peter = await createUser('peter', { state: UserState.PENDING });
+        const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
         const { mailer, deps } = setup();
 
         const [approved, rejected] = await Promise.allSettled([
@@ -356,7 +338,7 @@ describe('createUser', () => {
         ['email', { email: 'FERO@example.com', username: 'other' }, UsersErrorCode.EMAIL_TAKEN]
     ])('refuses a %s that a User already has, ignoring letter case, and sends nothing', async (_, input, code) => {
         const admin = await createAdmin();
-        await createUser('fero');
+        await createTestUser('fero', NOW);
         const { mailer, deps } = setup();
 
         await expect(createUserAsAdmin(deps, admin, { ...input, role: Role.USER }, LATER)).rejects.toMatchObject({ code });
@@ -386,7 +368,7 @@ describe('createUser', () => {
     });
 
     it('is refused to a User who is not an Admin, and creates and sends nothing', async () => {
-        const fero = await createUser('fero');
+        const fero = await createTestUser('fero', NOW);
         const { mailer, deps } = setup();
 
         await expect(
@@ -407,7 +389,7 @@ async function logIn(username: string): Promise<string> {
 describe('disableUser', () => {
     it('makes an Active User Disabled and ends all of their sessions at once', async () => {
         const admin = await createAdmin();
-        const peter = await createUser('peter');
+        const peter = await createTestUser('peter', NOW);
         const phone = await logIn('peter');
         const laptop = await logIn('peter');
 
@@ -421,8 +403,8 @@ describe('disableUser', () => {
 
     it("leaves other Users' sessions alone", async () => {
         const admin = await createAdmin();
-        const peter = await createUser('peter');
-        const fero = await createUser('fero');
+        const peter = await createTestUser('peter', NOW);
+        const fero = await createTestUser('fero', NOW);
         const ferosSession = await logIn('fero');
 
         await disableUser(admin, peter.id, LATER);
@@ -452,7 +434,7 @@ describe('disableUser', () => {
         const admin = await createAdmin();
         const session = await logIn('jana');
         // A Disabled Admin does not count.
-        await createUser('jozef', { role: Role.ADMIN, state: UserState.DISABLED });
+        await createTestUser('jozef', NOW, { role: Role.ADMIN, state: UserState.DISABLED });
 
         await expect(disableUser(admin, admin.id, LATER)).rejects.toMatchObject({ code: UsersErrorCode.LAST_ADMIN });
 
@@ -463,7 +445,7 @@ describe('disableUser', () => {
     // The new Admin cannot log in until they act on their email, which they may never do.
     it('refuses to disable the last Admin who has set a password, even when an Admin created by an Admin has not set one yet', async () => {
         const admin = await createAdmin();
-        await createUser('jozef', { role: Role.ADMIN, hasPassword: false });
+        await createTestUser('jozef', NOW, { role: Role.ADMIN, neverSetPassword: true });
 
         await expect(disableUser(admin, admin.id, LATER)).rejects.toMatchObject({ code: UsersErrorCode.LAST_ADMIN });
 
@@ -472,7 +454,7 @@ describe('disableUser', () => {
 
     it('disables an Admin who has not set a password yet, even when they would otherwise be the last Admin but one', async () => {
         const admin = await createAdmin();
-        const jozef = await createUser('jozef', { role: Role.ADMIN, hasPassword: false });
+        const jozef = await createTestUser('jozef', NOW, { role: Role.ADMIN, neverSetPassword: true });
 
         await disableUser(admin, jozef.id, LATER);
 
@@ -494,7 +476,7 @@ describe('disableUser', () => {
 
     it.each([UserState.PENDING, UserState.DISABLED])('refuses a User who is %s', async (state) => {
         const admin = await createAdmin();
-        const peter = await createUser('peter', { state });
+        const peter = await createTestUser('peter', NOW, { state });
 
         await expect(disableUser(admin, peter.id, LATER)).rejects.toMatchObject({ code: UsersErrorCode.INVALID_USER_STATE });
 
@@ -510,8 +492,8 @@ describe('disableUser', () => {
     });
 
     it('is refused to a User who is not an Admin, and changes nothing', async () => {
-        const fero = await createUser('fero');
-        const peter = await createUser('peter');
+        const fero = await createTestUser('fero', NOW);
+        const peter = await createTestUser('peter', NOW);
 
         await expect(disableUser(fero, peter.id, LATER)).rejects.toMatchObject({ code: UsersErrorCode.FORBIDDEN });
 
@@ -522,7 +504,7 @@ describe('disableUser', () => {
 describe('enableUser', () => {
     it('makes a Disabled User Active again, so they can log in', async () => {
         const admin = await createAdmin();
-        const peter = await createUser('peter', { state: UserState.DISABLED });
+        const peter = await createTestUser('peter', NOW, { state: UserState.DISABLED });
 
         await enableUser(admin, peter.id, LATER);
 
@@ -533,7 +515,7 @@ describe('enableUser', () => {
     // A Pending User is approved, not enabled, so they get the Approval email.
     it.each([UserState.PENDING, UserState.ACTIVE])('refuses a User who is %s', async (state) => {
         const admin = await createAdmin();
-        const peter = await createUser('peter', { state });
+        const peter = await createTestUser('peter', NOW, { state });
 
         await expect(enableUser(admin, peter.id, LATER)).rejects.toMatchObject({ code: UsersErrorCode.INVALID_USER_STATE });
 
@@ -549,8 +531,8 @@ describe('enableUser', () => {
     });
 
     it('is refused to a User who is not an Admin, and changes nothing', async () => {
-        const fero = await createUser('fero');
-        const peter = await createUser('peter', { state: UserState.DISABLED });
+        const fero = await createTestUser('fero', NOW);
+        const peter = await createTestUser('peter', NOW, { state: UserState.DISABLED });
 
         await expect(enableUser(fero, peter.id, LATER)).rejects.toMatchObject({ code: UsersErrorCode.FORBIDDEN });
 
@@ -565,7 +547,7 @@ function roleOf(username: string) {
 describe('changeUserRole', () => {
     it('makes a User an Admin', async () => {
         const admin = await createAdmin();
-        const peter = await createUser('peter');
+        const peter = await createTestUser('peter', NOW);
 
         await changeUserRole(admin, peter.id, Role.ADMIN, LATER);
 
@@ -592,7 +574,7 @@ describe('changeUserRole', () => {
 
     it('changes the Role of a Disabled User, and demotes a Disabled Admin even when they are not the only Admin left', async () => {
         const admin = await createAdmin();
-        await createUser('jozef', { role: Role.ADMIN, state: UserState.DISABLED });
+        await createTestUser('jozef', NOW, { role: Role.ADMIN, state: UserState.DISABLED });
         const jozef = (await db.user.findUnique({ where: { username: 'jozef' } }))!;
 
         await changeUserRole(admin, jozef.id, Role.USER, LATER);
@@ -602,7 +584,7 @@ describe('changeUserRole', () => {
 
     it('refuses to make the last Active Admin a User, when they target themselves', async () => {
         const admin = await createAdmin();
-        await createUser('jozef', { role: Role.ADMIN, state: UserState.DISABLED });
+        await createTestUser('jozef', NOW, { role: Role.ADMIN, state: UserState.DISABLED });
 
         await expect(changeUserRole(admin, admin.id, Role.USER, LATER)).rejects.toMatchObject({ code: UsersErrorCode.LAST_ADMIN });
 
@@ -653,7 +635,7 @@ describe('changeUserRole', () => {
 
     it('refuses a Pending User, who has no Role to use until approved', async () => {
         const admin = await createAdmin();
-        const peter = await createUser('peter', { state: UserState.PENDING });
+        const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
 
         await expect(changeUserRole(admin, peter.id, Role.ADMIN, LATER)).rejects.toMatchObject({ code: UsersErrorCode.INVALID_USER_STATE });
 
@@ -669,7 +651,7 @@ describe('changeUserRole', () => {
     });
 
     it('is refused to a User who is not an Admin, and changes nothing', async () => {
-        const fero = await createUser('fero');
+        const fero = await createTestUser('fero', NOW);
 
         await expect(changeUserRole(fero, fero.id, Role.ADMIN, LATER)).rejects.toMatchObject({ code: UsersErrorCode.FORBIDDEN });
 
@@ -680,7 +662,7 @@ describe('changeUserRole', () => {
 describe('deleteUser', () => {
     it('permanently deletes a Disabled User with everything they own', async () => {
         const admin = await createAdmin();
-        const peter = await createUser('peter');
+        const peter = await createTestUser('peter', NOW);
         await logIn('peter');
         const { deps } = setup();
         await createUserAsAdmin(deps, admin, { email: 'eva@example.com', username: 'eva', role: Role.USER }, NOW);
@@ -701,7 +683,7 @@ describe('deleteUser', () => {
 
     it('deletes a Disabled Admin', async () => {
         const admin = await createAdmin();
-        await createUser('jozef', { role: Role.ADMIN, state: UserState.DISABLED });
+        await createTestUser('jozef', NOW, { role: Role.ADMIN, state: UserState.DISABLED });
         const jozef = (await db.user.findUnique({ where: { username: 'jozef' } }))!;
 
         await deleteUser(admin, jozef.id, 'jozef');
@@ -712,7 +694,7 @@ describe('deleteUser', () => {
     // Only a Disabled User can be deleted: an Active one is disabled first, a Pending one is rejected.
     it.each([UserState.ACTIVE, UserState.PENDING])('refuses a User who is %s, and deletes nothing', async (state) => {
         const admin = await createAdmin();
-        const peter = await createUser('peter', { state });
+        const peter = await createTestUser('peter', NOW, { state });
 
         await expect(deleteUser(admin, peter.id, 'peter')).rejects.toMatchObject({ code: UsersErrorCode.INVALID_USER_STATE });
 
@@ -732,7 +714,7 @@ describe('deleteUser', () => {
         ['the username with surrounding spaces', ' peter ']
     ])('refuses a confirmation with %s, and deletes nothing', async (_, typed) => {
         const admin = await createAdmin();
-        const peter = await createUser('peter', { state: UserState.DISABLED });
+        const peter = await createTestUser('peter', NOW, { state: UserState.DISABLED });
 
         await expect(deleteUser(admin, peter.id, typed)).rejects.toMatchObject({ code: UsersErrorCode.USERNAME_MISMATCH });
 
@@ -741,15 +723,15 @@ describe('deleteUser', () => {
 
     it('refuses a User who does not exist, for example one another Admin has just deleted', async () => {
         const admin = await createAdmin();
-        const peter = await createUser('peter', { state: UserState.DISABLED });
+        const peter = await createTestUser('peter', NOW, { state: UserState.DISABLED });
         await deleteUser(admin, peter.id, 'peter');
 
         await expect(deleteUser(admin, peter.id, 'peter')).rejects.toMatchObject({ code: UsersErrorCode.USER_NOT_FOUND });
     });
 
     it('is refused to a User who is not an Admin, and deletes nothing', async () => {
-        const fero = await createUser('fero');
-        const peter = await createUser('peter', { state: UserState.DISABLED });
+        const fero = await createTestUser('fero', NOW);
+        const peter = await createTestUser('peter', NOW, { state: UserState.DISABLED });
 
         await expect(deleteUser(fero, peter.id, 'peter')).rejects.toMatchObject({ code: UsersErrorCode.FORBIDDEN });
 
