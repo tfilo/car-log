@@ -14,7 +14,10 @@ test('a User sees a loader over the old page while the page chosen in the header
     await expect(page.getByTestId('header_menu_item_0')).toHaveAttribute('aria-current', 'page');
 
     // Hold the server functions behind the navigation until the loader has been checked.
-    const { promise: released, resolve: release } = Promise.withResolvers<void>();
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+        release = resolve;
+    });
     await page.route('**/_serverFn/**', async (route) => {
         await released;
         await route.continue();
