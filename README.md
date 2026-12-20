@@ -1,6 +1,6 @@
-# car-log-2 (Denník vozidla)
+# car-log (Denník vozidla)
 
-Car-log-2 is a personal and family vehicle expense tracker with a Slovak user interface. It records refueling, EV charging, maintenance, and other vehicle costs, with statistics and service reminders. The application is developed with AI assistance.
+car-log is a personal and family vehicle expense tracker with a Slovak user interface. It records refueling, EV charging, maintenance, and other vehicle costs, with statistics and service reminders. The application is developed with AI assistance.
 
 ## Deployment
 
