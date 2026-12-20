@@ -23,10 +23,10 @@ describe('refuelingsErrorMessage', () => {
         const conflict = { kind: 'REFUELING', dateTime: '2026-03-01T14:05:00', odometer: 50120 } as const;
 
         expect(refuelingsErrorMessage(i18n.t, RefuelingsErrorCode.ODOMETER_TOO_LOW, conflict)).toBe(
-            `Musí byť ≥ 50${NBSP}120 km (tankovanie 1.3.2026 14:05)`
+            `Musí byť ≥ 50${NBSP}120 km (tankovanie 01.03.2026 14:05:00)`
         );
         expect(refuelingsErrorMessage(i18n.t, RefuelingsErrorCode.ODOMETER_TOO_HIGH, conflict)).toBe(
-            `Musí byť ≤ 50${NBSP}120 km (tankovanie 1.3.2026 14:05)`
+            `Musí byť ≤ 50${NBSP}120 km (tankovanie 01.03.2026 14:05:00)`
         );
     });
 
@@ -34,7 +34,7 @@ describe('refuelingsErrorMessage', () => {
         const conflict = { kind: 'REFUELING', dateTime: '2026-03-01T14:05:30', odometer: 50120 } as const;
 
         expect(refuelingsErrorMessage(i18n.t, RefuelingsErrorCode.ODOMETER_TOO_LOW, conflict)).toBe(
-            `Musí byť ≥ 50${NBSP}120 km (tankovanie 1.3.2026 14:05:30)`
+            `Musí byť ≥ 50${NBSP}120 km (tankovanie 01.03.2026 14:05:30)`
         );
     });
 

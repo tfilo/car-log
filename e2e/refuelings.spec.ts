@@ -49,7 +49,7 @@ test('a User adds a Refueling, sees its Unit price while typing, and finds it in
 
     await expect(latestToast(page, 'refuelings-notice')).toHaveText('Tankovanie bolo pridané.');
     const row = page.getByTestId('refuelings-table').locator('tbody tr').first();
-    await expect(row).toContainText('1.3.2026 14:05');
+    await expect(row).toContainText('01.03.2026 14:05:00');
     await expect(row).toContainText('40,5 l');
     await expect(row).toContainText('65,20 €');
     await expect(row).toContainText('1,610 €/l');
@@ -66,7 +66,7 @@ test('a User adds a Refueling, sees its Unit price while typing, and finds it in
     await page.getByTestId('refueling-modal_confirm').click();
     await expect(latestToast(page, 'refuelings-notice')).toHaveText('Tankovanie bolo pridané.');
     await expect(page.getByTestId('refuelings-table').locator('thead')).toContainText('Spotreba');
-    await expect(row).toContainText('8.3.2026 09:00');
+    await expect(row).toContainText('08.03.2026 09:00:00');
     await expect(row).toContainText('6,00 l/100 km');
 });
 
@@ -93,7 +93,7 @@ test('on a phone, a User sees a Refueling as a compact row, edits it by tapping 
     await expect(row).toBeVisible();
     await expect(row).toContainText('40,5 l');
     await expect(row).toContainText('65,20 €');
-    await expect(row).toContainText('1.3.2026 14:05');
+    await expect(row).toContainText('01.03.2026 14:05:00');
     await expect(row).toContainText('Stav tachometra: 50 120 km · Plná nádrž');
     await expect(row).toContainText('Jednotková cena: 1,610 €/l');
 
@@ -110,6 +110,6 @@ test('on a phone, a User sees a Refueling as a compact row, edits it by tapping 
     await expect(page.getByTestId('refuelings-delete-modal')).toBeVisible();
     await expect(page.getByTestId('refueling-modal')).toHaveCount(0);
     await page.getByTestId('refuelings-delete-modal_confirm').click();
-    await expect(latestToast(page, 'refuelings-notice')).toHaveText('Tankovanie 1.3.2026 14:05 bolo odstránené.');
+    await expect(latestToast(page, 'refuelings-notice')).toHaveText('Tankovanie 01.03.2026 14:05:00 bolo odstránené.');
     await expect(page.getByTestId('refuelings-empty')).toBeVisible();
 });

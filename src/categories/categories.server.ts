@@ -1,7 +1,7 @@
 import type { SessionUser } from '../auth/auth.types';
 import { byName } from '../by-name';
 import { db } from '../db.server';
-import { fromDbDateTime, toDbDateTime } from '../date-time.server';
+import { fromDbDate, fromDbDateTime, toDbDateTime } from '../date-time.server';
 import type { Prisma } from '../generated/prisma/client';
 import { currentOdometer } from '../odometer/odometer-history.server';
 import { changeOwnRecord, findOwnVehicleOrThrow, lockOwnVehicleOrThrow, ofOwnVehicle } from '../vehicles/vehicle-ownership.server';
@@ -50,6 +50,7 @@ export async function categoriesWithOdometer(actor: SessionUser, vehicleId: stri
         actor,
         vehicleId,
         {
+            firstRegistration: true,
             categories: {
                 select: {
                     id: true,
@@ -79,7 +80,8 @@ export async function categoriesWithOdometer(actor: SessionUser, vehicleId: stri
             const history = {
                 latestDateTime: latestExpense?.dateTime ? fromDbDateTime(latestExpense.dateTime) : null,
                 latestReading: latestExpense?.odometer ?? null,
-                currentOdometer: odometer
+                currentOdometer: odometer,
+                firstRegistration: vehicle.firstRegistration === null ? null : fromDbDate(vehicle.firstRegistration)
             };
             return {
                 id,

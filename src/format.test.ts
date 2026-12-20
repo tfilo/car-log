@@ -2,14 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { NBSP, formatCost, formatDate, formatDateTime, formatKm, formatOdometer, toTypedDecimal } from './format';
 
 describe('Slovak formatting', () => {
-    it('shows a wall-clock date and time as day.month.year hours:minutes, without leading zeros on the date', () => {
-        expect(formatDateTime('2026-03-01T14:05:00')).toBe('1.3.2026 14:05');
-        expect(formatDateTime('2026-12-31T09:00:00')).toBe('31.12.2026 09:00');
-    });
-
-    it('adds the seconds when they are not 0, so two records in the same minute can be told apart', () => {
-        expect(formatDateTime('2026-12-31T09:00:59')).toBe('31.12.2026 09:00:59');
-        expect(formatDateTime('2026-03-01T14:05:01')).toBe('1.3.2026 14:05:01');
+    it('shows a wall-clock date and time as DD.MM.YYYY HH:mm:ss, always with leading zeros and seconds', () => {
+        expect(formatDateTime('2023-04-05T06:30:00')).toBe('05.04.2023 06:30:00');
+        expect(formatDateTime('2026-12-31T09:00:00')).toBe('31.12.2026 09:00:00');
+        expect(formatDateTime('2026-03-01T14:05:01')).toBe('01.03.2026 14:05:01');
     });
 
     it.each([['2026-02-30T10:00:00'], ['2026-13-01T10:00:00'], ['2026-03-01T25:00:00'], ['2026-03-01'], ['01.03.2026 10:00:00'], ['']])(
@@ -19,8 +15,8 @@ describe('Slovak formatting', () => {
         }
     );
 
-    it('shows a calendar date as day.month.year, without leading zeros', () => {
-        expect(formatDate('2026-03-01')).toBe('1.3.2026');
+    it('shows a calendar date as DD.MM.YYYY, with leading zeros', () => {
+        expect(formatDate('2026-03-01')).toBe('01.03.2026');
         expect(formatDate('2026-12-31')).toBe('31.12.2026');
     });
 

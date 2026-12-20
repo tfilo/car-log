@@ -264,7 +264,7 @@ describe('checkImportFile', () => {
                 vehicle: 0,
                 record: { kind: 'REFUELING', index: 0 },
                 field: 'odometer',
-                message: 'Stav tachometra musí byť ≥ 50\u00a0200 km (výdavok 2.3.2026 09:00).'
+                message: 'Stav tachometra musí byť ≥ 50\u00a0200 km (výdavok 02.03.2026 09:00:00).'
             }
         ]);
     });
@@ -277,7 +277,7 @@ describe('checkImportFile', () => {
                 vehicle: 0,
                 record: { kind: 'REFUELING', index: 1 },
                 field: 'odometer',
-                message: 'Stav tachometra musí byť ≤ 50\u00a0120 km (tankovanie 1.3.2026 14:05).'
+                message: 'Stav tachometra musí byť ≤ 50\u00a0120 km (tankovanie 01.03.2026 14:05:00).'
             }
         ]);
     });
@@ -291,7 +291,7 @@ describe('checkImportFile', () => {
                 vehicle: 0,
                 record: { kind: 'REFUELING', index: 1 },
                 field: 'odometer',
-                message: 'Stav tachometra musí byť ≤ 50\u00a0120 km (výdavok 1.3.2026 14:05).'
+                message: 'Stav tachometra musí byť ≤ 50\u00a0120 km (výdavok 01.03.2026 14:05:00).'
             }
         ]);
     });
@@ -305,13 +305,13 @@ describe('checkImportFile', () => {
                 vehicle: 0,
                 record: { kind: 'REFUELING', index: 0 },
                 field: 'odometer',
-                message: 'Stav tachometra musí byť ≤ 50\u00a0120 km (výdavok 1.3.2026 14:05).'
+                message: 'Stav tachometra musí byť ≤ 50\u00a0120 km (výdavok 01.03.2026 14:05:00).'
             },
             {
                 vehicle: 0,
                 record: { kind: 'REFUELING', index: 1 },
                 field: 'odometer',
-                message: 'Stav tachometra musí byť ≤ 50\u00a0120 km (výdavok 1.3.2026 14:05).'
+                message: 'Stav tachometra musí byť ≤ 50\u00a0120 km (výdavok 01.03.2026 14:05:00).'
             }
         ]);
     });
@@ -322,7 +322,7 @@ describe('checkImportFile', () => {
             refueling({ dateTime: '2026-03-05T14:05:00', odometer: 50500 }),
             refueling({ dateTime: '2026-03-10T14:05:00', odometer: 50600 })
         ];
-        const tooLow = 'Stav tachometra musí byť ≥ 60\u00a0000 km (tankovanie 1.3.2026 14:05).';
+        const tooLow = 'Stav tachometra musí byť ≥ 60\u00a0000 km (tankovanie 01.03.2026 14:05:00).';
 
         expect(issuesOf(fileWith({ refuelings, expenses: [] }))).toEqual([
             { vehicle: 0, record: { kind: 'REFUELING', index: 1 }, field: 'odometer', message: tooLow },

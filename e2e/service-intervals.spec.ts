@@ -21,7 +21,7 @@ test('a User gives a Category a Service interval, records it, and sees its Servi
     await page.getByTestId('vehicle-submit').click();
     await page.locator('button[data-testid^="vehicle-card-"]', { hasText: 'Škoda Octavia' }).click();
 
-    // A Category with an interval but no Expenses yet is Never recorded.
+    // A Category with an interval but nothing to count it from yet (no reading, no first registration) is Never recorded.
     await page.getByTestId('categories-add').click();
     await page.getByTestId('category-name').fill('Výmena oleja');
     await page.getByTestId('category-interval-km').fill('15 000');
