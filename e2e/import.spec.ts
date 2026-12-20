@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { expect, request, test } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails } from './maildev';
 import { latestToast } from './toasts';
@@ -9,7 +10,7 @@ test.beforeEach(async () => {
     await clearEmails();
 });
 
-/** A small backup: one Vehicle with a Refueling and an Expense. */
+/** A small Backup: one Vehicle with a Category, a Refueling and an Expense. */
 const BACKUP = {
     format: 'car-log-backup',
     version: 1,
@@ -21,19 +22,22 @@ const BACKUP = {
             licensePlate: 'BA456ZZ',
             vin: null,
             colour: 'Biela',
+            picture: null,
             fuels: ['PETROL'],
+            categories: [{ name: 'STK', serviceIntervalKm: null, serviceIntervalMonths: 24 }],
             refuelings: [
                 {
                     fuel: 'PETROL',
-                    amount: '38.20',
-                    totalCost: '61.50',
+                    amount: '38.2',
+                    totalCost: '61.5',
                     odometer: 120500,
                     dateTime: '2026-03-01T14:05:00',
                     fullTank: true,
-                    missed: false
+                    missed: false,
+                    location: null
                 }
             ],
-            expenses: [{ expenseType: 'STK', price: '45.00', odometer: 120600, dateTime: '2026-03-10T09:00:00', description: null }]
+            expenses: [{ category: 'STK', price: '45', odometer: 120600, dateTime: '2026-03-10T09:00:00', description: null }]
         }
     ]
 };
@@ -77,4 +81,34 @@ test('a refused backup imports nothing and its error toast lists the problems', 
 
     await page.getByTestId('header_menu_item_4').click();
     await expect(page.getByTestId('vehicles-empty')).toBeVisible();
+});
+
+test('a User exports their Vehicles to a Backup file on the Profile page', async ({ page, baseURL }) => {
+    await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
+    await submitLogin(page, 'jana');
+    await page.getByTestId('header_profile').click();
+    await expect(page.getByTestId('profile')).toBeVisible();
+    // With no Vehicle there is nothing to export.
+    await expect(page.getByTestId('export-download')).toBeDisabled();
+
+    await page.getByTestId('import-file_hidden-input').setInputFiles({
+        name: 'car-log-backup.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(BACKUP))
+    });
+    await page.getByTestId('import-submit').click();
+    await expect(latestToast(page, 'import-done')).toBeVisible();
+
+    const download = page.waitForEvent('download');
+    await page.getByTestId('export-download').click();
+    const file = await download;
+    expect(file.suggestedFilename()).toMatch(/^car-log-backup-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(JSON.parse(await readFile((await file.path())!, 'utf8'))).toEqual(BACKUP);
+
+    // Without the User's session the Export gives nothing.
+    const visitor = await request.newContext({ baseURL });
+    const refused = await visitor.get('/backup-export');
+    expect(refused.status()).toBe(401);
+    expect(await refused.text()).toBe('');
+    await visitor.dispose();
 });

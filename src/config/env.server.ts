@@ -16,6 +16,8 @@ export type Env = {
     uploadDir: string;
     /** The most pixels a Vehicle picture's longer side may have. */
     vehiclePictureSize: number;
+    /** The largest Backup file the Import reads, in MB. */
+    backupMaxMegabytes: number;
     /** How new password hashes are made. A stored hash keeps the parameters it was made with; the pepper is never stored. */
     passwordHashing: {
         /** Passed to argon2id as its secret when hashing and verifying. Changing it makes every stored password stop matching. */
@@ -43,6 +45,8 @@ function optionalPositiveInteger(fallback: number, message: string, max = Number
 // The limits node:crypto's argon2 accepts.
 const ARGON2_MAX = 2 ** 32 - 1;
 const ARGON2_MAX_PARALLELISM = 2 ** 24 - 1;
+/** A JavaScript string, which holds the file's text, cannot be much longer than about 512 MB. */
+const BACKUP_MAX_MEGABYTES = 500;
 /** Shorter peppers are too easy to guess; `openssl rand -base64 32` makes a 44-character one. */
 const MIN_PEPPER_LENGTH = 32;
 
@@ -58,6 +62,7 @@ const envSchema = z
         SMTP_FROM: z.string().min(1),
         UPLOAD_DIR: z.string().min(1),
         VEHICLE_PICTURE_SIZE: optionalPositiveInteger(800, 'Expected a positive whole number of pixels'),
+        BACKUP_MAX_MB: optionalPositiveInteger(10, `Expected a whole number of MB from 1 to ${BACKUP_MAX_MEGABYTES}`, BACKUP_MAX_MEGABYTES),
         PASSWORD_PEPPER: z.string().min(MIN_PEPPER_LENGTH, `Expected at least ${MIN_PEPPER_LENGTH} characters`),
         ARGON2_MEMORY: optionalPositiveInteger(65_536, `Expected a whole number of KiB from 1 to ${ARGON2_MAX}`, ARGON2_MAX),
         ARGON2_PASSES: optionalPositiveInteger(3, `Expected a whole number from 1 to ${ARGON2_MAX}`, ARGON2_MAX),
@@ -100,6 +105,7 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
         },
         uploadDir: parsed.UPLOAD_DIR,
         vehiclePictureSize: parsed.VEHICLE_PICTURE_SIZE,
+        backupMaxMegabytes: parsed.BACKUP_MAX_MB,
         passwordHashing: {
             pepper: parsed.PASSWORD_PEPPER,
             memory: parsed.ARGON2_MEMORY,

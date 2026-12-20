@@ -33,7 +33,7 @@ The state of a **User** an **Admin** has turned off. They have none of what **Ac
 _Avoid_: Blocked, banned, deleted
 
 **Profile**:
-Where a **User** changes their own password, email and username. Both a new password and a new email need the current password. A new password logs the **User** out everywhere else. A new email takes effect only once the **User** uses the link sent to it; the current address is told which address was asked for, and a new password cancels the change while it waits. It is also where the **User** runs an **Import**.
+Where a **User** changes their own password, email and username. Both a new password and a new email need the current password. A new password logs the **User** out everywhere else. A new email takes effect only once the **User** uses the link sent to it; the current address is told which address was asked for, and a new password cancels the change while it waits. It is also where the **User** runs an **Export** and an **Import**.
 
 ## Vehicles
 
@@ -46,11 +46,15 @@ One kind of energy a **Vehicle** can use, from a fixed list, each with a fixed u
 _Avoid_: Fuel type, energy type
 
 **Backup**:
-A file holding a **User's** **Vehicles**, **Refuelings** and **Expenses**, in one versioned format (docs/backup-format.md). The old Refueling Log app exports one; the app will export one too.
+A file holding a **User's** **Vehicles**, with their pictures, **Categories**, **Refuelings** and **Expenses**, in one versioned format (docs/backup-format.md). An **Export** writes one; an **Import** reads one.
 _Avoid_: Dump, archive
 
+**Export**:
+Saving all of a **User's** **Vehicles**, with their pictures, **Categories** (with their **Service intervals**), **Refuelings** and **Expenses**, into a **Backup** from which an **Import** can restore them in full.
+_Avoid_: Download, dump
+
 **Import**:
-Bringing a **User's** **Vehicles**, **Refuelings** and **Expenses** in from a **Backup**. It only adds new **Vehicles**, and either everything is imported or nothing is.
+Bringing a **User's** **Vehicles**, with their pictures, **Categories**, **Refuelings** and **Expenses**, in from a **Backup**. It only adds new **Vehicles**, and either everything is imported or nothing is.
 _Avoid_: Migration, sync, restore
 
 **Odometer reading**:

@@ -1,8 +1,9 @@
-// The backup file the Import reads: a User's Vehicles, Refuelings and Expenses as versioned JSON, documented in
-// docs/backup-format.md. Validated here on the server, where the messages are looked up when a value is validated.
+// The Backup file that the Export writes and the Import reads: a User's Vehicles, with their pictures, Categories,
+// Refuelings and Expenses, as versioned JSON, documented in docs/backup-format.md. Validated here on the server, where the messages are looked up when a value is validated.
 import { z } from 'zod';
 import { isCalendarDate, isWallClockDateTime } from '../calendar-date';
 import { Fuel } from '../generated/prisma/enums';
+import { MAX_SERVICE_INTERVAL_KM, MAX_SERVICE_INTERVAL_MONTHS } from '../categories/categories.schema';
 import { COST_PATTERN, MAX_ODOMETER } from '../record-input.schema';
 import { i18n } from '../i18n';
 import { translated } from '../validation';
@@ -13,16 +14,24 @@ export const IMPORT_FORMAT = 'car-log-backup';
 /** The versions of the format the Import reads. */
 export const IMPORT_VERSION = 1;
 
-/** The largest file the Import reads, in bytes. Its text has at most as many characters. */
-export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+/** The most bytes in `megabytes` MB, the largest file the Import reads (`BACKUP_MAX_MB`). Its text has at most as many characters. */
+export function megabytesToBytes(megabytes: number): number {
+    return megabytes * 1024 * 1024;
+}
 
-/** The file the User picks on the Profile page: a file of up to MAX_IMPORT_BYTES. Its contents are checked on the server. */
-export const importFileInputSchema = z
-    .instanceof(File, { error: translated('import.validation.fileRequired') })
-    .refine((file) => file.size <= MAX_IMPORT_BYTES, { error: translated('import.validation.fileTooLarge') });
+/**
+ * The file the User picks on the Profile page: a file of up to `maxMegabytes` MB, the configured `BACKUP_MAX_MB`. Its
+ * contents, and its size again, are checked on the server.
+ */
+export const importFileInputSchema = (maxMegabytes: number) =>
+    z
+        .instanceof(File, { error: translated('import.validation.fileRequired') })
+        .refine((file) => file.size <= megabytesToBytes(maxMegabytes), {
+            error: translated('import.validation.fileTooLarge', { max: maxMegabytes })
+        });
 
-/** The Import's request: the text of the file the User picked. */
-export const importRequestSchema = z.object({ content: z.string().max(MAX_IMPORT_BYTES) });
+/** The Import's request: the text of the file the User picked. The server checks it against `BACKUP_MAX_MB`. */
+export const importRequestSchema = z.object({ content: z.string() });
 
 /** What every version of the file starts with, checked first so that a file of another kind or version gets one clear message. */
 export const importHeaderSchema = z.object({
@@ -92,14 +101,31 @@ const degrees = (limit: number, key: string) =>
         .min(-limit, { error: translated(key) })
         .max(limit, { error: translated(key) });
 
-/** A Location in degrees (WGS 84), or null. A file without the field, such as one from Refueling Log, has none. */
+/** A Location in degrees (WGS 84), or null for none. */
 const locationSchema = z
     .strictObject({
         latitude: degrees(90, 'import.validation.latitude'),
         longitude: degrees(180, 'import.validation.longitude')
     })
-    .nullable()
-    .default(null);
+    .nullable();
+
+/** One part of a Service interval: a whole number from 1 to `max`, or null for no such part. */
+const serviceIntervalPart = (max: number, key: string) =>
+    z
+        .int({ error: wrongType(key) })
+        .min(1, { error: translated(key) })
+        .max(max, { error: translated(key) })
+        .nullable();
+
+/** A Category of the Vehicle, with its Service interval. */
+const importCategorySchema = z.strictObject({
+    name: requiredText(64),
+    serviceIntervalKm: serviceIntervalPart(MAX_SERVICE_INTERVAL_KM, 'import.validation.serviceIntervalKm'),
+    serviceIntervalMonths: serviceIntervalPart(MAX_SERVICE_INTERVAL_MONTHS, 'import.validation.serviceIntervalMonths')
+});
+
+/** The Vehicle's picture as base64 (any format an upload takes), or null for none. Its contents are checked when it is stored. */
+const pictureSchema = z.base64({ error: wrongType('import.validation.picture') }).nullable();
 
 /** One time a Fuel was added to the Vehicle. */
 const importRefuelingSchema = z.strictObject({
@@ -113,16 +139,16 @@ const importRefuelingSchema = z.strictObject({
     location: locationSchema
 });
 
-/** A cost other than a Refueling. Its expense type becomes a Category of the Vehicle. */
+/** A cost other than a Refueling, in one of the Vehicle's Categories, named in `category`. */
 const importExpenseSchema = z.strictObject({
-    expenseType: requiredText(64),
+    category: requiredText(64),
     price: costSchema,
     odometer: odometerSchema.nullable(),
     dateTime: dateTimeSchema,
     description: optionalText(500)
 });
 
-/** A Vehicle with its Fuels, Refuelings and Expenses. Each becomes a new Vehicle of the User. */
+/** A Vehicle with its picture, Fuels, Categories, Refuelings and Expenses. Each becomes a new Vehicle of the User. */
 const importVehicleSchema = z.strictObject({
     manufacturer: requiredText(64),
     model: requiredText(64),
@@ -133,15 +159,17 @@ const importVehicleSchema = z.strictObject({
     licensePlate: optionalText(20),
     vin: optionalText(32),
     colour: optionalText(32),
+    picture: pictureSchema,
     fuels: z
         .array(fuelSchema, { error: wrongType('import.validation.fuels') })
         .min(1, { error: translated('import.validation.fuels') })
         .refine((fuels) => new Set(fuels).size === fuels.length, { error: translated('import.validation.fuelsDuplicate') }),
+    categories: z.array(importCategorySchema, { error: wrongType('import.validation.list') }),
     refuelings: z.array(importRefuelingSchema, { error: wrongType('import.validation.list') }),
     expenses: z.array(importExpenseSchema, { error: wrongType('import.validation.list') })
 });
 
-/** Version 1 of the file. */
+/** The file. */
 export const importFileSchema = z.strictObject({
     ...importHeaderSchema.shape,
     vehicles: z
@@ -152,4 +180,5 @@ export const importFileSchema = z.strictObject({
 export type ImportFile = z.output<typeof importFileSchema>;
 export type ImportVehicle = ImportFile['vehicles'][number];
 export type ImportRefueling = ImportVehicle['refuelings'][number];
+export type ImportCategory = ImportVehicle['categories'][number];
 export type ImportExpense = ImportVehicle['expenses'][number];

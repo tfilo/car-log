@@ -46,7 +46,7 @@ function vehicleNamesOf(content: string): (string | null)[] {
  * Imports a backup on the Profile page: its Vehicles are added as new Vehicles of the User. A refused
  * file imports nothing, and the problems in it are listed in the error toast.
  */
-export function ImportForm() {
+export function ImportForm({ maxMegabytes }: { maxMegabytes: number }) {
     const { t } = useTranslation();
     const router = useRouter();
 
@@ -84,7 +84,7 @@ export function ImportForm() {
                     <Column>
                         <form.AppField
                             name='file'
-                            validators={{ onChange: importFileInputSchema }}
+                            validators={{ onChange: importFileInputSchema(maxMegabytes) }}
                         >
                             {(field) => (
                                 <field.FileInput
@@ -95,7 +95,7 @@ export function ImportForm() {
                                 />
                             )}
                         </form.AppField>
-                        <p className='text-sm text-secondary'>{t('import.fileHint')}</p>
+                        <p className='text-sm text-secondary'>{t('import.fileHint', { max: maxMegabytes })}</p>
                     </Column>
                 </Grid>
                 <Flex>

@@ -692,9 +692,9 @@
     },
     "import": {
         "title": "Import zo zálohy",
-        "intro": "Pridá vozidlá, tankovania a výdavky zo súboru so zálohou, napríklad z exportu zo starej aplikácie Refueling Log. Každé vozidlo zo súboru sa pridá ako nové, existujúce vozidlá sa nezmenia. Importuje sa buď celý súbor, alebo nič.",
+        "intro": "Pridá vozidlá s fotografiami, kategóriami, tankovaniami a výdavkami zo súboru so zálohou, napríklad z exportu vyššie. Každé vozidlo zo súboru sa pridá ako nové, existujúce vozidlá sa nezmenia. Importuje sa buď celý súbor, alebo nič.",
         "file": "Súbor so zálohou",
-        "fileHint": "Súbor JSON so zálohou vo formáte car-log-backup verzie 1, najviac 10 MB. Typy výdavkov sa stanú kategóriami vozidiel, ktoré ich používajú.",
+        "fileHint": "Súbor JSON so zálohou vo formáte car-log-backup verzie 1, najviac {{max}} MB.",
         "submit": "Importovať",
         "done": "Import je hotový. Pridané vozidlá: {{vehicles}}, tankovania: {{refuelings}}, výdavky: {{expenses}}.",
         "where": {
@@ -707,7 +707,7 @@
         },
         "validation": {
             "fileRequired": "Vyberte súbor.",
-            "fileTooLarge": "Súbor môže mať najviac 10 MB.",
+            "fileTooLarge": "Súbor môže mať najviac {{max}} MB.",
             "json": "Súbor nie je platný JSON.",
             "format": "Súbor nie je záloha: chýba v ňom \"format\": \"car-log-backup\".",
             "version": "Táto verzia súboru nie je podporovaná. Podporovaná je verzia 1.",
@@ -732,7 +732,10 @@
             "odometer": "Zadajte stav tachometra ako celé číslo km od 0 do 9 999 999.",
             "boolean": "Zadajte true alebo false.",
             "latitude": "Zadajte zemepisnú šírku ako číslo od -90 do 90.",
-            "longitude": "Zadajte zemepisnú dĺžku ako číslo od -180 do 180."
+            "longitude": "Zadajte zemepisnú dĺžku ako číslo od -180 do 180.",
+            "serviceIntervalKm": "Zadajte servisný interval v km ako celé číslo od 1 do 300 000 alebo null.",
+            "serviceIntervalMonths": "Zadajte servisný interval v mesiacoch ako celé číslo od 1 do 240 alebo null.",
+            "picture": "Zadajte fotografiu ako text v base64 alebo null."
         },
         "errors": {
             "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
@@ -741,7 +744,16 @@
             "FUEL_NOT_ON_VEHICLE": "Vozidlo toto palivo nepoužíva: chýba v jeho zozname fuels.",
             "DUPLICATE_REFUELING": "Tankovanie tohto paliva s rovnakým dátumom a časom už v súbore je.",
             "ODOMETER_TOO_LOW": "Stav tachometra musí byť ≥ {{odometer}} km ({{record}}).",
-            "ODOMETER_TOO_HIGH": "Stav tachometra musí byť ≤ {{odometer}} km ({{record}})."
+            "ODOMETER_TOO_HIGH": "Stav tachometra musí byť ≤ {{odometer}} km ({{record}}).",
+            "DUPLICATE_CATEGORY": "Kategória s rovnakým názvom už vo vozidle je, aj keď sa líšia veľké a malé písmená.",
+            "CATEGORY_NOT_ON_VEHICLE": "Vozidlo takú kategóriu nemá: chýba v jeho zozname categories.",
+            "ODOMETER_REQUIRED": "Kategória má servisný interval v km, preto zadajte stav tachometra."
         }
+    },
+    "export": {
+        "title": "Export zálohy",
+        "intro": "Stiahne súbor so zálohou všetkých vašich vozidiel s fotografiami, kategóriami a servisnými intervalmi, tankovaniami a výdavkami. Importom tohto súboru ich obnovíte.",
+        "download": "Exportovať",
+        "noVehicles": "Zatiaľ nemáte žiadne vozidlo, ktoré by sa dalo exportovať."
     }
 }
