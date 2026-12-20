@@ -10,11 +10,19 @@ import { unitPrice } from './unit-price';
 /** Names one of the User's Refuelings. */
 export const refuelingIdSchema = z.object({ refuelingId: z.uuid({ error: translated('validation.refueling.id.invalid') }) });
 
-/** More than 0 and up to 99 999.999, with up to 3 decimals: `numeric(8,3)`. */
-const amountSchema = typedNumber(/^\d{1,5}(\.\d{1,3})?$/, 'validation.refueling.amount.invalid').refine(
+/** The largest amount of one Refueling, in litres or kWh. */
+export const MAX_AMOUNT = 2000;
+/** The largest total cost of one Refueling, in EUR. */
+export const MAX_TOTAL_COST = 10_000;
+
+/** More than 0 and up to `MAX_AMOUNT`, with up to 3 decimals. */
+const amountSchema = typedNumber(/^\d{1,4}(\.\d{1,3})?$/, 'validation.refueling.amount.invalid', MAX_AMOUNT).refine(
     (value) => !/^0+(\.0+)?$/.test(value),
     { error: translated('validation.refueling.amount.invalid') }
 );
+
+/** A total cost in EUR, up to `MAX_TOTAL_COST`. */
+const totalCostSchema = costSchema(MAX_TOTAL_COST, 'validation.refueling.totalCost.invalid');
 
 const locationError = { error: translated('validation.refueling.location.invalid') };
 
@@ -39,7 +47,7 @@ const fuelSchema = z.enum(Fuel, { error: translated('validation.vehicle.fuels.in
 export const refuelingSchema = z.object({
     fuel: fuelSchema,
     amount: amountSchema,
-    totalCost: costSchema,
+    totalCost: totalCostSchema,
     odometer: odometerSchema,
     dateTime: dateTimeSchema,
     fullTank: z.boolean(),
@@ -73,7 +81,7 @@ export type RefuelingsPageRequest = z.output<typeof listRefuelingsSchema>;
 
 /** The Unit price of a total cost and an amount as the User types them, shown live in the form. Null until both are valid. */
 export function typedUnitPrice(totalCost: string, amount: string): string | null {
-    const cost = costSchema.safeParse(totalCost);
+    const cost = totalCostSchema.safeParse(totalCost);
     const parsedAmount = amountSchema.safeParse(amount);
     return cost.success && parsedAmount.success ? unitPrice(cost.data, parsedAmount.data) : null;
 }

@@ -3,8 +3,8 @@ import { listRefuelingsSchema, refuelingSchema, typedUnitPrice } from './refueli
 
 const REQUIRED = 'Toto pole je povinné.';
 const INVALID_FUEL = 'Vyberte palivo zo zoznamu.';
-const INVALID_AMOUNT = 'Zadajte množstvo väčšie ako 0, najviac 99 999,999 s najviac 3 desatinnými miestami.';
-const INVALID_COST = 'Zadajte sumu od 0 do 99 999 999,99 € s najviac 2 desatinnými miestami.';
+const INVALID_AMOUNT = 'Zadajte množstvo väčšie ako 0, najviac 2000 s najviac 3 desatinnými miestami.';
+const INVALID_COST = 'Zadajte sumu od 0 do 10000 € s najviac 2 desatinnými miestami.';
 const INVALID_ODOMETER = 'Zadajte stav tachometra v celých km, najviac 9 999 999.';
 const INVALID_DATE_TIME = 'Zadajte platný dátum a čas v tvare DD.MM.RRRR HH:mm:ss.';
 const INVALID_LOCATION = 'Neplatná poloha na mape.';
@@ -49,9 +49,9 @@ describe('refuelingSchema', () => {
 
     it.each([
         ['the smallest amount', { amount: '0.001' }],
-        ['the largest amount', { amount: '99999.999' }],
+        ['the largest amount', { amount: '2000' }],
         ['a total cost of 0', { totalCost: '0' }],
-        ['the largest total cost', { totalCost: '99999999.99' }],
+        ['the largest total cost', { totalCost: '10000' }],
         ['an odometer reading of 0', { odometer: '0' }],
         ['the largest odometer reading', { odometer: '9999999' }],
         ['February 29 in a leap year', { dateTime: '2028-02-29T23:59:59' }]
@@ -68,13 +68,14 @@ describe('refuelingSchema', () => {
         ['an amount of 0.000', { amount: '0,000' }, 'amount', INVALID_AMOUNT],
         ['a negative amount', { amount: '-1' }, 'amount', INVALID_AMOUNT],
         ['an amount with 4 decimals', { amount: '1.2345' }, 'amount', INVALID_AMOUNT],
-        ['an amount that is too large', { amount: '100000' }, 'amount', INVALID_AMOUNT],
+        ['an amount that is too large', { amount: '2000.001' }, 'amount', INVALID_AMOUNT],
+        ['an amount with too many digits', { amount: '10000' }, 'amount', INVALID_AMOUNT],
         ['an amount that is not a number', { amount: 'abc' }, 'amount', INVALID_AMOUNT],
         ['an amount with two decimal marks', { amount: '1.2.3' }, 'amount', INVALID_AMOUNT],
         ['an amount in exponent notation', { amount: '1e3' }, 'amount', INVALID_AMOUNT],
         ['a negative total cost', { totalCost: '-0.01' }, 'totalCost', INVALID_COST],
         ['a total cost with 3 decimals', { totalCost: '1.234' }, 'totalCost', INVALID_COST],
-        ['a total cost that is too large', { totalCost: '100000000' }, 'totalCost', INVALID_COST],
+        ['a total cost that is too large', { totalCost: '10000.01' }, 'totalCost', INVALID_COST],
         ['a total cost with a currency sign', { totalCost: '65,20 €' }, 'totalCost', INVALID_COST],
         ['an odometer reading with decimals', { odometer: '120000.5' }, 'odometer', INVALID_ODOMETER],
         ['a negative odometer reading', { odometer: '-1' }, 'odometer', INVALID_ODOMETER],

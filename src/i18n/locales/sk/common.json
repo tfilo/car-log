@@ -110,14 +110,14 @@
                 "invalid": "Neplatný identifikátor tankovania."
             },
             "amount": {
-                "invalid": "Zadajte množstvo väčšie ako 0, najviac 99 999,999 s najviac 3 desatinnými miestami."
+                "invalid": "Zadajte množstvo väčšie ako 0, najviac 2000 s najviac 3 desatinnými miestami."
+            },
+            "totalCost": {
+                "invalid": "Zadajte sumu od 0 do 10000 € s najviac 2 desatinnými miestami."
             },
             "location": {
                 "invalid": "Neplatná poloha na mape."
             }
-        },
-        "cost": {
-            "invalid": "Zadajte sumu od 0 do 99 999 999,99 € s najviac 2 desatinnými miestami."
         },
         "odometer": {
             "invalid": "Zadajte stav tachometra v celých km, najviac 9 999 999."
@@ -133,10 +133,10 @@
                 "tooLong": "Názov kategórie môže mať najviac 64 znakov."
             },
             "serviceIntervalKm": {
-                "invalid": "Zadajte vzdialenosť v celých km od 1 do 120 000, alebo pole nechajte prázdne."
+                "invalid": "Zadajte vzdialenosť v celých km od 1 do 300 000, alebo pole nechajte prázdne."
             },
             "serviceIntervalMonths": {
-                "invalid": "Zadajte počet mesiacov od 1 do 120, alebo pole nechajte prázdne."
+                "invalid": "Zadajte počet mesiacov od 1 do 240, alebo pole nechajte prázdne."
             }
         },
         "expense": {
@@ -145,6 +145,9 @@
             },
             "category": {
                 "invalid": "Vyberte kategóriu zo zoznamu."
+            },
+            "price": {
+                "invalid": "Zadajte sumu od 0 do 100000 € s najviac 2 desatinnými miestami."
             },
             "description": {
                 "tooLong": "Popis môže mať najviac 500 znakov."
