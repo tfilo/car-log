@@ -251,7 +251,7 @@ describe('Service interval and Service status', () => {
         const { id: never } = await createCategory(
             jana,
             vehicleId,
-            { name: 'A nikdy', serviceIntervalKm: 10_000, serviceIntervalMonths: null },
+            { name: 'A nikdy', serviceIntervalKm: null, serviceIntervalMonths: 12 },
             NOW
         );
         const { id: none } = await createCategory(jana, vehicleId, { name: 'B bez intervalu', ...NO_INTERVAL }, NOW);
@@ -325,7 +325,7 @@ describe('Service interval and Service status', () => {
         expect(await statusOfOil()).toBe(ServiceStatus.OVERDUE);
     });
 
-    it('applies only the time part while no Expense of the Category has a reading', async () => {
+    it('counts the distance from 0 km while no Expense of the Category has a reading', async () => {
         const jana = await createTestUser('jana', NOW);
         const vehicleId = await createTestVehicle(jana, NOW);
         // The interval was added after an Expense without a reading was recorded.
@@ -349,8 +349,51 @@ describe('Service interval and Service status', () => {
         );
 
         const [category] = await listCategories(jana, vehicleId, '2026-12-01T08:00:00');
-        expect(category.serviceStatus).toBe(ServiceStatus.OK);
-        const [later] = await listCategories(jana, vehicleId, '2027-06-01T08:00:00');
-        expect(later.serviceStatus).toBe(ServiceStatus.OVERDUE);
+        expect(category.serviceStatus).toBe(ServiceStatus.OVERDUE);
+        expect(category.serviceRemaining).toEqual({ km: -89_000, days: 182 });
+    });
+
+    it('counts a Category without Expenses from 0 km and from the First registration', async () => {
+        const jana = await createTestUser('jana', NOW);
+        const vehicleId = await createTestVehicle(jana, NOW, { firstRegistration: '2025-01-15' });
+        const { id: oil } = await createCategory(
+            jana,
+            vehicleId,
+            { name: 'Olej', serviceIntervalKm: 15_000, serviceIntervalMonths: null },
+            NOW
+        );
+        const { id: stk } = await createCategory(jana, vehicleId, { name: 'STK', serviceIntervalKm: null, serviceIntervalMonths: 24 }, NOW);
+        const listed = async (now: string) =>
+            Object.fromEntries(
+                (await listCategories(jana, vehicleId, now)).map(({ id, serviceStatus, serviceRemaining }) => [
+                    id,
+                    { serviceStatus, serviceRemaining }
+                ])
+            );
+
+        // No reading of the Vehicle yet: the distance part has nothing to measure to.
+        expect((await listed('2026-06-01T08:00:00'))[oil].serviceStatus).toBe(ServiceStatus.NEVER_RECORDED);
+        await createRefueling(
+            jana,
+            vehicleId,
+            {
+                fuel: Fuel.PETROL,
+                amount: '40',
+                totalCost: '64',
+                odometer: 14_200,
+                dateTime: '2026-05-01T08:00:00',
+                fullTank: true,
+                missed: false,
+                location: null
+            },
+            NOW
+        );
+
+        // Due at 15 000 km and on 15.1.2027.
+        expect(await listed('2026-06-01T08:00:00')).toEqual({
+            [oil]: { serviceStatus: ServiceStatus.DUE_SOON, serviceRemaining: { km: 800, days: null } },
+            [stk]: { serviceStatus: ServiceStatus.OK, serviceRemaining: { km: null, days: 228 } }
+        });
+        expect((await listed('2027-01-15T00:00:00'))[stk].serviceStatus).toBe(ServiceStatus.OVERDUE);
     });
 });

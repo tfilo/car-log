@@ -34,7 +34,7 @@ test('a User sees on Nástenka what needs attention, adds records from it, and o
     await page.getByTestId('category-modal_confirm').click();
     await expect(latestToast(page, 'categories-notice')).toHaveText('Kategória Olej bola pridaná.');
 
-    // The new Category has no Expense yet, so it needs attention.
+    // The new Category has nothing to count its interval from yet (no reading, no first registration), so it needs attention.
     await page.getByTestId('header_menu_item_0').click();
     await expect(page.getByTestId('dashboard-attention')).toContainText('Škoda Octavia');
     await expect(page.getByTestId('dashboard-attention')).toContainText('Olej');
