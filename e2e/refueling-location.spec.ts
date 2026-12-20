@@ -67,7 +67,7 @@ test('a User records a Refueling where they are, moves its pin later, and finds 
     await page.getByTestId('header_menu_item_3').click();
     await page.getByTestId('statistics-range').click();
     await page.getByTestId('statistics-range_option_ALL_TIME_btn').click();
-    const pin = page.getByTestId('statistics-locations-map').getByRole('button', { name: '1.3.2026 08:00' });
+    const pin = page.getByTestId('statistics-locations-map').getByRole('button', { name: '01.03.2026 08:00:00' });
     await pin.click();
     await expect(page.getByTestId('statistics-locations-map').locator('.leaflet-popup-content')).toContainText('Nafta');
     await expect(page.getByTestId('statistics-locations-map').locator('.leaflet-popup-content')).toContainText('60,00 €');

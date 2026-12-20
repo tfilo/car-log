@@ -54,7 +54,7 @@ test('a User creates a Category on the Vehicle, adds an Expense in it, and finds
 
     await expect(latestToast(page, 'expenses-notice')).toHaveText('Výdavok bol pridaný.');
     const row = page.getByTestId('expenses-table').locator('tbody tr').first();
-    await expect(row).toContainText('1.3.2026 14:05');
+    await expect(row).toContainText('01.03.2026 14:05:00');
     await expect(row).toContainText('STK');
     await expect(row).toContainText('45,50 €');
     await expect(row).toContainText('50 120 km');

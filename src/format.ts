@@ -2,26 +2,27 @@
 // through a `Date` (ADR-0001). Shared by Tankovanie and Výdavky; what only Refuelings show is in refuelings-format.ts.
 import { isCalendarDate, isWallClockDateTime } from './calendar-date';
 
-/**
- * A wall-clock date and time `YYYY-MM-DDTHH:mm:ss` as `1.3.2026 14:05`, or as `1.3.2026 14:05:30` when the seconds are
- * not 0: records are ordered to the second, so two in the same minute must be told apart.
- */
+/** A wall-clock date and time `YYYY-MM-DDTHH:mm:ss` as `01.03.2026 14:05:00`: always with leading zeros and seconds. */
 export function formatDateTime(value: string): string {
     if (!isWallClockDateTime(value)) {
         throw new Error(`Expected a date and time as YYYY-MM-DDTHH:mm:ss, got "${value}"`);
     }
     const [date, time] = value.split('T');
-    const [year, month, day] = date.split('-');
-    return `${Number(day)}.${Number(month)}.${year} ${time.endsWith(':00') ? time.slice(0, 5) : time}`;
+    return `${dayMonthYear(date)} ${time}`;
 }
 
-/** A calendar date `YYYY-MM-DD` as `1.3.2026`. */
+/** A calendar date `YYYY-MM-DD` as `01.03.2026`, with leading zeros. */
 export function formatDate(value: string): string {
     if (!isCalendarDate(value)) {
         throw new Error(`Expected a date as YYYY-MM-DD, got "${value}"`);
     }
-    const [year, month, day] = value.split('-');
-    return `${Number(day)}.${Number(month)}.${year}`;
+    return dayMonthYear(value);
+}
+
+/** `YYYY-MM-DD` as `DD.MM.YYYY`. */
+function dayMonthYear(date: string): string {
+    const [year, month, day] = date.split('-');
+    return `${day}.${month}.${year}`;
 }
 
 /** The no-break space that keeps a number and its unit on one line. */

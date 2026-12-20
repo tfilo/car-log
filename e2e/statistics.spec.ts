@@ -75,7 +75,7 @@ test('a User opens Štatistiky of their Vehicle and looks at all time and at a c
     await page.getByTestId('statistics-to').fill('30.04.2026');
     await page.getByTestId('statistics-apply').click();
     await expect(page).toHaveURL(/range=CUSTOM&from=2026-04-01&to=2026-04-30/);
-    await expect(page.getByTestId('statistics-shown-range')).toHaveText('Obdobie: 1.4.2026 – 30.4.2026');
+    await expect(page.getByTestId('statistics-shown-range')).toHaveText('Obdobie: 01.04.2026 – 30.04.2026');
     await expect(page.getByTestId('statistics-tile-refuelings')).toHaveText('0,00 €');
     await expect(page.getByTestId('statistics-tile-total')).toHaveText('120,00 €');
     await expect(page.getByTestId('statistics-tile-cost-per-100-km')).toHaveText('–');
