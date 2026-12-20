@@ -4,8 +4,8 @@ import { categoryIdSchema, categorySchema, createCategorySchema, updateCategoryS
 const REQUIRED = 'Toto pole je povinné.';
 const TOO_LONG = 'Názov kategórie môže mať najviac 64 znakov.';
 const ID = '0193a5e2-7c1d-7000-8000-000000000000';
-const KM_INVALID = 'Zadajte vzdialenosť v celých km od 1 do 120 000, alebo pole nechajte prázdne.';
-const MONTHS_INVALID = 'Zadajte počet mesiacov od 1 do 120, alebo pole nechajte prázdne.';
+const KM_INVALID = 'Zadajte vzdialenosť v celých km od 1 do 300 000, alebo pole nechajte prázdne.';
+const MONTHS_INVALID = 'Zadajte počet mesiacov od 1 do 240, alebo pole nechajte prázdne.';
 const NO_INTERVAL = { serviceIntervalKm: '', serviceIntervalMonths: '' };
 
 function issuesOf(value: unknown) {
@@ -47,11 +47,11 @@ describe('categorySchema Service interval', () => {
         expect(intervalOf('15 000', '').data).toMatchObject({ serviceIntervalKm: 15_000, serviceIntervalMonths: null });
         expect(intervalOf('', '12').data).toMatchObject({ serviceIntervalKm: null, serviceIntervalMonths: 12 });
         expect(intervalOf('1', '1').data).toMatchObject({ serviceIntervalKm: 1, serviceIntervalMonths: 1 });
-        expect(intervalOf('120 000', '120').data).toMatchObject({ serviceIntervalKm: 120_000, serviceIntervalMonths: 120 });
+        expect(intervalOf('300 000', '240').data).toMatchObject({ serviceIntervalKm: 300_000, serviceIntervalMonths: 240 });
         expect(intervalOf(' ', '').data).toMatchObject({ serviceIntervalKm: null, serviceIntervalMonths: null });
     });
 
-    it.each([['0'], ['120001'], ['1000000'], ['-5'], ['1,5'], ['1.5'], ['15k'], ['abc'], ['1e4'], [42], [null], [undefined]])(
+    it.each([['0'], ['300001'], ['1000000'], ['-5'], ['1,5'], ['1.5'], ['15k'], ['abc'], ['1e4'], [42], [null], [undefined]])(
         'rejects %j km with a clear message',
         (km) => {
             expect(intervalOf(km, '').error?.issues.map(({ path, message }) => ({ path, message }))).toEqual([
@@ -60,7 +60,7 @@ describe('categorySchema Service interval', () => {
         }
     );
 
-    it.each([['0'], ['121'], ['13 months'], ['-1'], ['1,5'], ['abc'], [12], [null], [undefined]])(
+    it.each([['0'], ['241'], ['13 months'], ['-1'], ['1,5'], ['abc'], [12], [null], [undefined]])(
         'rejects %j months with a clear message',
         (months) => {
             expect(intervalOf('', months).error?.issues.map(({ path, message }) => ({ path, message }))).toEqual([

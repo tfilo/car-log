@@ -9,9 +9,9 @@ const normalisedNumber = (value: string) => value.replace(/\s/g, '').replace(','
 
 /**
  * A number the User types, normalised as `normalisedNumber` does, so both `1 065,2` and `1065.2` are read as `1065.2`.
- * Anything that does not then match `pattern` is refused.
+ * Anything that does not then match `pattern`, or is greater than `max`, is refused with one message.
  */
-export const typedNumber = (pattern: RegExp, invalidKey: string) =>
+export const typedNumber = (pattern: RegExp, invalidKey: string, max = Infinity) =>
     z
         .string({ error: translated('validation.required') })
         .transform(normalisedNumber)
@@ -19,14 +19,15 @@ export const typedNumber = (pattern: RegExp, invalidKey: string) =>
             z
                 .string()
                 .min(1, { error: translated('validation.required'), abort: true })
-                .regex(pattern, { error: translated(invalidKey) })
+                .regex(pattern, { error: translated(invalidKey), abort: true })
+                .refine((value) => Number(value) <= max, { error: translated(invalidKey) })
         );
 
 /** A cost in EUR: 0 or more and up to 99 999 999.99, with up to 2 decimals: `numeric(10,2)`. */
 export const COST_PATTERN = /^\d{1,8}(\.\d{1,2})?$/;
 
-/** A cost in EUR as `COST_PATTERN` allows it. */
-export const costSchema = typedNumber(COST_PATTERN, 'validation.cost.invalid');
+/** A cost in EUR as `COST_PATTERN` allows it, up to `max`. Anything else is refused with the message at `invalidKey`. */
+export const costSchema = (max: number, invalidKey: string) => typedNumber(COST_PATTERN, invalidKey, max);
 
 /** The highest Odometer reading, in whole km. */
 export const MAX_ODOMETER = 9_999_999;

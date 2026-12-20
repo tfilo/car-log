@@ -10,7 +10,7 @@ import {
 
 const REQUIRED = 'Toto pole je povinné.';
 const INVALID_CATEGORY = 'Vyberte kategóriu zo zoznamu.';
-const INVALID_COST = 'Zadajte sumu od 0 do 99 999 999,99 € s najviac 2 desatinnými miestami.';
+const INVALID_COST = 'Zadajte sumu od 0 do 100000 € s najviac 2 desatinnými miestami.';
 const INVALID_ODOMETER = 'Zadajte stav tachometra v celých km, najviac 9 999 999.';
 const INVALID_DATE_TIME = 'Zadajte platný dátum a čas v tvare DD.MM.RRRR HH:mm:ss.';
 const DESCRIPTION_TOO_LONG = 'Popis môže mať najviac 500 znakov.';
@@ -57,7 +57,7 @@ describe('expenseSchema', () => {
 
     it.each([
         ['a price of 0', { price: '0' }],
-        ['the largest price', { price: '99999999.99' }],
+        ['the largest price', { price: '100000' }],
         ['an odometer reading of 0', { odometer: '0' }],
         ['the largest odometer reading', { odometer: '9999999' }],
         ['the longest description', { description: 'a'.repeat(500) }],
@@ -72,7 +72,7 @@ describe('expenseSchema', () => {
         ['an empty price', { price: ' ' }, 'price', REQUIRED],
         ['a negative price', { price: '-0.01' }, 'price', INVALID_COST],
         ['a price with 3 decimals', { price: '1.234' }, 'price', INVALID_COST],
-        ['a price that is too large', { price: '100000000' }, 'price', INVALID_COST],
+        ['a price that is too large', { price: '100000.01' }, 'price', INVALID_COST],
         ['a price with a currency sign', { price: '45,50 €' }, 'price', INVALID_COST],
         ['a price in exponent notation', { price: '1e3' }, 'price', INVALID_COST],
         ['a price with two decimal marks', { price: '1.2.3' }, 'price', INVALID_COST],

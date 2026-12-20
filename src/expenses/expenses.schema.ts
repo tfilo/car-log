@@ -11,6 +11,9 @@ export const expenseIdSchema = z.object({ expenseId: z.uuid({ error: translated(
 /** One of the Vehicle's Categories, picked from the list. */
 const categoryIdSchema = z.uuid({ error: translated('validation.expense.category.invalid') });
 
+/** The largest price of one Expense, in EUR. */
+export const MAX_PRICE = 100_000;
+
 /** The largest description, in characters. */
 export const MAX_DESCRIPTION_LENGTH = 500;
 
@@ -28,7 +31,7 @@ const descriptionSchema = z
  */
 export const expenseSchema = z.object({
     categoryId: categoryIdSchema,
-    price: costSchema,
+    price: costSchema(MAX_PRICE, 'validation.expense.price.invalid'),
     description: descriptionSchema,
     odometer: optionalOdometerSchema,
     dateTime: dateTimeSchema
