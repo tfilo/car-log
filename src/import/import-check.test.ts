@@ -14,7 +14,9 @@ function fileWith(vehicle: Record<string, unknown> = {}, top: Record<string, unk
                 licensePlate: 'BA123XY',
                 vin: null,
                 colour: 'Modrá',
+                picture: null,
                 fuels: ['PETROL', 'LPG'],
+                categories: [category()],
                 refuelings: [refueling()],
                 expenses: [expense()],
                 ...vehicle
@@ -22,6 +24,10 @@ function fileWith(vehicle: Record<string, unknown> = {}, top: Record<string, unk
         ],
         ...top
     });
+}
+
+function category(change: Record<string, unknown> = {}) {
+    return { name: 'STK', serviceIntervalKm: null, serviceIntervalMonths: 24, ...change };
 }
 
 function refueling(change: Record<string, unknown> = {}) {
@@ -33,13 +39,14 @@ function refueling(change: Record<string, unknown> = {}) {
         dateTime: '2026-03-01T14:05:00',
         fullTank: true,
         missed: false,
+        location: null,
         ...change
     };
 }
 
 function expense(change: Record<string, unknown> = {}) {
     return {
-        expenseType: 'STK',
+        category: 'STK',
         price: '45.50',
         odometer: 50200,
         dateTime: '2026-03-02T09:00:00',
@@ -76,9 +83,10 @@ describe('checkImportFile', () => {
                         licensePlate: 'BA123XY',
                         vin: null,
                         colour: null,
+                        picture: null,
                         fuels: ['PETROL', 'LPG'],
-                        // A file without Locations, such as one from Refueling Log, has none.
-                        refuelings: [{ ...refueling(), location: null }],
+                        categories: [category()],
+                        refuelings: [refueling()],
                         expenses: [expense({ description: null })]
                     }
                 ]
@@ -131,7 +139,7 @@ describe('checkImportFile', () => {
         ]);
     });
 
-    it('refuses GASOLINE, which the exporter maps to PETROL, and duplicate or missing Fuels', () => {
+    it('refuses an unknown Fuel, such as GASOLINE, and duplicate or missing Fuels', () => {
         expect(issuesOf(fileWith({ fuels: ['GASOLINE'] }))).toContainEqual({
             vehicle: 0,
             record: null,
@@ -231,6 +239,106 @@ describe('checkImportFile', () => {
         ['48.1,17.1', 'location', 'Nesprávny typ hodnoty.']
     ])('refuses the Location %j', (location, field, message) => {
         expect(issuesOf(fileWith({ refuelings: [refueling({ location })] }))).toEqual([{ ...firstRefueling, field, message }]);
+    });
+
+    it('refuses a Refueling without its location field; no Location is null', () => {
+        const withoutLocation: Record<string, unknown> = refueling();
+        delete withoutLocation.location;
+
+        expect(issuesOf(fileWith({ refuelings: [withoutLocation] }))).toEqual([
+            { ...firstRefueling, field: 'location', message: 'Chýba povinné pole.' }
+        ]);
+    });
+
+    it('accepts a picture as base64', () => {
+        const result = checkImportFile(fileWith({ picture: 'UklGRg==' }));
+        expect(result.ok && result.file.vehicles[0].picture).toBe('UklGRg==');
+    });
+
+    it.each(['not base64!', 'data:image/webp;base64,UklGRg==', 'UklGRg=', 42])('refuses the picture %j', (picture) => {
+        expect(issuesOf(fileWith({ picture }))).toEqual([
+            { vehicle: 0, record: null, field: 'picture', message: 'Zadajte fotografiu ako text v base64 alebo null.' }
+        ]);
+    });
+
+    it('refuses a Vehicle without its picture or categories field', () => {
+        const vehicle = JSON.parse(fileWith()).vehicles[0];
+        delete vehicle.picture;
+        delete vehicle.categories;
+
+        expect(issuesOf(JSON.stringify({ format: 'car-log-backup', version: 1, vehicles: [{ ...vehicle, expenses: [] }] }))).toEqual([
+            { vehicle: 0, record: null, field: 'picture', message: 'Chýba povinné pole.' },
+            { vehicle: 0, record: null, field: 'categories', message: 'Chýba povinné pole.' }
+        ]);
+    });
+
+    it('accepts Categories with no Expenses and with each part of a Service interval at its edges', () => {
+        const categories = [
+            category({ serviceIntervalKm: 1, serviceIntervalMonths: 240 }),
+            category({ name: 'Olej', serviceIntervalKm: 300_000, serviceIntervalMonths: 1 }),
+            category({ name: 'Diaľničná známka', serviceIntervalKm: null, serviceIntervalMonths: null })
+        ];
+        const result = checkImportFile(fileWith({ categories }));
+
+        expect(result.ok && result.file.vehicles[0].categories).toEqual(categories);
+    });
+
+    it.each([0, 300_001, 1.5, '15000'])('refuses the Service interval distance %j', (serviceIntervalKm) => {
+        expect(issuesOf(fileWith({ categories: [category({ serviceIntervalKm })] }))).toEqual([
+            {
+                vehicle: 0,
+                record: null,
+                field: 'categories.0.serviceIntervalKm',
+                message: 'Zadajte servisný interval v km ako celé číslo od 1 do 300 000 alebo null.'
+            }
+        ]);
+    });
+
+    it.each([0, 241, 2.5, '12'])('refuses the Service interval time %j', (serviceIntervalMonths) => {
+        expect(issuesOf(fileWith({ categories: [category({ serviceIntervalMonths })] }))).toEqual([
+            {
+                vehicle: 0,
+                record: null,
+                field: 'categories.0.serviceIntervalMonths',
+                message: 'Zadajte servisný interval v mesiacoch ako celé číslo od 1 do 240 alebo null.'
+            }
+        ]);
+    });
+
+    it('refuses a Category without a name, or with an unknown field', () => {
+        expect(issuesOf(fileWith({ categories: [category({ name: ' ' }), { ...category({ name: 'Olej' }), colour: 'red' }] }))).toEqual([
+            { vehicle: 0, record: null, field: 'categories.0.name', message: 'Hodnota nesmie byť prázdna.' },
+            { vehicle: 0, record: null, field: 'categories.1', message: 'Neznáme polia: colour.' }
+        ]);
+    });
+
+    it('refuses two Categories whose names differ only in letter case', () => {
+        expect(issuesOf(fileWith({ categories: [category(), category({ name: 'stk' })] }))).toEqual([
+            {
+                vehicle: 0,
+                record: null,
+                field: 'categories.1.name',
+                message: 'Kategória s rovnakým názvom už vo vozidle je, aj keď sa líšia veľké a malé písmená.'
+            }
+        ]);
+    });
+
+    it('accepts an Expense naming its Category in another letter case', () => {
+        expect(checkImportFile(fileWith({ expenses: [expense({ category: 'stk' })] })).ok).toBe(true);
+    });
+
+    it('refuses an Expense in a Category the Vehicle does not have', () => {
+        expect(issuesOf(fileWith({ expenses: [expense({ category: 'Pneumatiky' })] }))).toEqual([
+            { ...firstExpense, field: 'category', message: 'Vozidlo takú kategóriu nemá: chýba v jeho zozname categories.' }
+        ]);
+    });
+
+    it('refuses an Expense without an Odometer reading in a Category with a Service interval distance', () => {
+        const categories = [category({ serviceIntervalKm: 15_000 })];
+
+        expect(issuesOf(fileWith({ categories, expenses: [expense({ odometer: null })] }))).toEqual([
+            { ...firstExpense, field: 'odometer', message: 'Kategória má servisný interval v km, preto zadajte stav tachometra.' }
+        ]);
     });
 
     it('accepts an Expense without an Odometer reading, a description or a cost', () => {

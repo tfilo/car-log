@@ -29,6 +29,7 @@ describe('parseEnv', () => {
             },
             uploadDir: '/data/uploads',
             vehiclePictureSize: 800,
+            backupMaxMegabytes: 10,
             passwordHashing: {
                 pepper: 'a-pepper-of-at-least-32-characters',
                 memory: 65_536,
@@ -78,6 +79,22 @@ describe('parseEnv', () => {
 
         it.each(['0', '-640', '640.5', 'abc', '640px'])('rejects %s as a limit, naming the variable', (value) => {
             expect(() => parseEnv({ ...validSource, VEHICLE_PICTURE_SIZE: value })).toThrow(/VEHICLE_PICTURE_SIZE/);
+        });
+    });
+
+    describe('largest Backup', () => {
+        it('defaults to 10 MB when unset or empty', () => {
+            expect(parseEnv(validSource).backupMaxMegabytes).toBe(10);
+            expect(parseEnv({ ...validSource, BACKUP_MAX_MB: '' }).backupMaxMegabytes).toBe(10);
+        });
+
+        it('reads a custom limit as a number, up to 500 MB', () => {
+            expect(parseEnv({ ...validSource, BACKUP_MAX_MB: '50' }).backupMaxMegabytes).toBe(50);
+            expect(parseEnv({ ...validSource, BACKUP_MAX_MB: '500' }).backupMaxMegabytes).toBe(500);
+        });
+
+        it.each(['0', '-5', '2.5', 'abc', '10MB', '501'])('rejects %s as a limit, naming the variable', (value) => {
+            expect(() => parseEnv({ ...validSource, BACKUP_MAX_MB: value })).toThrow(/BACKUP_MAX_MB/);
         });
     });
 

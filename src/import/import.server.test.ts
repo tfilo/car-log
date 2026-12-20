@@ -1,14 +1,35 @@
+import { readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { createTestUser } from '../../test/test-user';
+import { getEnv } from '../config/env.server';
 import { db } from '../db.server';
 import { Fuel } from '../generated/prisma/client';
 import { listExpenses } from '../expenses/expenses.server';
 import { listRefuelings } from '../refuelings/refuelings.server';
-import { createVehicle, getVehicle, listVehicles } from '../vehicles/vehicles.server';
+import { createVehicle, getVehicle, listVehicles, readVehiclePicture } from '../vehicles/vehicles.server';
 import { ImportErrorCode, type ImportError } from './import.errors';
 import { importBackup } from './import.server';
 
 const NOW = '2026-12-12T10:00:00';
+
+/** A JPEG picture of `width` × `height` pixels, as base64. */
+async function jpegBase64(width: number, height: number): Promise<string> {
+    const jpeg = await sharp({ create: { width, height, channels: 3, background: { r: 30, g: 90, b: 200 } } })
+        .jpeg()
+        .toBuffer();
+    return jpeg.toString('base64');
+}
+
+/** The names of every picture file stored under UPLOAD_DIR. */
+async function storedFiles(): Promise<string[]> {
+    try {
+        return await readdir(join(getEnv().uploadDir, 'vehicles'));
+    } catch {
+        return [];
+    }
+}
 
 function vehicle(change: Record<string, unknown> = {}) {
     return {
@@ -18,7 +39,12 @@ function vehicle(change: Record<string, unknown> = {}) {
         licensePlate: 'BA123XY',
         vin: 'TMBJJ7NE0K0123456',
         colour: 'Modrá',
+        picture: null,
         fuels: ['PETROL', 'LPG'],
+        categories: [
+            { name: 'STK', serviceIntervalKm: null, serviceIntervalMonths: 24 },
+            { name: 'Pneumatiky', serviceIntervalKm: null, serviceIntervalMonths: null }
+        ],
         refuelings: [
             {
                 fuel: 'PETROL',
@@ -30,12 +56,21 @@ function vehicle(change: Record<string, unknown> = {}) {
                 missed: false,
                 location: { latitude: 48.148598, longitude: 17.107748 }
             },
-            { fuel: 'LPG', amount: '30', totalCost: '24', odometer: 50120, dateTime: '2026-03-01T14:05:00', fullTank: false, missed: true }
+            {
+                fuel: 'LPG',
+                amount: '30',
+                totalCost: '24',
+                odometer: 50120,
+                dateTime: '2026-03-01T14:05:00',
+                fullTank: false,
+                missed: true,
+                location: null
+            }
         ],
         expenses: [
-            { expenseType: 'STK', price: '45.5', odometer: 50200, dateTime: '2026-03-02T09:00:00', description: 'Emisná kontrola' },
-            { expenseType: 'stk', price: '0', odometer: null, dateTime: '2026-04-02T09:00:00', description: null },
-            { expenseType: 'Pneumatiky', price: '320', odometer: 50300, dateTime: '2026-04-03T09:00:00', description: null }
+            { category: 'STK', price: '45.5', odometer: 50200, dateTime: '2026-03-02T09:00:00', description: 'Emisná kontrola' },
+            { category: 'stk', price: '0', odometer: null, dateTime: '2026-04-02T09:00:00', description: null },
+            { category: 'Pneumatiky', price: '320', odometer: 50300, dateTime: '2026-04-03T09:00:00', description: null }
         ],
         ...change
     };
@@ -128,27 +163,85 @@ describe('importBackup', () => {
         ]);
     });
 
-    it('creates Categories only on the Vehicles whose Expenses use them, one per name whatever the case, without Service intervals', async () => {
+    it('creates each Vehicle’s own Categories with their Service intervals, those without Expenses too', async () => {
         const jana = await createTestUser('jana', NOW);
         const felicia = vehicle({
-            manufacturer: 'Škoda',
             model: 'Felicia',
             fuels: ['DIESEL'],
+            categories: [
+                { name: 'Olej', serviceIntervalKm: 15_000, serviceIntervalMonths: 12 },
+                { name: 'Diaľničná známka', serviceIntervalKm: null, serviceIntervalMonths: null }
+            ],
             refuelings: [],
-            expenses: [{ expenseType: 'Servis', price: '100', odometer: null, dateTime: '2026-01-01T08:00:00', description: null }]
+            expenses: [{ category: 'olej', price: '100', odometer: 1000, dateTime: '2026-01-01T08:00:00', description: null }]
         });
 
-        await importBackup(jana, file(vehicle(), felicia, vehicle({ model: 'Fabia', expenses: [] })), NOW);
+        await importBackup(jana, file(vehicle(), felicia), NOW);
 
         const categories = await db.category.findMany({
-            select: { name: true, serviceIntervalKm: true, serviceIntervalMonths: true, vehicle: { select: { model: true } } },
+            select: {
+                name: true,
+                serviceIntervalKm: true,
+                serviceIntervalMonths: true,
+                vehicle: { select: { model: true } },
+                _count: { select: { expenses: true } }
+            },
             orderBy: [{ vehicle: { model: 'asc' } }, { name: 'asc' }]
         });
         expect(categories).toEqual([
-            { name: 'Servis', serviceIntervalKm: null, serviceIntervalMonths: null, vehicle: { model: 'Felicia' } },
-            { name: 'Pneumatiky', serviceIntervalKm: null, serviceIntervalMonths: null, vehicle: { model: 'Octavia' } },
-            { name: 'STK', serviceIntervalKm: null, serviceIntervalMonths: null, vehicle: { model: 'Octavia' } }
+            {
+                name: 'Diaľničná známka',
+                serviceIntervalKm: null,
+                serviceIntervalMonths: null,
+                vehicle: { model: 'Felicia' },
+                _count: { expenses: 0 }
+            },
+            { name: 'Olej', serviceIntervalKm: 15_000, serviceIntervalMonths: 12, vehicle: { model: 'Felicia' }, _count: { expenses: 1 } },
+            {
+                name: 'Pneumatiky',
+                serviceIntervalKm: null,
+                serviceIntervalMonths: null,
+                vehicle: { model: 'Octavia' },
+                _count: { expenses: 1 }
+            },
+            { name: 'STK', serviceIntervalKm: null, serviceIntervalMonths: 24, vehicle: { model: 'Octavia' }, _count: { expenses: 2 } }
         ]);
+    });
+
+    it('stores a picture as an upload is stored: WebP, at most VEHICLE_PICTURE_SIZE on its longer side', async () => {
+        const jana = await createTestUser('jana', NOW);
+
+        await importBackup(jana, file(vehicle({ picture: await jpegBase64(1600, 1200) }), vehicle({ model: 'Fabia' })), NOW);
+
+        const [fabia, octavia] = await listVehicles(jana);
+        expect(fabia.pictureId).toBeNull();
+        const picture = await sharp(await readVehiclePicture(jana, octavia.pictureId!)).metadata();
+        expect(picture).toMatchObject({ format: 'webp', width: 800, height: 600 });
+        expect(await storedFiles()).toEqual([`${octavia.pictureId}.webp`]);
+    });
+
+    it('imports nothing, and keeps no picture, when a picture is not one an upload takes', async () => {
+        const jana = await createTestUser('jana', NOW);
+        const broken = vehicle({ model: 'Fabia', picture: Buffer.from('not a picture').toString('base64') });
+
+        const error = await refusal(importBackup(jana, file(vehicle({ picture: await jpegBase64(10, 10) }), broken), NOW));
+
+        expect(error.code).toBe(ImportErrorCode.INVALID_FILE);
+        expect(error.issues).toEqual([
+            { vehicle: 1, record: null, field: 'picture', message: 'Vyberte fotografiu vo formáte JPEG, PNG, WebP alebo HEIC.' }
+        ]);
+        expect(await db.vehicle.count()).toBe(0);
+        expect(await storedFiles()).toEqual([]);
+    });
+
+    it('refuses a file longer than BACKUP_MAX_MB before reading it', async () => {
+        const jana = await createTestUser('jana', NOW);
+        const content = file(vehicle());
+
+        const error = await refusal(importBackup(jana, content.padEnd(10 * 1024 * 1024 + 1, ' '), NOW));
+
+        expect(error.issues).toEqual([{ vehicle: null, record: null, field: null, message: 'Súbor môže mať najviac 10 MB.' }]);
+        expect(await db.vehicle.count()).toBe(0);
     });
 
     it('adds new Vehicles and never merges them into the User’s existing ones', async () => {
@@ -195,7 +288,8 @@ describe('importBackup', () => {
         const jana = await createTestUser('jana', NOW);
         const fabia = vehicle({
             model: 'Fabia',
-            expenses: [{ expenseType: 'STK', price: '1', odometer: null, dateTime: '2026-01-01T08:00:00', description: 'fails' }]
+            picture: await jpegBase64(10, 10),
+            expenses: [{ category: 'STK', price: '1', odometer: null, dateTime: '2026-01-01T08:00:00', description: 'fails' }]
         });
         // The database refuses the second Vehicle's Expense, after the first Vehicle has been written.
         await db.$executeRaw`ALTER TABLE "Expense" ADD CONSTRAINT import_test_fails CHECK (description IS DISTINCT FROM 'fails')`;
@@ -209,5 +303,6 @@ describe('importBackup', () => {
         expect(await db.category.count()).toBe(0);
         expect(await db.refueling.count()).toBe(0);
         expect(await db.expense.count()).toBe(0);
+        expect(await storedFiles()).toEqual([]);
     });
 });

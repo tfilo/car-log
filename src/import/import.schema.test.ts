@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_IMPORT_BYTES, importFileInputSchema, importRequestSchema } from './import.schema';
+import { importFileInputSchema, importRequestSchema, megabytesToBytes } from './import.schema';
 
 /** The message of the first problem `schema` finds in `value`, or undefined when it accepts it. */
 function messageOf(
@@ -9,29 +9,34 @@ function messageOf(
     return schema.safeParse(value).error?.issues[0].message;
 }
 
+describe('megabytesToBytes', () => {
+    it('counts a MB as 1024 × 1024 bytes', () => {
+        expect(megabytesToBytes(10)).toBe(10_485_760);
+    });
+});
+
 describe('importFileInputSchema', () => {
-    it('accepts a file of up to 10 MB', () => {
-        expect(messageOf(importFileInputSchema, new File(['x'.repeat(MAX_IMPORT_BYTES)], 'export.json'))).toBeUndefined();
+    const schema = importFileInputSchema(2);
+
+    it('accepts a file of up to the configured MB', () => {
+        expect(messageOf(schema, new File(['x'.repeat(megabytesToBytes(2))], 'export.json'))).toBeUndefined();
     });
 
-    it('refuses a file over 10 MB', () => {
-        expect(messageOf(importFileInputSchema, new File(['x'.repeat(MAX_IMPORT_BYTES + 1)], 'export.json'))).toBe(
-            'Súbor môže mať najviac 10 MB.'
-        );
+    it('refuses a larger file, naming the limit', () => {
+        expect(messageOf(schema, new File(['x'.repeat(megabytesToBytes(2) + 1)], 'export.json'))).toBe('Súbor môže mať najviac 2 MB.');
     });
 
     it.each([null, undefined, 'export.json'])('refuses %j instead of a file', (value) => {
-        expect(messageOf(importFileInputSchema, value)).toBe('Vyberte súbor.');
+        expect(messageOf(schema, value)).toBe('Vyberte súbor.');
     });
 });
 
 describe('importRequestSchema', () => {
-    it('accepts text of up to 10 MB', () => {
-        expect(importRequestSchema.safeParse({ content: 'x'.repeat(MAX_IMPORT_BYTES) }).success).toBe(true);
+    it('accepts text; its length is checked against the configured limit by the Import', () => {
+        expect(importRequestSchema.safeParse({ content: '{}' }).success).toBe(true);
     });
 
     it.each([
-        ['longer text', { content: 'x'.repeat(MAX_IMPORT_BYTES + 1) }],
         ['no text', {}],
         ['a value that is not text', { content: 42 }]
     ])('refuses %s', (_, value) => {

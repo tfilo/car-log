@@ -1,4 +1,4 @@
-// Reads an Import file and checks it against every rule the app keeps for Vehicles, Refuelings and Expenses. The Import
+// Reads an Import file and checks it against every rule the app keeps for Vehicles, Categories, Refuelings and Expenses. The Import
 // only adds new Vehicles, so each one is checked on its own, from the file alone: no stored record can conflict with it.
 // Every problem is collected, so the User can fix the whole file at once.
 import type { z } from 'zod';
@@ -105,9 +105,41 @@ function odometerIssues(vehicle: number, history: HistoryRecord[]): ImportIssue[
     }));
 }
 
+/**
+ * What breaks the rules for the Vehicle's Categories: no two share a name, whatever its letter case; each Expense is in
+ * one of them; and every Expense in a Category with a distance part of a Service interval has an Odometer reading.
+ */
+function categoryIssues(vehicle: ImportVehicle, index: number): ImportIssue[] {
+    const issues: ImportIssue[] = [];
+    const categories = new Map<string, ImportVehicle['categories'][number]>();
+    vehicle.categories.forEach((category, categoryIndex) => {
+        const key = category.name.toLowerCase();
+        if (categories.has(key)) {
+            issues.push({
+                vehicle: index,
+                record: null,
+                field: `categories.${categoryIndex}.name`,
+                message: t('import.errors.DUPLICATE_CATEGORY')
+            });
+            return;
+        }
+        categories.set(key, category);
+    });
+    vehicle.expenses.forEach((expense, expenseIndex) => {
+        const at = { vehicle: index, record: { kind: OdometerRecordKind.EXPENSE, index: expenseIndex } };
+        const category = categories.get(expense.category.toLowerCase());
+        if (!category) {
+            issues.push({ ...at, field: 'category', message: t('import.errors.CATEGORY_NOT_ON_VEHICLE') });
+        } else if (category.serviceIntervalKm !== null && expense.odometer === null) {
+            issues.push({ ...at, field: 'odometer', message: t('import.errors.ODOMETER_REQUIRED') });
+        }
+    });
+    return issues;
+}
+
 /** What breaks the rules for the Vehicle at `index` among its own records. */
 function vehicleIssues(vehicle: ImportVehicle, index: number): ImportIssue[] {
-    const issues: ImportIssue[] = [];
+    const issues: ImportIssue[] = categoryIssues(vehicle, index);
     const seen = new Set<string>();
     vehicle.refuelings.forEach((refueling, refuelingIndex) => {
         const at = { vehicle: index, record: { kind: OdometerRecordKind.REFUELING, index: refuelingIndex } };
