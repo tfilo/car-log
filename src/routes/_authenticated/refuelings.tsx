@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { PlusIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { Button, createColumns, Flex, Modal, Notice, Page, Table, Tag } from '@tfilo/tope-ui';
+import { createColumns, Flex, Modal, Notice, Page, Table, Tag } from '@tfilo/tope-ui';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChoiceSelect } from '../../components/choice-select';
@@ -47,6 +47,18 @@ function RefuelingsPage() {
     const selection = Route.useLoaderData();
     const { add } = Route.useSearch();
 
+    if (selection.kind !== 'failed' && selection.kind !== 'noVehicles') {
+        return (
+            <VehicleRefuelings
+                // Mounted afresh for each Vehicle, so its Fuel filter and messages start over.
+                key={selection.vehicle.id}
+                vehicles={selection.vehicles}
+                vehicle={selection.vehicle}
+                startAdding={add === true}
+            />
+        );
+    }
+
     return (
         <Page
             data-testid='refuelings'
@@ -59,16 +71,8 @@ function RefuelingsPage() {
                 >
                     {t(vehiclesErrorKey(selection.error))}
                 </Notice>
-            ) : selection.kind === 'noVehicles' ? (
-                <NoVehicles testIdPrefix='refuelings' />
             ) : (
-                <VehicleRefuelings
-                    // Mounted afresh for each Vehicle, so its Fuel filter and messages start over.
-                    key={selection.vehicle.id}
-                    vehicles={selection.vehicles}
-                    vehicle={selection.vehicle}
-                    startAdding={add === true}
-                />
+                <NoVehicles testIdPrefix='refuelings' />
             )}
         </Page>
     );
@@ -174,38 +178,29 @@ function VehicleRefuelings({
     ]);
 
     return (
-        <>
-            <Flex direction='column'>
-                <Flex>
-                    <VehicleSelector
-                        vehicles={vehicles}
-                        selectedId={vehicle.id}
-                        onSelect={(selected) => void navigate({ search: { vehicleId: selected } })}
+        <Page
+            data-testid='refuelings'
+            title={t('refuelings.title')}
+            actions={[{ label: t('refuelings.add'), icon: PlusIcon, onClick: () => setOpenForm({ kind: 'add' }) }]}
+        >
+            <Flex>
+                <VehicleSelector
+                    vehicles={vehicles}
+                    selectedId={vehicle.id}
+                    onSelect={(selected) => void navigate({ search: { vehicleId: selected } })}
+                />
+                {hasSeveralFuels && (
+                    <ChoiceSelect
+                        data-testid='refuelings-fuel-filter'
+                        label={t('refuelings.fuelFilter')}
+                        value={ALL_FUELS}
+                        onChange={(value) => setFuel(vehicle.fuels.find((fuel) => fuel === value) ?? null)}
+                        options={[
+                            { value: ALL_FUELS, label: t('refuelings.allFuels') },
+                            ...vehicle.fuels.map((fuel) => ({ value: fuel, label: t(`vehicles.fuel.${fuel}`) }))
+                        ]}
                     />
-                    {hasSeveralFuels && (
-                        <ChoiceSelect
-                            data-testid='refuelings-fuel-filter'
-                            label={t('refuelings.fuelFilter')}
-                            value={ALL_FUELS}
-                            onChange={(value) => setFuel(vehicle.fuels.find((fuel) => fuel === value) ?? null)}
-                            options={[
-                                { value: ALL_FUELS, label: t('refuelings.allFuels') },
-                                ...vehicle.fuels.map((fuel) => ({ value: fuel, label: t(`vehicles.fuel.${fuel}`) }))
-                            ]}
-                        />
-                    )}
-                </Flex>
-                <Flex justify='end'>
-                    <Button
-                        data-testid='refuelings-add'
-                        icon={PlusIcon}
-                        onClick={() => {
-                            setOpenForm({ kind: 'add' });
-                        }}
-                    >
-                        {t('refuelings.add')}
-                    </Button>
-                </Flex>
+                )}
             </Flex>
 
             {/* Hidden, not removed, while the list is empty: the Table loads the list, also after the first Refueling is added. */}
@@ -279,6 +274,6 @@ function VehicleRefuelings({
                 confirmLabel={t('refuelings.deleteModal.confirm')}
                 onClose={confirmDelete}
             />
-        </>
+        </Page>
     );
 }

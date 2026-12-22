@@ -30,7 +30,7 @@ test('an Admin creates a User, who sets their password by email; the Admin disab
     await expect(latestToast(page, 'users-error')).toContainText('aspoň jedného aktívneho správcu');
     await closeToasts(page);
 
-    await page.getByTestId('users-create').click();
+    await page.getByTestId('users_action_0').click();
     await page.getByTestId('users-create-email').fill('peter@example.com');
     await page.getByTestId('users-create-username').fill('peter');
     await page.getByTestId('users-create-modal_confirm').click();
@@ -41,7 +41,7 @@ test('an Admin creates a User, who sets their password by email; the Admin disab
     await expect(page.getByTestId('users-state-peter')).toHaveText('Aktívny');
 
     // A second User with the same username is refused on the form.
-    await page.getByTestId('users-create').click();
+    await page.getByTestId('users_action_0').click();
     await page.getByTestId('users-create-email').fill('other@example.com');
     await page.getByTestId('users-create-username').fill('peter');
     await page.getByTestId('users-create-modal_confirm').click();
@@ -106,7 +106,7 @@ test('on a phone, an Admin sees each User as a compact row and disables and dele
     await expect(jana).toContainText('Rola: Správca');
     await expect(page.getByTestId('users-state-mobile-jana')).toHaveText('Aktívny');
 
-    await page.getByTestId('users-create').click();
+    await page.getByTestId('users_action_0').click();
     await page.getByTestId('users-create-email').fill('peter@example.com');
     await page.getByTestId('users-create-username').fill('peter');
     await page.getByTestId('users-create-modal_confirm').click();

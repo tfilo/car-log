@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { PlusIcon, TrashIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { Button, Card, Flex, Grid, Modal, Notice, Page } from '@tfilo/tope-ui';
+import { Card, Grid, Modal, Notice, Page } from '@tfilo/tope-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { showOutcome } from '../../../components/toast';
@@ -44,18 +44,14 @@ function VehiclesPage() {
         <Page
             data-testid='vehicles'
             title={t('vehicles.title')}
+            actions={
+                result.ok
+                    ? [{ label: t('vehicles.add'), icon: PlusIcon, onClick: () => router.navigate({ to: '/vehicles/new' }) }]
+                    : undefined
+            }
         >
             {result.ok ? (
                 <>
-                    <Flex justify='end'>
-                        <Button
-                            data-testid='vehicles-add'
-                            icon={PlusIcon}
-                            onClick={() => router.navigate({ to: '/vehicles/new' })}
-                        >
-                            {t('vehicles.add')}
-                        </Button>
-                    </Flex>
                     {result.value.length > 0 ? (
                         <Grid data-testid='vehicles-grid'>
                             {result.value.map((vehicle) => (

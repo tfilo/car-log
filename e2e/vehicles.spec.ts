@@ -25,7 +25,7 @@ test('a User adds a Vehicle and sees its card, edits it from the card and delete
     await page.getByTestId('header_menu_item_4').click();
     await expect(page.getByTestId('vehicles-empty')).toBeVisible();
 
-    await page.getByTestId('vehicles-add').click();
+    await page.getByTestId('vehicles_action_0').click();
     await page.getByTestId('vehicle-manufacturer').fill('Škoda');
     await page.getByTestId('vehicle-model').fill('Octavia');
     await page.getByTestId('vehicle-fuels').click();
@@ -65,7 +65,7 @@ test('a User gives a Vehicle a HEIC picture, sees it on its card, replaces it an
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await submitLogin(page, 'jana');
     await page.getByTestId('header_menu_item_4').click();
-    await page.getByTestId('vehicles-add').click();
+    await page.getByTestId('vehicles_action_0').click();
     await page.getByTestId('vehicle-manufacturer').fill('Škoda');
     await page.getByTestId('vehicle-model').fill('Octavia');
     await page.getByTestId('vehicle-fuels').click();

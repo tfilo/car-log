@@ -11,7 +11,7 @@ test.beforeEach(async () => {
 
 /** Adds a Full tank Refueling of Diesel from the Tankovanie page. */
 async function addRefueling(page: Page, dateTime: string, amount: string, totalCost: string, odometer: string) {
-    await page.getByTestId('refuelings-add').click();
+    await page.getByTestId('refuelings_action_0').click();
     await page.getByTestId('refueling-amount').fill(amount);
     await page.getByTestId('refueling-total-cost').fill(totalCost);
     await page.getByTestId('refueling-odometer').fill(odometer);
@@ -26,7 +26,7 @@ test('a User opens Štatistiky of their Vehicle and looks at all time and at a c
 
     // A Vehicle with a Category, two Full tank Refuelings in March and an Expense in April.
     await page.getByTestId('header_menu_item_4').click();
-    await page.getByTestId('vehicles-add').click();
+    await page.getByTestId('vehicles_action_0').click();
     await page.getByTestId('vehicle-manufacturer').fill('Škoda');
     await page.getByTestId('vehicle-model').fill('Octavia');
     await page.getByTestId('vehicle-fuels').click();
@@ -41,7 +41,7 @@ test('a User opens Štatistiky of their Vehicle and looks at all time and at a c
     await addRefueling(page, '01.03.2026 08:00:00', '40', '60', '50000');
     await addRefueling(page, '20.03.2026 08:00:00', '30', '48', '50500');
     await page.getByTestId('header_menu_item_2').click();
-    await page.getByTestId('expenses-add').click();
+    await page.getByTestId('expenses_action_0').click();
     await page.getByTestId('expense-price').fill('120');
     await page.getByTestId('expense-date-time').fill('10.04.2026 09:00:00');
     await page.getByTestId('expense-modal_confirm').click();

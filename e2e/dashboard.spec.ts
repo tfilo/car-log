@@ -20,7 +20,7 @@ test('a User sees on Nástenka what needs attention, adds records from it, and o
     await expect(page.getByTestId('dashboard_title')).toHaveText('Nástenka');
     await expect(page.getByTestId('dashboard-no-vehicles')).toBeVisible();
     await page.getByTestId('dashboard-go-to-vehicles').click();
-    await page.getByTestId('vehicles-add').click();
+    await page.getByTestId('vehicles_action_0').click();
     await page.getByTestId('vehicle-manufacturer').fill('Škoda');
     await page.getByTestId('vehicle-model').fill('Octavia');
     await page.getByTestId('vehicle-fuels').click();
