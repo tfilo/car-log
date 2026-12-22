@@ -13,7 +13,7 @@ test('a User gives a Category a Service interval, records it, and sees its Servi
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await submitLogin(page, 'jana');
     await page.getByTestId('header_menu_item_4').click();
-    await page.getByTestId('vehicles-add').click();
+    await page.getByTestId('vehicles_action_0').click();
     await page.getByTestId('vehicle-manufacturer').fill('Škoda');
     await page.getByTestId('vehicle-model').fill('Octavia');
     await page.getByTestId('vehicle-fuels').click();
@@ -34,7 +34,7 @@ test('a User gives a Category a Service interval, records it, and sees its Servi
 
     // An Expense in it, with the Odometer reading its distance part needs.
     await page.getByTestId('header_menu_item_2').click();
-    await page.getByTestId('expenses-add').click();
+    await page.getByTestId('expenses_action_0').click();
     await page.getByTestId('expense-price').fill('89');
     await page.getByTestId('expense-odometer').fill('50000');
     await page.getByTestId('expense-modal_confirm').click();

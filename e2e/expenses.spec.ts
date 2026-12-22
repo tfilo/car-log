@@ -13,7 +13,7 @@ test('a User creates a Category on the Vehicle, adds an Expense in it, and finds
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await submitLogin(page, 'jana');
     await page.getByTestId('header_menu_item_4').click();
-    await page.getByTestId('vehicles-add').click();
+    await page.getByTestId('vehicles_action_0').click();
     await page.getByTestId('vehicle-manufacturer').fill('Škoda');
     await page.getByTestId('vehicle-model').fill('Octavia');
     await page.getByTestId('vehicle-fuels').click();
@@ -27,7 +27,7 @@ test('a User creates a Category on the Vehicle, adds an Expense in it, and finds
     await expect(page).toHaveURL(/\/expenses\?vehicleId=[0-9a-f-]{36}$/);
     await expect(page.getByTestId('expenses-empty')).toBeVisible();
     await expect(page.getByTestId('expenses-table')).toBeHidden();
-    await expect(page.getByTestId('expenses-add')).toHaveCount(0);
+    await expect(page.getByTestId('expenses_action_0')).toHaveCount(0);
     await page.getByTestId('expenses-go-to-categories').click();
 
     await expect(page.getByTestId('vehicle-edit')).toBeVisible();
@@ -43,8 +43,8 @@ test('a User creates a Category on the Vehicle, adds an Expense in it, and finds
     await expect(latestToast(page, 'categories-notice')).toHaveText('Kategória Umytie bola pridaná.');
 
     await page.goBack();
-    await expect(page.getByTestId('expenses-add')).toBeVisible();
-    await page.getByTestId('expenses-add').click();
+    await expect(page.getByTestId('expenses_action_0')).toBeVisible();
+    await page.getByTestId('expenses_action_0').click();
     await expect(page.getByTestId('expense-date-time')).not.toHaveValue('');
     await page.getByTestId('expense-price').fill('45,50');
     await page.getByTestId('expense-odometer').fill('50120');

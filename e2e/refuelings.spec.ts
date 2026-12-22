@@ -11,7 +11,7 @@ test.beforeEach(async () => {
 
 /** Adds a Škoda Octavia that runs on Diesel, from the Vehicles page. */
 async function addDieselVehicle(page: Page) {
-    await page.getByTestId('vehicles-add').click();
+    await page.getByTestId('vehicles_action_0').click();
     await page.getByTestId('vehicle-manufacturer').fill('Škoda');
     await page.getByTestId('vehicle-model').fill('Octavia');
     await page.getByTestId('vehicle-fuels').click();
@@ -36,7 +36,7 @@ test('a User adds a Refueling, sees its Unit price while typing, and finds it in
     await expect(page.getByTestId('vehicle-selector')).toHaveCount(0);
     await expect(page.getByTestId('refuelings-fuel-filter')).toHaveCount(0);
 
-    await page.getByTestId('refuelings-add').click();
+    await page.getByTestId('refuelings_action_0').click();
     await expect(page.getByTestId('refueling-full-tank')).toBeChecked();
     await expect(page.getByTestId('refueling-missed')).not.toBeChecked();
     await expect(page.getByTestId('refueling-date-time')).not.toHaveValue('');
@@ -58,7 +58,7 @@ test('a User adds a Refueling, sees its Unit price while typing, and finds it in
     await expect(page.getByTestId('refuelings-empty')).toHaveCount(0);
 
     // A second Full tank ends a stretch, so its row shows the stretch's Consumption: 30 l over 500 km.
-    await page.getByTestId('refuelings-add').click();
+    await page.getByTestId('refuelings_action_0').click();
     await page.getByTestId('refueling-amount').fill('30');
     await page.getByTestId('refueling-total-cost').fill('48,30');
     await page.getByTestId('refueling-odometer').fill('50620');
@@ -79,7 +79,7 @@ test('on a phone, a User sees a Refueling as a compact row, edits it by tapping 
     await addDieselVehicle(page);
     await page.goto('/refuelings');
 
-    await page.getByTestId('refuelings-add').click();
+    await page.getByTestId('refuelings_action_0').click();
     await page.getByTestId('refueling-amount').fill('40,5');
     await page.getByTestId('refueling-total-cost').fill('65,20');
     await page.getByTestId('refueling-odometer').fill('50120');

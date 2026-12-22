@@ -54,6 +54,19 @@ function ExpensesPage() {
     const selection = Route.useLoaderData();
     const { add } = Route.useSearch();
 
+    if (selection.kind !== 'failed' && selection.kind !== 'noVehicles' && selection.categories.ok) {
+        return (
+            <VehicleExpenses
+                // Mounted afresh for each Vehicle, so its Category filter and messages start over.
+                key={selection.vehicle.id}
+                vehicles={selection.vehicles}
+                vehicle={selection.vehicle}
+                startAdding={add === true}
+                categories={selection.categories.value}
+            />
+        );
+    }
+
     return (
         <Page
             data-testid='expenses'
@@ -68,22 +81,15 @@ function ExpensesPage() {
                 </Notice>
             ) : selection.kind === 'noVehicles' ? (
                 <NoVehicles testIdPrefix='expenses' />
-            ) : selection.categories.ok ? (
-                <VehicleExpenses
-                    // Mounted afresh for each Vehicle, so its Category filter and messages start over.
-                    key={selection.vehicle.id}
-                    vehicles={selection.vehicles}
-                    vehicle={selection.vehicle}
-                    startAdding={add === true}
-                    categories={selection.categories.value}
-                />
             ) : (
-                <Notice
-                    variant='danger'
-                    data-testid='expenses-error'
-                >
-                    {t(categoriesErrorKey(selection.categories.error))}
-                </Notice>
+                !selection.categories.ok && (
+                    <Notice
+                        variant='danger'
+                        data-testid='expenses-error'
+                    >
+                        {t(categoriesErrorKey(selection.categories.error))}
+                    </Notice>
+                )
             )}
         </Page>
     );
@@ -152,7 +158,13 @@ function VehicleExpenses({
     ]);
 
     return (
-        <>
+        <Page
+            data-testid='expenses'
+            title={t('expenses.title')}
+            actions={
+                hasCategories ? [{ label: t('expenses.add'), icon: PlusIcon, onClick: () => setOpenForm({ kind: 'add' }) }] : undefined
+            }
+        >
             <Flex direction='column'>
                 <Flex>
                     <VehicleSelector
@@ -173,19 +185,7 @@ function VehicleExpenses({
                         />
                     )}
                 </Flex>
-                {hasCategories ? (
-                    <Flex justify='end'>
-                        <Button
-                            data-testid='expenses-add'
-                            icon={PlusIcon}
-                            onClick={() => {
-                                setOpenForm({ kind: 'add' });
-                            }}
-                        >
-                            {t('expenses.add')}
-                        </Button>
-                    </Flex>
-                ) : (
+                {!hasCategories && (
                     <>
                         <Notice data-testid='expenses-no-categories'>{t('expenses.noCategories')}</Notice>
                         <Flex>
@@ -262,6 +262,6 @@ function VehicleExpenses({
                 confirmLabel={t('expenses.deleteModal.confirm')}
                 onClose={confirmDelete}
             />
-        </>
+        </Page>
     );
 }

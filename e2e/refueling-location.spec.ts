@@ -25,7 +25,7 @@ test('a User records a Refueling where they are, moves its pin later, and finds 
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await submitLogin(page, 'jana');
     await page.getByTestId('header_menu_item_4').click();
-    await page.getByTestId('vehicles-add').click();
+    await page.getByTestId('vehicles_action_0').click();
     await page.getByTestId('vehicle-manufacturer').fill('Škoda');
     await page.getByTestId('vehicle-model').fill('Octavia');
     await page.getByTestId('vehicle-fuels').click();
@@ -35,7 +35,7 @@ test('a User records a Refueling where they are, moves its pin later, and finds 
 
     // A new Refueling starts where the device is.
     await page.getByTestId('header_menu_item_1').click();
-    await page.getByTestId('refuelings-add').click();
+    await page.getByTestId('refuelings_action_0').click();
     const hint = page.getByTestId('refueling-location-hint');
     await expect(hint).toContainText('Poloha: 48,148598; 17,107748.');
     await expect(page.getByTestId('refueling-location').getByRole('button', { name: 'Poloha tankovania' })).toBeVisible();
