@@ -8,7 +8,7 @@ x-database: &database
     DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
 
 # Only the access a service needs: a read-only root filesystem, no Linux capabilities, no way to gain new privileges.
-# Neither service writes outside its volumes, so neither gets a writable /tmp.
+# Neither service needs to write to its root filesystem, so neither gets a writable /tmp.
 x-hardening: &hardening
     read_only: true
     cap_drop: [ALL]
