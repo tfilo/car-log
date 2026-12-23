@@ -44,15 +44,8 @@ function optionalPositiveInteger(fallback: number, message: string, max = Number
     );
 }
 
-/** `true` or `false`, or `fallback` when the variable is unset or empty. */
-function optionalBoolean(fallback: boolean) {
-    return optionalString.pipe(
-        z
-            .enum(['true', 'false'], 'Expected true or false')
-            .transform((value) => value === 'true')
-            .default(fallback)
-    );
-}
+/** Exactly `true` or `false`. */
+const strictBoolean = z.stringbool({ truthy: ['true'], falsy: ['false'], case: 'sensitive', error: 'Expected true or false' });
 
 // The limits node:crypto's argon2 accepts.
 const ARGON2_MAX = 2 ** 32 - 1;
@@ -65,13 +58,13 @@ const MIN_PEPPER_LENGTH = 32;
 const envSchema = z
     .object({
         DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-        REGISTRATION_ENABLED: z.stringbool({ truthy: ['true'], falsy: ['false'], case: 'sensitive' }),
+        REGISTRATION_ENABLED: strictBoolean,
         APP_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, '')),
         SMTP_HOST: z.string().min(1),
         SMTP_PORT: z.coerce.number().int().min(1).max(65535),
         SMTP_USER: optionalString,
         SMTP_PASSWORD: optionalString,
-        SMTP_REQUIRE_TLS: optionalBoolean(true),
+        SMTP_REQUIRE_TLS: optionalString.pipe(strictBoolean.default(true)),
         SMTP_FROM: z.string().min(1),
         UPLOAD_DIR: z.string().min(1),
         VEHICLE_PICTURE_SIZE: optionalPositiveInteger(800, 'Expected a positive whole number of pixels'),

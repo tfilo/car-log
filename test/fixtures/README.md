@@ -1,7 +1,7 @@
 # Test fixtures
 
-Files the tests read: uploads, and the certificate of the test SMTP server. sharp creates JPEG, PNG and WebP pictures inside the tests; only HEIC needs a file,
-because sharp's prebuilt binaries cannot write HEVC.
+Files the tests read: uploads, and the certificate of the test SMTP server. sharp creates JPEG, PNG and WebP pictures
+inside the tests; only HEIC needs a file, because sharp's prebuilt binaries cannot write HEVC.
 
 | File                         | What it is                                                                                                      | Used by                                            |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
