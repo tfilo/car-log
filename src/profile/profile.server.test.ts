@@ -32,15 +32,20 @@ function change(user: SessionUser, session: string, password = NEW_PASSWORD) {
     return changePassword(user, session, { currentPassword: OLD_PASSWORD, password, passwordConfirmation: password }, LATER);
 }
 
+/** The token in a "Zabudnuté heslo" email, failing the test if the email is any other kind. */
+function passwordTokenOf(email: Email): string {
+    if (email.template !== 'password-reset') {
+        throw new Error(`Expected a password reset email, got ${JSON.stringify(email)}`);
+    }
+    return new URL(email.variables.link).searchParams.get('token')!;
+}
+
 /** Emails the User a "Zabudnuté heslo" link. Returns the address it went to and its token. */
 async function passwordLink(user: SessionUser): Promise<{ to: string; token: string }> {
     const { mailer, deps } = setup();
     await sendPasswordLink(deps, user.id, 'password-reset', LATER);
     const [email] = mailer.sent;
-    if (email.template !== 'password-reset') {
-        throw new Error(`Expected a password reset email, got ${JSON.stringify(email)}`);
-    }
-    return { to: email.to, token: new URL(email.variables.link).searchParams.get('token')! };
+    return { to: email.to, token: passwordTokenOf(email) };
 }
 
 /** Emails the User a "Zabudnuté heslo" link and returns its token. */
@@ -417,11 +422,7 @@ describe('confirmEmailChange', () => {
 
         await requestPasswordReset(deps, { identifier: 'jana' }, LATER);
         await vi.waitFor(() => expect(mailer.sent).toMatchObject([{ to: 'jana.nova@example.com', template: 'password-reset' }]));
-        const [email] = mailer.sent;
-        if (email.template !== 'password-reset') {
-            throw new Error(`Expected a password reset email, got ${JSON.stringify(email)}`);
-        }
-        await reset(new URL(email.variables.link).searchParams.get('token')!);
+        await reset(passwordTokenOf(mailer.sent[0]));
 
         expect(await workingPasswords()).toEqual([OTHER_PASSWORD]);
     });
