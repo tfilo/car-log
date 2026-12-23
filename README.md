@@ -35,6 +35,10 @@ The runtime image has a built-in `HEALTHCHECK`: every 30 seconds `docker/app/hea
 - The PostgreSQL database is external: `DATABASE_URL` points at it. The stack runs no database of its own.
 - `UPLOAD_DIR` is `/data/uploads` on the `uploads` volume, so pictures survive a new image. Back that volume up together with the database.
 - The app's port is published on `127.0.0.1:3000` only, for the reverse proxy on the same host.
+- Both services run with only the access they need:
+    - `read_only: true` makes the container's root filesystem read-only. The app writes only to the `uploads` volume, which stays writable, and `migrate` needs to write only to the database (it skips Prisma's optional cache in the home folder), so neither needs a writable `/tmp`. If a later version does, add `tmpfs: [/tmp]` to that service: a temporary folder kept in memory.
+    - `cap_drop: [ALL]` removes every Linux capability. Both images run as a non-root user and port `3000` is not a privileged port, so they need none.
+    - `security_opt: [no-new-privileges:true]` stops a process from gaining more privileges than it started with, for example through a setuid program.
 - `CAR_LOG_IMAGE` and `CAR_LOG_MIGRATE_IMAGE` choose the images (default `car-log` and `car-log-migrate`), for example `<user>/car-log:1.0.0` and `<user>/car-log:1.0.0-migrations` from Docker Hub. Build or pull both from the same commit or release, so the migrations match the app.
 
 ### Environment variables in production
