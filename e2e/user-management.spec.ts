@@ -1,8 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails, findLink, waitForEmail } from './maildev';
 import { registerUser, submitLogin } from './users';
 import { closeToasts, latestToast } from './toasts';
+import { test } from './test';
 
 const PETER_PASSWORD = 'Zyxwvutsrq98';
 

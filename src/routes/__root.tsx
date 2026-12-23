@@ -11,6 +11,7 @@ import { ErrorPage } from '../components/error-page';
 import { PageArea } from '../components/page-area';
 import { AppToastContainer } from '../components/toast-container';
 import { i18n } from '../i18n';
+import { contentSecurityPolicy } from '../security-headers';
 import '../styles.css';
 
 const Devtools = import.meta.env.DEV ? lazy(() => import('../devtools')) : () => null;
@@ -18,6 +19,8 @@ const Devtools = import.meta.env.DEV ? lazy(() => import('../devtools')) : () =>
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
     // Runs on every navigation, so the current User (and the session's extension) is always fresh.
     beforeLoad: async () => ({ user: await getCurrentUser() }),
+    // Sent with every page, "not found" and error pages included: the root route is part of each of them.
+    headers: ({ ssr }) => (ssr?.nonce ? { 'Content-Security-Policy': contentSecurityPolicy(ssr.nonce) } : undefined),
     head: () => ({
         meta: [
             {

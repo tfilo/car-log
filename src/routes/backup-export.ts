@@ -19,8 +19,7 @@ export const Route = createFileRoute('/backup-export')({
                     headers: {
                         'Content-Type': 'application/json; charset=utf-8',
                         'Content-Disposition': `attachment; filename="car-log-backup-${date}.json"`,
-                        'Cache-Control': 'no-store',
-                        'X-Content-Type-Options': 'nosniff'
+                        'Cache-Control': 'no-store'
                     }
                 });
             }

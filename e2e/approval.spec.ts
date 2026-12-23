@@ -1,8 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { PASSWORD, registerUser, submitLogin } from './users';
 import { resetDatabase } from './database';
 import { clearEmails, findLink, waitForEmail } from './maildev';
 import { latestToast } from './toasts';
+import { test } from './test';
 
 test.beforeEach(async () => {
     await resetDatabase();

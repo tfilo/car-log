@@ -1,8 +1,10 @@
-import { expect, test } from '@playwright/test';
+import { join } from 'node:path';
+import { expect } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails } from './maildev';
 import { registerUser, submitLogin } from './users';
 import { latestToast } from './toasts';
+import { test } from './test';
 
 const BRATISLAVA = { latitude: 48.148598, longitude: 17.107748 };
 const KOSICE = { latitude: 48.716386, longitude: 21.261075 };
@@ -13,8 +15,10 @@ test.use({ geolocation: BRATISLAVA, permissions: ['geolocation'] });
 test.beforeEach(async ({ page }) => {
     await resetDatabase();
     await clearEmails();
-    // The test needs no map pictures, so OpenStreetMap is not asked for them.
-    await page.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({ status: 204 }));
+    // OpenStreetMap is not asked for map pictures: any small picture stands in for a tile.
+    await page.route('https://tile.openstreetmap.org/**', (route) =>
+        route.fulfill({ path: join(import.meta.dirname, '../public/icons/icon-32.png') })
+    );
 });
 
 test('a User records a Refueling where they are, moves its pin later, and finds it on the Štatistiky map', async ({
@@ -39,6 +43,7 @@ test('a User records a Refueling where they are, moves its pin later, and finds 
     const hint = page.getByTestId('refueling-location-hint');
     await expect(hint).toContainText('Poloha: 48,148598; 17,107748.');
     await expect(page.getByTestId('refueling-location').getByRole('button', { name: 'Poloha tankovania' })).toBeVisible();
+    await expect(page.getByTestId('refueling-location').locator('img.leaflet-tile').first()).toHaveJSProperty('naturalWidth', 32);
     await page.getByTestId('refueling-amount').fill('40');
     await page.getByTestId('refueling-total-cost').fill('60');
     await page.getByTestId('refueling-odometer').fill('50000');

@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises';
-import { expect, request, test } from '@playwright/test';
+import { expect, request } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails } from './maildev';
 import { latestToast } from './toasts';
 import { registerUser, submitLogin } from './users';
+import { test } from './test';
 
 test.beforeEach(async () => {
     await resetDatabase();
