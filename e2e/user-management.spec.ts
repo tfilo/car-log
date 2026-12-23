@@ -2,7 +2,6 @@ import { expect } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails, findLink, waitForEmail } from './maildev';
 import { registerUser, submitLogin } from './users';
-import { clickPageAction } from './page-actions';
 import { closeToasts, latestToast } from './toasts';
 import { test } from './test';
 
@@ -108,7 +107,7 @@ test('on a phone, an Admin sees each User as a compact row and disables and dele
     await expect(jana).toContainText('Rola: Správca');
     await expect(page.getByTestId('users-state-mobile-jana')).toHaveText('Aktívny');
 
-    await clickPageAction(page, 'users');
+    await page.getByTestId('users_action_0').click();
     await page.getByTestId('users-create-email').fill('peter@example.com');
     await page.getByTestId('users-create-username').fill('peter');
     await page.getByTestId('users-create-modal_confirm').click();
