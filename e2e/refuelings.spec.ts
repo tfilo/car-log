@@ -2,7 +2,6 @@ import { expect, type Page } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails } from './maildev';
 import { registerUser, submitLogin } from './users';
-import { clickPageAction } from './page-actions';
 import { latestToast } from './toasts';
 import { test } from './test';
 
@@ -13,7 +12,7 @@ test.beforeEach(async () => {
 
 /** Adds a Škoda Octavia that runs on Diesel, from the Vehicles page. */
 async function addDieselVehicle(page: Page) {
-    await clickPageAction(page, 'vehicles');
+    await page.getByTestId('vehicles_action_0').click();
     await page.getByTestId('vehicle-manufacturer').fill('Škoda');
     await page.getByTestId('vehicle-model').fill('Octavia');
     await page.getByTestId('vehicle-fuels').click();
@@ -81,7 +80,7 @@ test('on a phone, a User sees a Refueling as a compact row, edits it by tapping 
     await addDieselVehicle(page);
     await page.goto('/refuelings');
 
-    await clickPageAction(page, 'refuelings');
+    await page.getByTestId('refuelings_action_0').click();
     await page.getByTestId('refueling-amount').fill('40,5');
     await page.getByTestId('refueling-total-cost').fill('65,20');
     await page.getByTestId('refueling-odometer').fill('50120');

@@ -15,7 +15,7 @@
         "url": "https://github.com/tfilo/car-log/issues"
     },
     "homepage": "https://github.com/tfilo/car-log#readme",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "type": "module",
     "sideEffects": false,
     "scripts": {
@@ -54,7 +54,7 @@
         "@tanstack/react-router-devtools": "1.167.5",
         "@tanstack/react-router-ssr-query": "1.167.3",
         "@tanstack/react-start": "1.170.1",
-        "@tfilo/tope-ui": "1.7.0",
+        "@tfilo/tope-ui": "1.8.0",
         "handlebars": "4.7.10",
         "heic-decode": "2.1.0",
         "i18next": "27.2.13",
