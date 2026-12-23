@@ -82,6 +82,25 @@ export default defineConfig([
         }
     },
     {
+        // Every browser test also fails on a Content Security Policy violation. The TypeScript version of the rule, because
+        // setting `no-restricted-imports` again would replace the restriction above.
+        files: ['e2e/**/*.spec.ts'],
+        rules: {
+            '@typescript-eslint/no-restricted-imports': [
+                'error',
+                {
+                    paths: [
+                        {
+                            name: '@playwright/test',
+                            importNames: ['test'],
+                            message: 'Import test from e2e/test.ts, which fails on a Content Security Policy violation.'
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
         // Tests, test helpers and config files outside src/ run in Node.js.
         files: ['**/*.{js,mjs,cjs,ts,mts,cts}'],
         ignores: ['src/**'],

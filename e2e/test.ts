@@ -1,17 +1,22 @@
-import { expect, test as base } from '@playwright/test';
+import { expect, test as base, type BrowserContext } from '@playwright/test';
 
-/** Playwright's `test`, which also fails when a page of the test's browser context violated its Content Security Policy. */
+/** Playwright's `test`, which also fails when a page violated its Content Security Policy, in any browser context the test opens. */
 export const test = base.extend<{ cspViolations: void }>({
     cspViolations: [
-        async ({ context }, use) => {
+        async ({ browser, context }, use) => {
             const violations: string[] = [];
             // Chromium reports each violation in the console, as "… violates the following Content Security Policy directive …".
-            context.on('console', (message) => {
-                if (message.text().includes('Content Security Policy')) {
-                    violations.push(`${message.page()?.url()}: ${message.text()}`);
-                }
-            });
+            const watch = (watched: BrowserContext) => {
+                watched.on('console', (message) => {
+                    if (message.text().includes('Content Security Policy')) {
+                        violations.push(`${message.page()?.url()}: ${message.text()}`);
+                    }
+                });
+            };
+            watch(context);
+            browser.on('context', watch);
             await use();
+            browser.off('context', watch);
             expect(violations, 'Content Security Policy violations').toEqual([]);
         },
         { auto: true }
