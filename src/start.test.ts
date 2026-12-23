@@ -70,7 +70,14 @@ describe('a server function that fails', () => {
     });
 
     it('returns a generic error and logs the original when an email cannot be sent', async () => {
-        const mailer = createSmtpMailer({ host: '127.0.0.1', port: 1, user: undefined, password: undefined, from: 'noreply@localhost' });
+        const mailer = createSmtpMailer({
+            host: '127.0.0.1',
+            port: 1,
+            user: undefined,
+            password: undefined,
+            requireTls: true,
+            from: 'noreply@localhost'
+        });
         const deps = { mailer, registrationEnabled: true, appUrl: 'http://localhost:3000' };
 
         const { error } = await callServerFn(registrationStartSchema, (data) => startRegistration(deps, data, NOW), {

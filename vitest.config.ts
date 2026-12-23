@@ -22,6 +22,8 @@ export default defineConfig({
             APP_URL: 'http://localhost:3000',
             SMTP_HOST: 'localhost',
             SMTP_PORT: '1025',
+            // MailDev has no TLS.
+            SMTP_REQUIRE_TLS: 'false',
             SMTP_FROM: 'Denník vozidla <noreply@localhost>',
             UPLOAD_DIR: join(tmpdir(), 'car-log-vitest-uploads'),
             PASSWORD_PEPPER: 'vitest-pepper-of-at-least-32-characters'

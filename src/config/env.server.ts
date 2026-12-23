@@ -11,6 +11,8 @@ export type Env = {
         port: number;
         user: string | undefined;
         password: string | undefined;
+        /** Whether an email is sent only over an encrypted connection; when false, the connection is encrypted only if the server offers it. */
+        requireTls: boolean;
         from: string;
     };
     uploadDir: string;
@@ -42,6 +44,9 @@ function optionalPositiveInteger(fallback: number, message: string, max = Number
     );
 }
 
+/** Exactly `true` or `false`. */
+const strictBoolean = z.stringbool({ truthy: ['true'], falsy: ['false'], case: 'sensitive', error: 'Expected true or false' });
+
 // The limits node:crypto's argon2 accepts.
 const ARGON2_MAX = 2 ** 32 - 1;
 const ARGON2_MAX_PARALLELISM = 2 ** 24 - 1;
@@ -53,12 +58,13 @@ const MIN_PEPPER_LENGTH = 32;
 const envSchema = z
     .object({
         DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-        REGISTRATION_ENABLED: z.stringbool({ truthy: ['true'], falsy: ['false'], case: 'sensitive' }),
+        REGISTRATION_ENABLED: strictBoolean,
         APP_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, '')),
         SMTP_HOST: z.string().min(1),
         SMTP_PORT: z.coerce.number().int().min(1).max(65535),
         SMTP_USER: optionalString,
         SMTP_PASSWORD: optionalString,
+        SMTP_REQUIRE_TLS: optionalString.pipe(strictBoolean.default(true)),
         SMTP_FROM: z.string().min(1),
         UPLOAD_DIR: z.string().min(1),
         VEHICLE_PICTURE_SIZE: optionalPositiveInteger(800, 'Expected a positive whole number of pixels'),
@@ -101,6 +107,7 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
             port: parsed.SMTP_PORT,
             user: parsed.SMTP_USER,
             password: parsed.SMTP_PASSWORD,
+            requireTls: parsed.SMTP_REQUIRE_TLS,
             from: parsed.SMTP_FROM
         },
         uploadDir: parsed.UPLOAD_DIR,

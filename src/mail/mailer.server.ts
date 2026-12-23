@@ -76,8 +76,10 @@ export function createSmtpMailer(smtp: Env['smtp']): Mailer {
     const transport = nodemailer.createTransport({
         host: smtp.host,
         port: smtp.port,
-        // Port 465 uses TLS from the start; other ports upgrade with STARTTLS when the server offers it.
+        // Port 465 uses TLS from the start. Other ports upgrade with STARTTLS: always when TLS is required, so a server
+        // that cannot upgrade gets neither the login nor the email, and otherwise only when the server offers it.
         secure: smtp.port === 465,
+        requireTLS: smtp.requireTls,
         auth: smtp.user === undefined ? undefined : { user: smtp.user, pass: smtp.password }
     });
     return {
