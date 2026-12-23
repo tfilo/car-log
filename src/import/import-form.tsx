@@ -90,12 +90,12 @@ export function ImportForm({ maxMegabytes }: { maxMegabytes: number }) {
                                 <field.FileInput
                                     data-testid='import-file'
                                     label={t('import.file')}
+                                    hint={t('import.fileHint', { max: maxMegabytes })}
                                     accept='application/json,.json'
                                     required
                                 />
                             )}
                         </form.AppField>
-                        <p className='text-sm text-secondary'>{t('import.fileHint', { max: maxMegabytes })}</p>
                     </Column>
                 </Grid>
                 <Flex>

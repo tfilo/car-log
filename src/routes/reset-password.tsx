@@ -106,13 +106,13 @@ function ResetPasswordPage() {
                                     <field.Input
                                         data-testid='reset-password-password'
                                         label={t('auth.resetPassword.password')}
+                                        hint={t('auth.resetPassword.passwordHint')}
                                         autoComplete='new-password'
                                         required
                                         {...password}
                                     />
                                 )}
                             </form.AppField>
-                            <p className='text-sm text-secondary'>{t('auth.resetPassword.passwordHint')}</p>
                         </Column>
                         <Column>
                             <form.AppField name='passwordConfirmation'>

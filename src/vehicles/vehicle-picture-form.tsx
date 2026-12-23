@@ -100,11 +100,11 @@ export function VehiclePictureForm({
                                 <field.FileInput
                                     data-testid='vehicle-picture-file'
                                     label={t('vehicles.picture.file')}
+                                    hint={t('vehicles.picture.hint')}
                                     accept={PICTURE_ACCEPT}
                                 />
                             )}
                         </form.AppField>
-                        <p className='text-sm text-secondary'>{t('vehicles.picture.hint')}</p>
                     </Column>
                 </Grid>
                 <Flex>
