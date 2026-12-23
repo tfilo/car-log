@@ -14,6 +14,8 @@ export const e2eEnv = {
     SMTP_PORT: '1025',
     SMTP_USER: '',
     SMTP_PASSWORD: '',
+    // MailDev has no TLS.
+    SMTP_REQUIRE_TLS: 'false',
     SMTP_FROM: 'Denník vozidla <noreply@localhost>',
     UPLOAD_DIR: join(tmpdir(), 'car-log-e2e-uploads'),
     PASSWORD_PEPPER: 'e2e-pepper-of-at-least-32-characters',

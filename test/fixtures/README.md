@@ -1,12 +1,20 @@
 # Test fixtures
 
-Files the tests read as uploads. sharp creates JPEG, PNG and WebP pictures inside the tests; only HEIC needs a file,
+Files the tests read: uploads, and the certificate of the test SMTP server. sharp creates JPEG, PNG and WebP pictures inside the tests; only HEIC needs a file,
 because sharp's prebuilt binaries cannot write HEVC.
 
-| File                      | What it is                                                                                    | Used by                                            |
-| ------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `vehicle.heic`            | 400 × 200 HEIC, rotated 90° on display (200 × 400 upright), EXIF with `Make: TestCam` and GPS | `src/vehicles/vehicle-picture.server.test.ts`, e2e |
-| `over-64-megapixels.heic` | 8001 × 8000 HEIC of one colour, just over `MAX_PIXELS`                                        | `src/vehicles/vehicle-picture.server.test.ts`      |
+| File                         | What it is                                                                                                      | Used by                                            |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `vehicle.heic`               | 400 × 200 HEIC, rotated 90° on display (200 × 400 upright), EXIF with `Make: TestCam` and GPS                   | `src/vehicles/vehicle-picture.server.test.ts`, e2e |
+| `over-64-megapixels.heic`    | 8001 × 8000 HEIC of one colour, just over `MAX_PIXELS`                                                          | `src/vehicles/vehicle-picture.server.test.ts`      |
+| `smtp-localhost.crt`, `.key` | Self-signed certificate for `localhost` and its private key, valid for 100 years. Test-only, trusted by nothing | `test/smtp-server.ts`                              |
+
+## Rebuilding the SMTP certificate
+
+```bash
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 36500 -subj /CN=localhost \
+    -addext subjectAltName=DNS:localhost -keyout test/fixtures/smtp-localhost.key -out test/fixtures/smtp-localhost.crt
+```
 
 ## Rebuilding the HEIC files
 

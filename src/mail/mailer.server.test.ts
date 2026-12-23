@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { renderEmail } from './mailer.server';
+import { getCACertificates, setDefaultCACertificates } from 'node:tls';
+import { afterEach, describe, expect, it } from 'vitest';
+import { smtpServerCertificate, startSmtpServer } from '../../test/smtp-server';
+import { createSmtpMailer, renderEmail } from './mailer.server';
 
 /** The first href in the HTML, with character references decoded as a browser or mail client would. */
 function firstHref(html: string): string | undefined {
@@ -166,5 +168,59 @@ describe('renderEmail for an email change', () => {
         expect(rendered.html).toContain('zmeňte heslo');
         expect(firstHref(rendered.html)).toBeUndefined();
         expect(rendered.html).toMatch(/^<!DOCTYPE html>/);
+    });
+});
+
+describe('createSmtpMailer', () => {
+    const trustedByDefault = getCACertificates('default');
+    let server: Awaited<ReturnType<typeof startSmtpServer>> | undefined;
+
+    afterEach(async () => {
+        await server?.stop();
+        server = undefined;
+        setDefaultCACertificates(trustedByDefault);
+    });
+
+    async function sendThrough(options: { offersStartTls: boolean; requireTls: boolean }) {
+        server = await startSmtpServer(options);
+        const mailer = createSmtpMailer({
+            host: 'localhost',
+            port: server.port,
+            user: 'mailer',
+            password: 'secret',
+            requireTls: options.requireTls,
+            from: 'noreply@localhost'
+        });
+        await mailer.send({ to: 'jana@example.com', template: 'user-rejected', variables: { username: 'jana' } });
+    }
+
+    it('refuses a server that does not offer STARTTLS, before the login or any of the email is sent', async () => {
+        await expect(sendThrough({ offersStartTls: false, requireTls: true })).rejects.toMatchObject({ code: 'ETLS' });
+
+        expect(server?.traffic.plain).toMatch(/^EHLO /);
+        expect(server?.traffic.plain).not.toMatch(/AUTH|MAIL|RCPT|DATA|jana/);
+    });
+
+    it('upgrades with STARTTLS before the login and the email', async () => {
+        setDefaultCACertificates([...trustedByDefault, smtpServerCertificate]);
+
+        await sendThrough({ offersStartTls: true, requireTls: true });
+
+        expect(server?.traffic.plain).toMatch(/^EHLO [^\r\n]*\r\nSTARTTLS\r\n$/);
+        expect(server?.traffic.encrypted).toMatch(/AUTH PLAIN/);
+        expect(server?.traffic.encrypted).toContain('To: jana@example.com');
+    });
+
+    it.each([true, false])('refuses a certificate it cannot verify, with TLS required: %s', async (requireTls) => {
+        await expect(sendThrough({ offersStartTls: true, requireTls })).rejects.toThrow(/self-signed certificate/);
+
+        expect(server?.traffic.plain).not.toMatch(/AUTH|MAIL|RCPT|DATA|jana/);
+        expect(server?.traffic.encrypted).toBe('');
+    });
+
+    it('sends unencrypted to a server without STARTTLS when TLS is not required', async () => {
+        await sendThrough({ offersStartTls: false, requireTls: false });
+
+        expect(server?.traffic.plain).toContain('To: jana@example.com');
     });
 });

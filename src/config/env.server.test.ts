@@ -25,6 +25,7 @@ describe('parseEnv', () => {
                 port: 587,
                 user: 'mailer',
                 password: 'secret',
+                requireTls: true,
                 from: 'Denník vozidla <noreply@example.com>'
             },
             uploadDir: '/data/uploads',
@@ -58,6 +59,22 @@ describe('parseEnv', () => {
 
     it('rejects an SMTP user without a password', () => {
         expect(() => parseEnv({ ...validSource, SMTP_PASSWORD: '' })).toThrow(/SMTP_PASSWORD/);
+    });
+
+    describe('encrypted SMTP connection', () => {
+        it('is required when unset or empty', () => {
+            expect(parseEnv(validSource).smtp.requireTls).toBe(true);
+            expect(parseEnv({ ...validSource, SMTP_REQUIRE_TLS: '' }).smtp.requireTls).toBe(true);
+        });
+
+        it('reads true and false', () => {
+            expect(parseEnv({ ...validSource, SMTP_REQUIRE_TLS: 'true' }).smtp.requireTls).toBe(true);
+            expect(parseEnv({ ...validSource, SMTP_REQUIRE_TLS: 'false' }).smtp.requireTls).toBe(false);
+        });
+
+        it.each(['yes', '0', 'FALSE', ' false', 'false,true'])('rejects %j, naming the variable and what it expects', (value) => {
+            expect(() => parseEnv({ ...validSource, SMTP_REQUIRE_TLS: value })).toThrow(/Expected true or false\s+→ at SMTP_REQUIRE_TLS/);
+        });
     });
 
     it('drops a trailing slash from APP_URL so email links can append paths', () => {
