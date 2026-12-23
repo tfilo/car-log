@@ -17,3 +17,19 @@ export async function resetDatabase(): Promise<void> {
         await client.end();
     }
 }
+
+/** Runs `action` while the app cannot read sessions, so every page of a browser with a session cookie fails unexpectedly. */
+export async function withSessionsUnavailable(action: () => Promise<void>): Promise<void> {
+    const client = new pg.Client({ connectionString: e2eEnv.DATABASE_URL });
+    await client.connect();
+    try {
+        await client.query('ALTER TABLE "Session" RENAME TO "SessionUnavailable"');
+        try {
+            await action();
+        } finally {
+            await client.query('ALTER TABLE "SessionUnavailable" RENAME TO "Session"');
+        }
+    } finally {
+        await client.end();
+    }
+}

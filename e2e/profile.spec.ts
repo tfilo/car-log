@@ -1,8 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails, findLink, waitForEmail } from './maildev';
 import { PASSWORD, registerUser, submitLogin } from './users';
 import { latestToast } from './toasts';
+import { test } from './test';
 
 const EMAIL = 'jana@example.com';
 const NEW_EMAIL = 'jana.nova@example.com';

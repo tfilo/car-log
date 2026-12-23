@@ -72,6 +72,8 @@ server {
     server_name car-log.example.com;
     # ssl_certificate and ssl_certificate_key here
     client_max_body_size 16m;
+    # Browsers then use only HTTPS for this host, for a year. The app sends its other security headers itself.
+    add_header Strict-Transport-Security "max-age=31536000" always;
 
     location /_serverFn/ {
         limit_req zone=forms burst=20 nodelay;
@@ -86,6 +88,17 @@ server {
     }
 }
 ```
+
+The app sends these security headers itself, so do not repeat them in the proxy: a browser applies every `Content-Security-Policy` it receives, and a second one could block what the app needs.
+
+| Header                    | Value                                                                                                  | Sent with      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ | -------------- |
+| `Content-Security-Policy` | Only the app's own files, plus OpenStreetMap's map tiles; a new script nonce for each page; no framing | HTML pages     |
+| `X-Content-Type-Options`  | `nosniff`                                                                                              | every response |
+| `Referrer-Policy`         | `strict-origin-when-cross-origin`                                                                      | every response |
+| `Permissions-Policy`      | `geolocation=(self), camera=(), microphone=()`                                                         | every response |
+
+`Strict-Transport-Security` is the proxy's to send, because the proxy terminates HTTPS.
 
 nginx logs every refused request to its error log (`limiting requests, excess: … by zone "forms", client: <address>`), and fail2ban's stock `nginx-limit-req` filter reads exactly that. Enable it in `/etc/fail2ban/jail.local`:
 
@@ -209,7 +222,7 @@ npm run test:e2e           # builds the app, starts it on port 3100 against carl
 
 `npm run test:e2e` builds into `.output`, the same folder `npm start` serves, so it replaces any build you made before. Run `npm run build` again before `npm start` if you need your own build. With `CI` set, it skips the build and tests the existing `.output`, so a pipeline runs `npm run build` once, then tests and ships that same build.
 
-Override the test databases with `TEST_DATABASE_URL` and `E2E_DATABASE_URL`, and MailDev with `MAILDEV_URL`. In Playwright tests, read emails with the helpers in `e2e/maildev.ts`.
+Override the test databases with `TEST_DATABASE_URL` and `E2E_DATABASE_URL`, and MailDev with `MAILDEV_URL`. In Playwright tests, read emails with the helpers in `e2e/maildev.ts`, and import `test` from `e2e/test.ts`, not from Playwright: it fails a test whose page violates the Content Security Policy.
 
 The databases are created only when the `postgres-data` volume is new. To start from scratch, run `docker compose down -v`. You don't need to for `carlog_shadow`: on an older volume, `db:migration`, `db:check` and `db:migrate` create it the first time they run.
 

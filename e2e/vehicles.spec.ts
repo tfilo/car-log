@@ -1,9 +1,10 @@
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails } from './maildev';
 import { registerUser, submitLogin } from './users';
 import { latestToast } from './toasts';
+import { test } from './test';
 
 test.beforeEach(async () => {
     await resetDatabase();
@@ -88,6 +89,7 @@ test('a User gives a Vehicle a HEIC picture, sees it on its card, replaces it an
     const section = (await picture.locator('xpath=..').boundingBox())!;
     expect(shown.x + shown.width / 2).toBeCloseTo(section.x + section.width / 2, 0);
     const firstUrl = await picture.getAttribute('src');
+    expect((await page.request.get(firstUrl!)).headers()['x-content-type-options']).toBe('nosniff');
 
     // Someone who is not logged in is refused the picture.
     const stranger = await browser.newContext({ baseURL });
