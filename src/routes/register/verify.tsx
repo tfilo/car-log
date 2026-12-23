@@ -119,12 +119,12 @@ function VerifyPage() {
                                     <field.Input
                                         data-testid='verify-username'
                                         label={t('auth.verify.username')}
+                                        hint={t('auth.verify.usernameHint')}
                                         autoComplete='username'
                                         required
                                     />
                                 )}
                             </form.AppField>
-                            <p className='text-sm text-secondary'>{t('auth.verify.usernameHint')}</p>
                         </Column>
                         <Column>
                             <form.AppField name='password'>
@@ -132,13 +132,13 @@ function VerifyPage() {
                                     <field.Input
                                         data-testid='verify-password'
                                         label={t('auth.verify.password')}
+                                        hint={t('auth.verify.passwordHint')}
                                         autoComplete='new-password'
                                         required
                                         {...password}
                                     />
                                 )}
                             </form.AppField>
-                            <p className='text-sm text-secondary'>{t('auth.verify.passwordHint')}</p>
                         </Column>
                         <Column>
                             <form.AppField name='passwordConfirmation'>

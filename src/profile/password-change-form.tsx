@@ -83,13 +83,13 @@ export function PasswordChangeForm({ username }: Readonly<{ username: string }>)
                                 <field.Input
                                     data-testid='profile-password'
                                     label={t('profile.password.password')}
+                                    hint={t('profile.password.passwordHint')}
                                     autoComplete='new-password'
                                     required
                                     {...password}
                                 />
                             )}
                         </form.AppField>
-                        <p className='text-sm text-secondary'>{t('profile.password.passwordHint')}</p>
                     </Column>
                     <Column>
                         <form.AppField name='passwordConfirmation'>
