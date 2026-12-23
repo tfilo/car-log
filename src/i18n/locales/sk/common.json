@@ -1,5 +1,6 @@
 {
     "appName": "Denník vozidla",
+    "unexpectedError": "Niečo sa pokazilo. Skúste to znova o chvíľu.",
     "toast": {
         "region": "Upozornenia (Alt+T)",
         "close": "Zavrieť"

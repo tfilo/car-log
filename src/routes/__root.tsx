@@ -7,6 +7,7 @@ import { I18nextProvider } from 'react-i18next';
 
 import { getCurrentUser } from '../auth/auth.functions';
 import { AppHeader } from '../components/app-header';
+import { ErrorPage } from '../components/error-page';
 import { PageArea } from '../components/page-area';
 import { AppToastContainer } from '../components/toast-container';
 import { i18n } from '../i18n';
@@ -39,7 +40,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             { rel: 'manifest', href: '/site.webmanifest' }
         ]
     }),
-    // errorComponent: RouteError, // TODO
+    errorComponent: RootError,
     // notFoundComponent: NotFoundPage, // TODO
     component: RootComponent
 });
@@ -48,6 +49,15 @@ function RootComponent() {
     return (
         <RootDocument>
             <Outlet />
+        </RootDocument>
+    );
+}
+
+// Replaces RootComponent, so it renders the document too.
+function RootError() {
+    return (
+        <RootDocument>
+            <ErrorPage />
         </RootDocument>
     );
 }
