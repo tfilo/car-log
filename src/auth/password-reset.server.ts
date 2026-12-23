@@ -36,27 +36,34 @@ export type PasswordResetDeps = {
     appUrl: string;
 };
 
-type ResetLinkUser = { id: string; username: string; email: string };
-
 /**
  * Emails a User a single-use link to set a password with the given template, and waits until it is sent.
  * Both templates link to the same reset page and differ only in their wording and in how long the link works.
+ * The link goes to the email the User has when it is stored. Storing it under the lock on their row orders it with an
+ * email change made at the same moment: the link is either used up by the change, or sent to the new address.
  */
 export async function sendPasswordLink(
     deps: PasswordResetDeps,
-    user: ResetLinkUser,
+    userId: string,
     template: PasswordLinkTemplate,
     now: string
 ): Promise<void> {
     const validHours = PASSWORD_LINK_HOURS[template];
     const { tokenHash, link } = createLinkToken(deps.appUrl, '/reset-password');
-    await db.passwordResetToken.create({
-        data: {
-            tokenHash,
-            userId: user.id,
-            expiresAt: toDbDateTime(addHours(now, validHours)),
-            createdAt: toDbDateTime(now)
+    const user = await db.$transaction(async (tx) => {
+        const locked = await lockUserRow(tx, userId);
+        if (!locked) {
+            throw new Error('The User was deleted before their password link was stored');
         }
+        await tx.passwordResetToken.create({
+            data: {
+                tokenHash,
+                userId,
+                expiresAt: toDbDateTime(addHours(now, validHours)),
+                createdAt: toDbDateTime(now)
+            }
+        });
+        return locked;
     });
     await deps.mailer.send({ to: user.email, template, variables: { username: user.username, link, validHours } });
 }
@@ -72,12 +79,12 @@ export async function requestPasswordReset(deps: PasswordResetDeps, input: Passw
     // username and email are citext, so both matches ignore letter case.
     const user = await db.user.findFirst({
         where: { OR: [{ username: input.identifier }, { email: input.identifier }], state: UserState.ACTIVE },
-        select: { id: true, username: true, email: true }
+        select: { id: true }
     });
     if (!user) {
         return;
     }
-    sendPasswordLink(deps, user, 'password-reset', now).catch((error: unknown) => {
+    sendPasswordLink(deps, user.id, 'password-reset', now).catch((error: unknown) => {
         console.error('Could not send a password reset email', error);
     });
 }

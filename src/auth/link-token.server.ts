@@ -46,6 +46,14 @@ export async function cancelPendingEmailChange(tx: Prisma.TransactionClient, use
 }
 
 /**
+ * Uses up every unused password link the User was sent, so none of them can set a password any more: a new password does
+ * this, and so does a new email. The caller holds the lock on the User's row (`lockUserRow`).
+ */
+export async function cancelPasswordLinks(tx: Prisma.TransactionClient, userId: string, now: string): Promise<void> {
+    await tx.passwordResetToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: toDbDateTime(now) } });
+}
+
+/**
  * How many days a link is kept after it expires. Until then, opening it still says it was used or has expired, and
  * what to do next; only after that is it deleted, and the link is refused as invalid.
  */
