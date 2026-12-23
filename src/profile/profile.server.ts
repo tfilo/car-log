@@ -4,6 +4,7 @@ import {
     assertLinkTokenUsable,
     cancelPendingEmailChange,
     createLinkToken,
+    cancelPasswordLinks,
     type LinkTokenRefusal
 } from '../auth/link-token.server';
 import { setNewPassword } from '../auth/new-password.server';
@@ -164,9 +165,10 @@ export async function checkEmailChangeToken(token: string, now: string): Promise
 }
 
 /**
- * Uses an email change link once and gives its User the verified email. Works without a session, so the link can be
- * opened in any browser. If another User has taken the address since the link was sent, the change is refused and the
- * link stays usable.
+ * Uses an email change link once and gives its User the verified email. Every password link the User was sent before is
+ * used up, so whoever reads the old address cannot set a password with one. Works without a session, so the link can be
+ * opened in any browser. If another User has taken the address since the link was sent, the change is refused, and this
+ * link and the password links stay usable.
  */
 export async function confirmEmailChange(token: string, now: string): Promise<void> {
     await db.$transaction(async (tx) => {
@@ -183,5 +185,6 @@ export async function confirmEmailChange(token: string, now: string): Promise<vo
         }
         await tx.emailVerificationToken.update({ where: { id: stored.id }, data: { usedAt: toDbDateTime(now) } });
         await tx.user.update({ where: { id: userId }, data: { email, updatedAt: toDbDateTime(now) } });
+        await cancelPasswordLinks(tx, userId, now);
     });
 }

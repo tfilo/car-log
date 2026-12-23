@@ -189,7 +189,7 @@ export async function createUser(deps: UsersDeps, actor: SessionUser, input: Cre
             select: { id: true, username: true, email: true }
         });
     });
-    return notify(user, 'user-created', (template) => sendPasswordLink(deps, user, template, now));
+    return notify(user, 'user-created', (template) => sendPasswordLink(deps, user.id, template, now));
 }
 
 /**

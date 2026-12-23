@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createInMemoryMailer } from '../../test/in-memory-mailer';
 import { expectOneSucceeded, expectSucceededOrRefused, raceForUser } from '../../test/race';
 import { createTestUser } from '../../test/test-user';
@@ -9,7 +9,7 @@ import type { Email } from '../mail/mailer.types';
 import { createLinkToken } from '../auth/link-token.server';
 import { AuthErrorCode } from '../auth/auth.errors';
 import type { SessionUser } from '../auth/auth.types';
-import { resetPassword, sendPasswordLink } from '../auth/password-reset.server';
+import { checkPasswordResetToken, requestPasswordReset, resetPassword, sendPasswordLink } from '../auth/password-reset.server';
 import { login, resolveSession } from '../auth/session.server';
 import { disableUser } from '../users/users.server';
 import { ProfileErrorCode } from './profile.errors';
@@ -32,15 +32,20 @@ function change(user: SessionUser, session: string, password = NEW_PASSWORD) {
     return changePassword(user, session, { currentPassword: OLD_PASSWORD, password, passwordConfirmation: password }, LATER);
 }
 
-/** Emails the User a "Zabudnuté heslo" link and returns its token. */
-async function passwordLinkToken(user: SessionUser): Promise<string> {
+/** Emails the User a "Zabudnuté heslo" link. Returns the address it went to and its token. */
+async function passwordLink(user: SessionUser): Promise<{ to: string; token: string }> {
     const { mailer, deps } = setup();
-    await sendPasswordLink(deps, user, 'password-reset', LATER);
+    await sendPasswordLink(deps, user.id, 'password-reset', LATER);
     const [email] = mailer.sent;
     if (email.template !== 'password-reset') {
         throw new Error(`Expected a password reset email, got ${JSON.stringify(email)}`);
     }
-    return new URL(email.variables.link).searchParams.get('token')!;
+    return { to: email.to, token: new URL(email.variables.link).searchParams.get('token')! };
+}
+
+/** Emails the User a "Zabudnuté heslo" link and returns its token. */
+async function passwordLinkToken(user: SessionUser): Promise<string> {
+    return (await passwordLink(user)).token;
 }
 
 /** Sets OTHER_PASSWORD from a password link. */
@@ -383,6 +388,115 @@ describe('requestEmailChange', () => {
 });
 
 describe('confirmEmailChange', () => {
+    /** Asks for jana's email to change to jana.nova@example.com and returns the token that confirms it. */
+    async function requestedChange(user: SessionUser): Promise<string> {
+        const { mailer, deps } = setup();
+        await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
+        return tokenOf(mailer.sent);
+    }
+
+    it('uses up every password link the User was sent before, so the old address cannot set a password', async () => {
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
+        const first = await passwordLinkToken(user);
+        const emailToken = await requestedChange(user);
+        const second = await passwordLinkToken(user);
+
+        await confirmEmailChange(emailToken, LATER);
+
+        for (const token of [first, second]) {
+            await expect(checkPasswordResetToken(token, LATER)).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_USED });
+            await expect(reset(token)).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_USED });
+        }
+        expect(await workingPasswords()).toEqual([OLD_PASSWORD]);
+    });
+
+    it('lets a password link requested afterwards go to the new address and work', async () => {
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
+        await confirmEmailChange(await requestedChange(user), LATER);
+        const { mailer, deps } = setup();
+
+        await requestPasswordReset(deps, { identifier: 'jana' }, LATER);
+        await vi.waitFor(() => expect(mailer.sent).toMatchObject([{ to: 'jana.nova@example.com', template: 'password-reset' }]));
+        const [email] = mailer.sent;
+        if (email.template !== 'password-reset') {
+            throw new Error(`Expected a password reset email, got ${JSON.stringify(email)}`);
+        }
+        await reset(new URL(email.variables.link).searchParams.get('token')!);
+
+        expect(await workingPasswords()).toEqual([OTHER_PASSWORD]);
+    });
+
+    it('leaves password links working while the change is only asked for', async () => {
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
+        const token = await passwordLinkToken(user);
+
+        await requestedChange(user);
+
+        await expect(reset(token)).resolves.toBeUndefined();
+    });
+
+    it('leaves password links working when the change is refused', async () => {
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
+        const token = await passwordLinkToken(user);
+        const emailToken = await requestedChange(user);
+        await createTestUser('peter', NOW, { email: 'jana.nova@example.com' });
+
+        await expect(confirmEmailChange(emailToken, LATER)).rejects.toMatchObject({ code: ProfileErrorCode.EMAIL_TAKEN });
+
+        await expect(reset(token)).resolves.toBeUndefined();
+    });
+
+    it("leaves other Users' password links working", async () => {
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
+        const petersToken = await passwordLinkToken(await createTestUser('peter', NOW));
+
+        await confirmEmailChange(await requestedChange(user), LATER);
+
+        await expect(reset(petersToken)).resolves.toBeUndefined();
+    });
+
+    describe.each([
+        ['the email change starts first', false],
+        ['the other one starts first', true]
+    ])('at the same moment as another action, when %s', (_, lastFirst) => {
+        it('lets only one of it and a password reset through', async () => {
+            const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
+            const token = await passwordLinkToken(user);
+            const emailToken = await requestedChange(user);
+
+            const outcomes = await raceForUser(user.id, [() => confirmEmailChange(emailToken, LATER), () => reset(token)], { lastFirst });
+
+            // A reset that comes first cancels the email change, and an email change that comes first cancels the link.
+            expectOneSucceeded(outcomes, [ProfileErrorCode.EMAIL_TOKEN_INVALID, AuthErrorCode.RESET_TOKEN_USED]);
+            const emailChanged = outcomes[0].status === 'fulfilled';
+            expect(await workingPasswords()).toEqual([emailChanged ? OLD_PASSWORD : OTHER_PASSWORD]);
+        });
+
+        it('leaves no working password link that was sent to the old address', async () => {
+            const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
+            const emailToken = await requestedChange(user);
+            let link: Awaited<ReturnType<typeof passwordLink>> | undefined;
+
+            const outcomes = await raceForUser(
+                user.id,
+                [
+                    () => confirmEmailChange(emailToken, LATER),
+                    async () => {
+                        link = await passwordLink(user);
+                    }
+                ],
+                { lastFirst }
+            );
+
+            expect(outcomes).toMatchObject([{ status: 'fulfilled' }, { status: 'fulfilled' }]);
+            if (link!.to === 'jana.nova@example.com') {
+                await expect(reset(link!.token)).resolves.toBeUndefined();
+            } else {
+                await expect(reset(link!.token)).rejects.toMatchObject({ code: AuthErrorCode.RESET_TOKEN_USED });
+            }
+        });
+    });
+
     it('changes the email to the verified address', async () => {
         const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
         const { mailer, deps } = setup();

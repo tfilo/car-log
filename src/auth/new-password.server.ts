@@ -1,6 +1,6 @@
 import { toDbDateTime } from '../date-time.server';
 import type { Prisma } from '../generated/prisma/client';
-import { cancelPendingEmailChange } from './link-token.server';
+import { cancelPendingEmailChange, cancelPasswordLinks } from './link-token.server';
 import { hashToken } from './token.server';
 
 export type NewPassword = {
@@ -24,7 +24,7 @@ export async function setNewPassword(
 ): Promise<void> {
     const at = toDbDateTime(now);
     await tx.user.update({ where: { id: userId }, data: { passwordHash, passwordSetAt: at, updatedAt: at } });
-    await tx.passwordResetToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: at } });
+    await cancelPasswordLinks(tx, userId, now);
     await cancelPendingEmailChange(tx, userId);
     await tx.session.deleteMany({
         where: { userId, ...(keepSessionToken !== undefined && { tokenHash: { not: hashToken(keepSessionToken) } }) }
