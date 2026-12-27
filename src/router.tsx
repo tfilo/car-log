@@ -2,7 +2,7 @@ import { createRouter } from '@tanstack/react-router';
 import { QueryClient, QueryCache } from '@tanstack/react-query';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
-import { ErrorPage } from './components/error-page';
+import { RouteErrorPage } from './components/route-pages';
 import { routeTree } from './routeTree.gen';
 import { createNonce } from './security-headers';
 
@@ -20,7 +20,7 @@ export function getRouter() {
     const router = createRouter({
         routeTree,
         context: { queryClient },
-        defaultErrorComponent: ErrorPage,
+        defaultErrorComponent: RouteErrorPage,
         scrollRestoration: true,
         defaultPreload: 'intent',
         defaultPreloadStaleTime: 0,

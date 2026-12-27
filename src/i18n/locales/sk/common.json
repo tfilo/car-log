@@ -1,9 +1,18 @@
 {
     "appName": "Denník vozidla",
-    "unexpectedError": "Niečo sa pokazilo. Skúste to znova o chvíľu.",
     "toast": {
         "region": "Upozornenia (Alt+T)",
         "close": "Zavrieť"
+    },
+    "notFoundPage": {
+        "title": "Stránka neexistuje",
+        "message": "Na tejto adrese nič nie je. Skontrolujte, či je správna.",
+        "toDashboard": "Prejsť na nástenku"
+    },
+    "errorPage": {
+        "title": "Niečo sa pokazilo",
+        "message": "Stránku sa nepodarilo zobraziť. Skúste to znova o chvíľu.",
+        "retry": "Skúsiť znova"
     },
     "navigation": {
         "dashboard": "Nástenka",

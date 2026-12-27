@@ -1,14 +1,14 @@
 /* eslint-disable react-refresh/only-export-components */
 // src/routes/__root.tsx
 import { lazy, Suspense, type ReactNode } from 'react';
-import { Outlet, createRootRouteWithContext, HeadContent, Scripts, ClientOnly } from '@tanstack/react-router';
+import { createRootRouteWithContext, HeadContent, Scripts, ClientOnly } from '@tanstack/react-router';
 import type { QueryClient } from '@tanstack/react-query';
 import { I18nextProvider } from 'react-i18next';
 
 import { getCurrentUser } from '../auth/auth.functions';
 import { AppHeader } from '../components/app-header';
-import { ErrorPage } from '../components/error-page';
 import { PageArea } from '../components/page-area';
+import { NotFoundPage, RouteErrorPage } from '../components/route-pages';
 import { AppToastContainer } from '../components/toast-container';
 import { i18n } from '../i18n';
 import { contentSecurityPolicy } from '../security-headers';
@@ -43,27 +43,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             { rel: 'manifest', href: '/site.webmanifest' }
         ]
     }),
-    errorComponent: RootError,
-    // notFoundComponent: NotFoundPage, // TODO
-    component: RootComponent
+    // The shell, not the component, so the error and not-found pages are shown inside the document too.
+    shellComponent: RootDocument,
+    errorComponent: RouteErrorPage,
+    notFoundComponent: NotFoundPage
 });
-
-function RootComponent() {
-    return (
-        <RootDocument>
-            <Outlet />
-        </RootDocument>
-    );
-}
-
-// Replaces RootComponent, so it renders the document too.
-function RootError() {
-    return (
-        <RootDocument>
-            <ErrorPage />
-        </RootDocument>
-    );
-}
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
     return (
