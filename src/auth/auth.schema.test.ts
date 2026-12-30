@@ -109,9 +109,18 @@ describe('loginSchema', () => {
         expect(loginSchema.safeParse(value).error?.issues).toMatchObject([{ path: [field], message: 'Toto pole je povinné.' }]);
     });
 
+    it('accepts an identifier of 254 characters and a password of 128 characters', () => {
+        expect(errorsOf(loginSchema, { identifier: 'a'.repeat(254), password: 'a'.repeat(128) })).toEqual([]);
+    });
+
     it.each([
-        [{ identifier: 'a'.repeat(255), password: 'x' }, 'identifier'],
-        [{ identifier: 'jana', password: 'a'.repeat(129) }, 'password'],
+        [{ identifier: 'a'.repeat(255), password: 'x' }, 'identifier', 'Používateľské meno alebo e-mail môže mať najviac 254 znakov.'],
+        [{ identifier: 'jana', password: 'a'.repeat(129) }, 'password', 'Heslo môže mať najviac 128 znakov.']
+    ])('rejects %j for the length of its %s', (value, field, message) => {
+        expect(loginSchema.safeParse(value).error?.issues).toMatchObject([{ path: [field], message }]);
+    });
+
+    it.each([
         [{ identifier: 42, password: 'x' }, 'identifier'],
         [{ identifier: 'jana' }, 'password']
     ])('rejects %j for its %s', (value, field) => {
@@ -142,7 +151,14 @@ describe('passwordResetRequestSchema', () => {
         expect(errorsOf(passwordResetRequestSchema, { identifier })).toContain('Toto pole je povinné.');
     });
 
-    it.each([{ identifier: 'a'.repeat(255) }, {}, { identifier: 42 }])('rejects the malformed input %j', (value) => {
+    it('accepts an identifier of 254 characters and rejects one of 255', () => {
+        expect(errorsOf(passwordResetRequestSchema, { identifier: 'a'.repeat(254) })).toEqual([]);
+        expect(errorsOf(passwordResetRequestSchema, { identifier: 'a'.repeat(255) })).toEqual([
+            'Používateľské meno alebo e-mail môže mať najviac 254 znakov.'
+        ]);
+    });
+
+    it.each([{}, { identifier: 42 }])('rejects the malformed input %j', (value) => {
         expect(errorsOf(passwordResetRequestSchema, value)).not.toEqual([]);
     });
 });

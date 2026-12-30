@@ -50,7 +50,7 @@ const identifierSchema = z
     .string()
     .trim()
     .min(1, { error: translated('validation.required') })
-    .max(254);
+    .max(254, { error: translated('validation.identifier.tooLong') });
 
 /** "Zabudnuté heslo": the username or email of the User who wants a reset link. */
 export const passwordResetRequestSchema = z.object({ identifier: identifierSchema });
@@ -64,7 +64,7 @@ export const loginSchema = z.object({
     password: z
         .string()
         .min(1, { error: translated('validation.required') })
-        .max(128)
+        .max(128, { error: translated('validation.password.tooLong') })
 });
 
 export type RegistrationStartInput = z.infer<typeof registrationStartSchema>;
