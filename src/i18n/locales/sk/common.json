@@ -62,6 +62,9 @@
             "invalid": "Zadajte platnú e-mailovú adresu.",
             "tooLong": "E-mailová adresa môže mať najviac 254 znakov."
         },
+        "identifier": {
+            "tooLong": "Používateľské meno alebo e-mail môže mať najviac 254 znakov."
+        },
         "username": {
             "length": "Používateľské meno musí mať 3 až 32 znakov.",
             "characters": "Používateľské meno môže obsahovať iba malé písmená a-z, číslice a znaky . _ -",
