@@ -7,6 +7,7 @@ import { AuthError, AuthErrorCode } from './auth.errors';
 import type { SessionUser } from './auth.types';
 import { verifyAgainstDummyHash, verifyPassword } from './password.server';
 import { generateToken, hashToken } from './token.server';
+import { lockUserRow } from './user-lock.server';
 
 /** A session ends this many days after it was last used. */
 export const SESSION_DAYS = 30;
@@ -35,19 +36,27 @@ export async function login(input: LoginInput, now: string): Promise<{ token: st
     if (!user || !passwordMatches) {
         throw new AuthError(AuthErrorCode.INVALID_CREDENTIALS);
     }
-    // The User's state is revealed only to someone who knows the password.
-    assertUserActive(user.state);
 
     const token = generateToken();
     const expiresAt = addDays(now, SESSION_DAYS);
-    await db.session.create({
-        data: {
-            tokenHash: hashToken(token),
-            userId: user.id,
-            expiresAt: toDbDateTime(expiresAt),
-            lastUsedAt: toDbDateTime(now),
-            createdAt: toDbDateTime(now)
+    await db.$transaction(async (tx) => {
+        // The User may have been disabled or given a new password while theirs was checked. Both end the User's sessions
+        // under this lock, so a session started from what was read before it would outlive them.
+        const locked = await lockUserRow(tx, user.id);
+        if (locked?.passwordHash !== user.passwordHash) {
+            throw new AuthError(AuthErrorCode.INVALID_CREDENTIALS);
         }
+        // The User's state is revealed only to someone who knows the password.
+        assertUserActive(locked.state);
+        await tx.session.create({
+            data: {
+                tokenHash: hashToken(token),
+                userId: user.id,
+                expiresAt: toDbDateTime(expiresAt),
+                lastUsedAt: toDbDateTime(now),
+                createdAt: toDbDateTime(now)
+            }
+        });
     });
     return { token, expiresAt };
 }
