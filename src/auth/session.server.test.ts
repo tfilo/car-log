@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { createInMemoryMailer } from '../../test/in-memory-mailer';
+import { expectSucceededOrRefused, raceForUser } from '../../test/race';
 import { createTestUser } from '../../test/test-user';
 import { db } from '../db.server';
 import { Role, UserState } from '../generated/prisma/client';
+import { changePassword } from '../profile/profile.server';
+import { disableUser, enableUser } from '../users/users.server';
 import { AuthErrorCode } from './auth.errors';
+import { resetPassword, sendPasswordLink } from './password-reset.server';
 import { deleteExpiredSessions, login, logout, resolveSession } from './session.server';
 
 const NOW = '2026-12-08T10:00:00';
 const PASSWORD = 'Abcdefghij12';
+const NEW_PASSWORD = 'Zyxwvutsrq98';
 
 describe('login', () => {
     it('starts a session for a username and password, which then identifies the User', async () => {
@@ -57,6 +63,56 @@ describe('login', () => {
         const [stored] = await db.session.findMany();
         expect(stored.tokenHash).toMatch(/^[0-9a-f]{64}$/);
         expect(stored.tokenHash).not.toContain(token);
+    });
+});
+
+describe('login at the same moment as a change that logs the User out', () => {
+    const logIn = () => login({ identifier: 'jana', password: PASSWORD }, NOW);
+
+    const orders = [
+        { order: 'the change comes first', lastFirst: false },
+        { order: 'the login comes first', lastFirst: true }
+    ];
+
+    it.each(orders)('leaves no session when an Admin disables the User and $order', async ({ lastFirst }) => {
+        const user = await createTestUser('jana', NOW, { password: PASSWORD });
+        const admin = await createTestUser('peter', NOW, { role: Role.ADMIN });
+
+        const [disabled, loggedIn] = await raceForUser(user.id, [() => disableUser(admin, user.id, NOW), logIn], { lastFirst });
+
+        expect(disabled.status).toBe('fulfilled');
+        expectSucceededOrRefused(loggedIn, AuthErrorCode.USER_DISABLED);
+        // A session left behind would work again now.
+        await enableUser(admin, user.id, NOW);
+        expect(await db.session.count()).toBe(0);
+    });
+
+    it.each(orders)('leaves no session of the old password when the User changes it and $order', async ({ lastFirst }) => {
+        const user = await createTestUser('jana', NOW, { password: PASSWORD });
+        const change = { currentPassword: PASSWORD, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD };
+
+        const [changed, loggedIn] = await raceForUser(user.id, [() => changePassword(user, 'own-session', change, NOW), logIn], {
+            lastFirst
+        });
+
+        expect(changed.status).toBe('fulfilled');
+        expectSucceededOrRefused(loggedIn, AuthErrorCode.INVALID_CREDENTIALS);
+        expect(await db.session.count()).toBe(0);
+    });
+
+    it.each(orders)('leaves no session of the old password when it is reset from a link and $order', async ({ lastFirst }) => {
+        const user = await createTestUser('jana', NOW, { password: PASSWORD });
+        const mailer = createInMemoryMailer();
+        await sendPasswordLink({ mailer, appUrl: 'https://car-log.example.com' }, user.id, 'password-reset', NOW);
+        const [email] = mailer.sent;
+        const token = new URL((email.variables as { link: string }).link).searchParams.get('token')!;
+        const reset = { token, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD };
+
+        const [changed, loggedIn] = await raceForUser(user.id, [() => resetPassword(reset, NOW), logIn], { lastFirst });
+
+        expect(changed.status).toBe('fulfilled');
+        expectSucceededOrRefused(loggedIn, AuthErrorCode.INVALID_CREDENTIALS);
+        expect(await db.session.count()).toBe(0);
     });
 });
 
