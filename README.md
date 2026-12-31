@@ -87,8 +87,8 @@ The default of `2g` leaves room for the heaviest things the app does, one after 
 | What the app does                                                                         | Peak memory |
 | ----------------------------------------------------------------------------------------- | ----------- |
 | 40 logins at once (4 passwords are hashed at a time, 64 MiB each)                         | 410 MB      |
-| One HEIC picture of 64 megapixels, uploaded or in an Import                               | 930 MB      |
-| Three such uploads at once                                                                | 1.5 GB      |
+| One HEIC picture of 64 megapixels, uploaded or in an Import                               | 950 MB      |
+| Four such uploads at once (they are processed one at a time)                              | 1.1 GB      |
 | An Import of a 9 MB Backup with only Refuelings (about 47 000)                            | 1.3 GB      |
 | An Import of a 9 MB Backup with 40 Vehicle pictures                                       | 280 MB      |
 | Four Exports of 24 MB with 120 Vehicle pictures, three of them at once                    | 470 MB      |
