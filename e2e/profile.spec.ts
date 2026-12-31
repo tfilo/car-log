@@ -28,7 +28,9 @@ test('a User changes their username, email and password on the Profile page', as
     await page.getByTestId('profile-email').fill(NEW_EMAIL);
     await page.getByTestId('profile-email-current-password').fill(PASSWORD);
     await page.getByTestId('profile-email-submit').click();
-    await expect(latestToast(page, 'profile-email-sent')).toContainText(NEW_EMAIL);
+    await expect(latestToast(page, 'profile-email-sent')).toContainText(
+        `Na adresu ${NEW_EMAIL} sme poslali odkaz na overenie. E-mail sa zmení, až keď odkaz použijete. Odkaz platí 24 hodín a dá sa použiť iba raz.`
+    );
     const verification = await waitForEmail(NEW_EMAIL);
     expect(verification.subject).toBe('Overenie novej e-mailovej adresy');
     expect((await waitForEmail(EMAIL)).subject).toBe('Žiadosť o zmenu e-mailovej adresy');

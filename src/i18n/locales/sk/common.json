@@ -1,5 +1,9 @@
 {
     "appName": "Denník vozidla",
+    "hours_one": "{{count}} hodinu",
+    "hours_few": "{{count}} hodiny",
+    "hours_many": "{{count}} hodiny",
+    "hours_other": "{{count}} hodín",
     "toast": {
         "region": "Upozornenia (Alt+T)",
         "close": "Zavrieť"
@@ -194,7 +198,7 @@
             "title": "Registrácia",
             "email": "E-mail",
             "submit": "Poslať overovací odkaz",
-            "emailSent": "Na adresu {{email}} sme poslali odkaz na overenie. Odkaz platí 24 hodín a dá sa použiť iba raz.",
+            "emailSent": "Na adresu {{email}} sme poslali odkaz na overenie. Odkaz platí $t(hours, {\"count\": {{validHours}} }) a dá sa použiť iba raz.",
             "backToLogin": "Späť na prihlásenie"
         },
         "verify": {
@@ -232,7 +236,7 @@
             "intro": "Zadajte svoje používateľské meno alebo e-mail. Pošleme vám odkaz na nastavenie nového hesla.",
             "identifier": "Používateľské meno alebo e-mail",
             "submit": "Poslať odkaz",
-            "sent": "Ak k zadaným údajom existuje účet, poslali sme na jeho e-mailovú adresu odkaz na nastavenie nového hesla. Odkaz platí 1 hodinu a dá sa použiť iba raz.",
+            "sent": "Ak k zadaným údajom existuje účet, poslali sme na jeho e-mailovú adresu odkaz na nastavenie nového hesla. Odkaz platí $t(hours, {\"count\": {{validHours}} }) a dá sa použiť iba raz.",
             "backToLogin": "Späť na prihlásenie"
         },
         "resetPassword": {
@@ -314,10 +318,6 @@
         }
     },
     "email": {
-        "hours_one": "{{count}} hodinu",
-        "hours_few": "{{count}} hodiny",
-        "hours_many": "{{count}} hodiny",
-        "hours_other": "{{count}} hodín",
         "registrationVerification": {
             "subject": "Overenie e-mailovej adresy"
         },
@@ -363,7 +363,7 @@
             "email": "Nová e-mailová adresa",
             "currentPassword": "Súčasné heslo",
             "submit": "Poslať overovací odkaz",
-            "sent": "Na adresu {{email}} sme poslali odkaz na overenie. E-mail sa zmení, až keď odkaz použijete. Odkaz platí 24 hodín a dá sa použiť iba raz."
+            "sent": "Na adresu {{email}} sme poslali odkaz na overenie. E-mail sa zmení, až keď odkaz použijete. Odkaz platí $t(hours, {\"count\": {{validHours}} }) a dá sa použiť iba raz."
         },
         "username": {
             "title": "Zmena používateľského mena",

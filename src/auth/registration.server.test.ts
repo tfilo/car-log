@@ -36,13 +36,17 @@ function setup({ registrationEnabled = true } = {}) {
 }
 
 describe('startRegistration', () => {
-    it('emails a verification link to the address', async () => {
+    it('emails a verification link, valid for 24 hours, to the address', async () => {
         const { mailer, deps } = setup();
 
         await startRegistration(deps, { email: 'jana@example.com' }, NOW);
 
         expect(mailer.sent).toHaveLength(1);
-        expect(mailer.sent[0]).toMatchObject({ to: 'jana@example.com', template: 'registration-verification' });
+        expect(mailer.sent[0]).toMatchObject({
+            to: 'jana@example.com',
+            template: 'registration-verification',
+            variables: { validHours: 24 }
+        });
         expect(verificationLink(mailer.sent[0])).toMatch(/^https:\/\/car-log\.example\.com\/register\/verify\?token=[A-Za-z0-9_-]{43}$/);
     });
 

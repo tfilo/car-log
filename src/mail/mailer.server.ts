@@ -45,10 +45,10 @@ const subjectKeys: Record<TemplateName, string> = {
 
 const compiled = new Map<string, Handlebars.TemplateDelegate>();
 
-// Templates render a number of hours as `{{hours validHours}}`, so the duration comes from the code that sets it and
+// Templates render a number of hours as `{{hours validHours}}`, so the duration comes from LINK_VALID_HOURS and
 // is declined in the current language: "1 hodinu", "3 hodiny", "72 hodín".
 const handlebars = Handlebars.create();
-handlebars.registerHelper('hours', (count: number) => i18n.t('email.hours', { count }));
+handlebars.registerHelper('hours', (count: number) => i18n.t('hours', { count }));
 
 function compiledTemplate(language: string, template: TemplateName) {
     const key = `${language}/${template}`;

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { getRegistrationEnabled, startRegistrationFn } from '../../auth/auth.functions';
 import { registrationStartSchema } from '../../auth/auth.schema';
 import { authErrorKey } from '../../auth/auth-error-key';
+import { LINK_VALID_HOURS } from '../../auth/link-validity';
 import { runAction } from '../../run-action';
 import { showToast } from '../../components/toast';
 
@@ -38,7 +39,9 @@ function RegisterPage() {
                 return;
             }
             const { email } = registrationStartSchema.parse(value);
-            showToast('success', t('auth.register.emailSent', { email }), { testId: 'register-email-sent' });
+            showToast('success', t('auth.register.emailSent', { email, validHours: LINK_VALID_HOURS.verification }), {
+                testId: 'register-email-sent'
+            });
             await router.navigate({ to: '/login' });
         }
     });

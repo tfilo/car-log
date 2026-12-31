@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { requestPasswordResetFn } from '../auth/auth.functions';
 import { passwordResetRequestSchema } from '../auth/auth.schema';
 import { authErrorKey } from '../auth/auth-error-key';
+import { LINK_VALID_HOURS } from '../auth/link-validity';
 import { runAction } from '../run-action';
 import { showToast } from '../components/toast';
 
@@ -35,7 +36,9 @@ function ForgotPasswordPage() {
                 return;
             }
             // The same message whether or not the User exists, so the page does not reveal who is a User.
-            showToast('info', t('auth.forgotPassword.sent'), { testId: 'forgot-password-sent' });
+            showToast('info', t('auth.forgotPassword.sent', { validHours: LINK_VALID_HOURS['password-reset'] }), {
+                testId: 'forgot-password-sent'
+            });
             await router.navigate({ to: '/login' });
         }
     });

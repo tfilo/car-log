@@ -1,12 +1,12 @@
 import type { SessionUser } from '../auth/auth.types';
 import {
-    VERIFICATION_LINK_HOURS,
     assertLinkTokenUsable,
     cancelPendingEmailChange,
     createLinkToken,
     cancelPasswordLinks,
     type LinkTokenRefusal
 } from '../auth/link-token.server';
+import { LINK_VALID_HOURS } from '../auth/link-validity';
 import { setNewPassword } from '../auth/new-password.server';
 import { hashPassword, verifyPassword } from '../auth/password.server';
 import { hashToken } from '../auth/token.server';
@@ -90,8 +90,8 @@ export async function changeUsername(actor: SessionUser, input: UsernameChangeIn
 /**
  * Starts changing the User's email after checking their current password, so someone using a session left open cannot
  * move the email elsewhere and then reset the password with it.
- * Emails a single-use verification link, valid for 24 hours, to the new address, and tells the current address which
- * address the change was asked for: if the User did not ask, changing the password cancels it.
+ * Emails a single-use verification link to the new address, and tells the current address which address the change was
+ * asked for: if the User did not ask, changing the password cancels it.
  * The email changes only when the link is used, so a typo cannot lock the User out. Only the latest link works.
  * Another User's email, in any letter case, is refused: the User is logged in, so telling them reveals nothing a
  * visitor could not learn.
@@ -99,6 +99,7 @@ export async function changeUsername(actor: SessionUser, input: UsernameChangeIn
 export async function requestEmailChange(deps: ProfileDeps, actor: SessionUser, input: EmailChangeInput, now: string): Promise<void> {
     // Checked before the transaction opens, so the deliberately slow hashing does not hold the locks.
     const verified = await assertCurrentPassword(actor, input.currentPassword);
+    const validHours = LINK_VALID_HOURS.verification;
     const { tokenHash, link } = createLinkToken(deps.appUrl, '/verify-email');
     const currentUser = await withVerifiedPassword(verified, async (tx, lockUser) => {
         // The identity lock first, as everywhere else, then the User's row: locked, it cannot be deleted before the
@@ -123,7 +124,7 @@ export async function requestEmailChange(deps: ProfileDeps, actor: SessionUser, 
                 email: input.email,
                 purpose: EmailVerificationPurpose.EMAIL_CHANGE,
                 userId: actor.id,
-                expiresAt: toDbDateTime(addHours(now, VERIFICATION_LINK_HOURS)),
+                expiresAt: toDbDateTime(addHours(now, validHours)),
                 createdAt: toDbDateTime(now)
             }
         });
@@ -138,7 +139,7 @@ export async function requestEmailChange(deps: ProfileDeps, actor: SessionUser, 
     await deps.mailer.send({
         to: input.email,
         template: 'email-change-verification',
-        variables: { username: currentUser.username, link, validHours: VERIFICATION_LINK_HOURS }
+        variables: { username: currentUser.username, link, validHours }
     });
 }
 

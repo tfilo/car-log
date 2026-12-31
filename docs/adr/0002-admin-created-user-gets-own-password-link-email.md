@@ -1,6 +1,6 @@
 # A User created by an Admin gets their own email, with a password link valid for 72 hours
 
-When an **Admin** creates a **User**, the new **User** gets the email `user-created` ("Bol vám vytvorený účet"), not the "Zabudnuté heslo" email `password-reset`. It tells them an **Admin** created an account for them, and its link to set a password works for 72 hours instead of 1. Both emails come from the same code (`sendPasswordLink` in `src/auth/password-reset.server.ts`): the same single-use, hashed **Password reset token**, the same reset page and the same password rules. Only the wording and the validity differ, and `PASSWORD_LINK_HOURS` in that file is the one place each validity is set.
+When an **Admin** creates a **User**, the new **User** gets the email `user-created` ("Bol vám vytvorený účet"), not the "Zabudnuté heslo" email `password-reset`. It tells them an **Admin** created an account for them, and its link to set a password works for 72 hours instead of 1. Both emails come from the same code (`sendPasswordLink` in `src/auth/password-reset.server.ts`): the same single-use, hashed **Password reset token**, the same reset page and the same password rules. Only the wording and the validity differ, and `LINK_VALID_HOURS` in `src/auth/link-validity.ts` is the one place each validity is set.
 
 This replaces what issues #3 (story 27 and the Password reset token data note) and #8 first asked for: "exactly the same password-reset email, valid for the same time".
 

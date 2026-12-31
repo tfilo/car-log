@@ -1,6 +1,7 @@
 /** The variables each email template needs, by template name. */
 export type EmailTemplates = {
-    'registration-verification': { link: string };
+    /** To an address given in Registration: a link to verify it, valid for `validHours`. */
+    'registration-verification': { link: string; validHours: number };
     'registration-user-exists': { loginLink: string };
     /** To the new address of a User changing their email: a link to verify it, valid for `validHours`. */
     'email-change-verification': { username: string; link: string; validHours: number };
