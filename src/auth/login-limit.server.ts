@@ -22,9 +22,10 @@ const LONGEST_WAIT_MINUTES = 15;
 
 /**
  * Typed identifiers are counted in this many groups, chosen by their hash, so made-up ones can never fill more than two
- * rows per group (about 130 MB in all). Nothing is evicted to make room, which would let a flood of made-up
- * identifiers erase a count. Two identifiers in one group share a count: for 20 of them (10 Users), the chance that any
- * two do is under 0.1 %. Existing identifiers are grouped like all others, or a shared count would tell them apart.
+ * rows per group. That is about 130 MB in all, and a few times that during a flood, until vacuum removes the dead rows.
+ * Nothing is evicted to make room, which would let a flood of made-up identifiers erase a count. Two identifiers in one
+ * group share a count: for 20 of them (10 Users), the chance that any two do is under 0.1 %. Existing identifiers are
+ * grouped like all others, or a shared count would tell them apart.
  */
 const IDENTIFIER_GROUPS = 2 ** 18;
 
@@ -56,8 +57,8 @@ const isWaiting = ({ refusedUntil }: LoginLimit, now: string) => refusedUntil !=
 /** The count after one more failure at `now`, which is not during a wait. */
 function withFailure(limit: LoginLimit, now: string) {
     const previousWait = isReached(limit.expiresAt, now) ? null : limit.waitMinutes;
-    const windowStart = toDbDateTime(addMinutes(now, -WINDOW_MINUTES));
-    const failedAt = [...limit.failedAt.filter((moment) => moment > windowStart), toDbDateTime(now)];
+    const windowStart = addMinutes(now, -WINDOW_MINUTES);
+    const failedAt = [...limit.failedAt.filter((moment) => !isReached(moment, windowStart)), toDbDateTime(now)];
     if (previousWait === null && failedAt.length < MAX_FAILURES) {
         return { failedAt, waitMinutes: null, refusedUntil: null, expiresAt: toDbDateTime(addMinutes(now, WINDOW_MINUTES)) };
     }
@@ -76,8 +77,8 @@ export type LoginAttempt =
     | { refused: true }
     | {
           refused: false;
-          /** False during the User's own wait: check the password all the same, then refuse as if it were wrong. */
-          passwordAccepted: boolean;
+          /** The User is in their own wait: check the password all the same, then refuse as if it were wrong. */
+          userWaiting: boolean;
           /** The wait in minutes that starts if this attempt fails, or null for none. */
           startsWaitMinutes: number | null;
       };
@@ -98,12 +99,12 @@ export async function countLoginAttempt(identifier: string, userId: string | und
             return { refused: true };
         }
         await tx.loginLimit.update({ where: { key: typedKey }, data: withFailure(typed, now) });
-        const passwordAccepted = !isWaiting(own, now);
-        // An attempt whose password is not accepted guesses nothing, so it does not make the User's wait longer. The row is
-        // written all the same, so that the answer takes as long.
-        const { failedAt, waitMinutes, refusedUntil, expiresAt } = passwordAccepted ? withFailure(own, now) : own;
+        const userWaiting = isWaiting(own, now);
+        // An attempt during the User's wait is refused whatever the password, so it guesses nothing and does not make the
+        // wait longer. The row is written all the same, so that the answer takes as long.
+        const { failedAt, waitMinutes, refusedUntil, expiresAt } = userWaiting ? own : withFailure(own, now);
         await tx.loginLimit.update({ where: { key: ownKey }, data: { failedAt, waitMinutes, refusedUntil, expiresAt } });
-        return { refused: false, passwordAccepted, startsWaitMinutes: passwordAccepted ? waitMinutes : null };
+        return { refused: false, userWaiting, startsWaitMinutes: userWaiting ? null : waitMinutes };
     });
 }
 

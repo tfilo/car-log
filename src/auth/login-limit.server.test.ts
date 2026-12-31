@@ -9,7 +9,7 @@ import { getEnv } from '../config/env.server';
 import { db } from '../db.server';
 import { UserState } from '../generated/prisma/client';
 import { AuthErrorCode } from './auth.errors';
-import { deleteExpiredLoginLimits } from './login-limit.server';
+import { clearLoginLimits, countLoginAttempt, deleteExpiredLoginLimits } from './login-limit.server';
 import { requestPasswordReset, resetPassword } from './password-reset.server';
 import { login } from './session.server';
 
@@ -76,14 +76,16 @@ describe('the limit of failed logins', () => {
         expect(await outcomeOf('jana')).toBe('logged in');
     });
 
-    it('counts only failures of the last 15 minutes, wherever they fall', async () => {
-        await createTestUser('jana', NOW, { password: PASSWORD });
-        await fail(1, 'jana', '2026-12-08T10:00:00');
-        await fail(8, 'jana', '2026-12-08T10:14:00');
+    it('counts only failures of the last 15 minutes', async () => {
+        for (const username of ['jana', 'eva']) {
+            await fail(1, username, '2026-12-08T10:00:00');
+            await fail(8, username, '2026-12-08T10:14:00');
+        }
 
-        // The first failure is exactly 15 minutes old: this one is the ninth.
-        await fail(1, 'jana', '2026-12-08T10:15:00');
-        expect(await fail(2, 'jana', '2026-12-08T10:28:59')).toEqual([INVALID_CREDENTIALS, TOO_MANY_FAILED_LOGINS]);
+        // A second before the first failure is 15 minutes old, it still counts: the next one is the tenth.
+        expect(await fail(2, 'jana', '2026-12-08T10:14:59')).toEqual([INVALID_CREDENTIALS, TOO_MANY_FAILED_LOGINS]);
+        // From then on it does not: the next one is the ninth.
+        expect(await fail(3, 'eva', '2026-12-08T10:15:00')).toEqual([INVALID_CREDENTIALS, INVALID_CREDENTIALS, TOO_MANY_FAILED_LOGINS]);
     });
 
     it.each([
@@ -375,6 +377,23 @@ describe('simultaneous logins', () => {
         expect(values([loggedIn, failed])).toEqual(['logged in', [INVALID_CREDENTIALS, INVALID_CREDENTIALS, TOO_MANY_FAILED_LOGINS]]);
         expect(await db.loginLimit.count()).toBe(0);
         expect(await outcomeOf('jana')).toBe('logged in');
+    });
+});
+
+describe('clearLoginLimits at the same moment as an attempt', () => {
+    it('locks the counts in the same order, so the two do not deadlock', async () => {
+        const jana = { id: '019b0000-0000-7000-8000-000000000001', username: 'jana', email: EMAIL };
+        // Only the username's count exists, so only it is kept locked: clearing stops there. If it had locked the User's
+        // count before, the attempt with the email would hold the email's count, which clearing needs next, and wait for
+        // the User's.
+        await countLoginAttempt('jana', undefined, NOW);
+
+        const outcomes = await raceForLoginLimits([
+            () => db.$transaction((tx) => clearLoginLimits(tx, jana, NOW)),
+            () => countLoginAttempt(EMAIL, jana.id, NOW)
+        ]);
+
+        expect(outcomes.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled']);
     });
 });
 

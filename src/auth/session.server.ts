@@ -13,6 +13,9 @@ import { withVerifiedPassword } from './verified-password.server';
 /** A session ends this many days after it was last used. */
 export const SESSION_DAYS = 30;
 
+/** What a login returns: the token for the session cookie, and when the session ends. */
+type StartedSession = { token: string; expiresAt: string };
+
 /** The User columns a SessionUser is read from. */
 export const sessionUserSelect = { id: true, username: true, email: true, role: true } as const;
 
@@ -36,7 +39,7 @@ export function assertUserActive(state: UserState): void {
  * right password of a Pending or Disabled User counts as one too. One whose password is right succeeds, and clears the
  * count, when it was within the limit as it started, even if others failing meanwhile have reached it.
  */
-export async function login(input: LoginInput, now: string): Promise<{ token: string; expiresAt: string }> {
+export async function login(input: LoginInput, now: string): Promise<StartedSession> {
     // username and email are citext, so both matches ignore letter case.
     const user = await db.user.findFirst({ where: { OR: [{ username: input.identifier }, { email: input.identifier }] } });
     const attempt = await countLoginAttempt(input.identifier, user?.id, now);
@@ -44,7 +47,7 @@ export async function login(input: LoginInput, now: string): Promise<{ token: st
         throw new AuthError(AuthErrorCode.TOO_MANY_FAILED_LOGINS);
     }
     try {
-        return await startSession(user, input.password, attempt.passwordAccepted, now);
+        return await startSession(user, input.password, attempt.userWaiting, now);
     } catch (error) {
         if (isAuthError(error) && attempt.startsWaitMinutes !== null) {
             // What was typed is not logged when it names no User: people type their password into the wrong field.
@@ -57,16 +60,11 @@ export async function login(input: LoginInput, now: string): Promise<{ token: st
 
 /**
  * The part of `login` after its attempt was counted: checks the password of the User found, if any, and starts the session.
- * With `passwordAccepted` false, even the right password is refused as a wrong one, after the same work.
+ * With `userWaiting`, even the right password is refused as a wrong one, after the same work.
  */
-async function startSession(
-    user: User | null,
-    password: string,
-    passwordAccepted: boolean,
-    now: string
-): Promise<{ token: string; expiresAt: string }> {
+async function startSession(user: User | null, password: string, userWaiting: boolean, now: string): Promise<StartedSession> {
     const passwordMatches = user ? await verifyPassword(password, user.passwordHash) : await verifyAgainstDummyHash(password);
-    if (!user || !passwordMatches || !passwordAccepted) {
+    if (!user || !passwordMatches || userWaiting) {
         throw new AuthError(AuthErrorCode.INVALID_CREDENTIALS);
     }
 

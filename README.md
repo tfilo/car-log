@@ -203,16 +203,16 @@ Tune `rate`, `burst` and `maxretry` to your Users: a person filling in forms sta
 
 The proxy's limit does not stop someone who guesses one User's password from many addresses, so the app counts failed logins itself, in the database:
 
-- After 10 failed logins within 15 minutes, it refuses every login for 1 minute, even one with the right password. The first failure after a wait starts one twice as long, up to 15 minutes. Attempts during a wait do not make it longer.
+- After 10 failed logins within 15 minutes, it refuses every login for 1 minute, even one with the right password. The first failure after a wait starts one twice as long, up to 15 minutes. Attempts during a wait do not make it longer. Times are local wall-clock times (ADR-0001), so in a time zone with daylight saving a wait that is running when the clocks go back in autumn can last up to an hour longer.
 - A successful login or a password reset clears the count. "Zabudnuté heslo" works during a wait, so a User who is being attacked can always get in that way. Otherwise the count ends 15 minutes after the last failure, or 15 minutes after the last wait.
 - A User's username and email share one count, in any letter case. A username or email that no User has is counted and refused the same way, so a refusal does not tell whether a User exists.
-- The login page says "try again later" only to someone who used up the attempts of the very username or email they typed. When the wait was caused through the User's other one, or partly through each, even the right password is refused as a wrong one. Anything else would tell an attacker which email belongs to which username. **So a User who is sure of their password but refused should wait 15 minutes or use "Zabudnuté heslo".**
-- What cannot be hidden is that a count starts again early: whoever is guessing at that moment can tell that the User exists and has just logged in or reset their password.
-- Anyone who knows a username or an email can cause these waits for its User. That is the price of the limit, and why a wait is never longer than 15 minutes.
+- The login page says "try again later" only to someone who used up the attempts of the very username or email they typed. When the wait was caused through the User's other one, or partly through each, even the right password is refused as a wrong one. Anything else would tell an attacker which email belongs to which username. So the message about a wrong password always adds that the right one may be refused for a while too, and to try again in 15 minutes or use "Zabudnuté heslo".
+- What cannot be hidden is that a count starts again early: whoever is guessing at that moment can tell that the User exists and has just logged in or reset their password. Whoever watches the counts of a username and an email start again together can also tell that they belong to one User.
+- Anyone who knows a username or an email can cause these waits for its User. That is the price of the limit, and why the waits are short.
 
-The counts of made-up usernames and emails take at most about 130 MB of the database, and the hourly [cleanup](#cleanup-of-unusable-data) deletes those that ended.
+The counts of made-up usernames and emails take at most about 130 MB of the database, and a few times that during a flood of failed logins, until PostgreSQL's vacuum removes the dead rows. The hourly [cleanup](#cleanup-of-unusable-data) deletes those that ended.
 
-Each time a wait starts, the app logs `Too many failed logins for the User <username>: refusing more for <n> min`, or `… for a username or email that no User has: …`, without what was typed, because people sometimes type a password there.
+Each time the wait of a User starts, whether their username or email was typed, the app logs `Too many failed logins for the User <username>: refusing more for <n> min`. For a username or email that no User has, it logs `Too many failed logins for a username or email that no User has: refusing more for <n> min`, without what was typed, because people sometimes type a password there. Nothing is logged when only the count of a User's typed username or email reaches the limit, while the User is already in their own wait.
 
 ### First run
 

@@ -101,19 +101,22 @@ export function daysBetween(from: string, to: string): number {
     return dayNumber(end.year, end.month, end.day) - dayNumber(start.year, start.month, start.day);
 }
 
+/** Hours or minutes brought back below `size` (24 or 60), as two digits, and how many whole `size`s to carry; negative when before. */
+function wrapTimePart(total: number, size: number): { part: string; carry: number } {
+    const carry = Math.floor(total / size);
+    return { part: String(total - carry * size).padStart(2, '0'), carry };
+}
+
 /** The wall-clock date and time `minutes` later, or earlier when `minutes` is negative. Daylight saving is ignored (ADR-0001). */
 export function addMinutes(value: string, minutes: number): string {
     const { year, month, day, time } = splitDateTime(value);
-    const total = Number(time.slice(3, 5)) + minutes;
-    const minute = ((total % 60) + 60) % 60;
-    const withMinute = `${time.slice(0, 3)}${String(minute).padStart(2, '0')}${time.slice(5)}`;
-    return addHours(joinDateTime(year, month, day, withMinute), Math.floor(total / 60));
+    const { part, carry } = wrapTimePart(Number(time.slice(3, 5)) + minutes, 60);
+    return addHours(joinDateTime(year, month, day, `${time.slice(0, 3)}${part}${time.slice(5)}`), carry);
 }
 
 /** The wall-clock date and time `hours` later, or earlier when `hours` is negative. Daylight saving is ignored (ADR-0001). */
 export function addHours(value: string, hours: number): string {
     const { year, month, day, time } = splitDateTime(value);
-    const total = Number(time.slice(0, 2)) + hours;
-    const hour = ((total % 24) + 24) % 24;
-    return addDays(joinDateTime(year, month, day, `${String(hour).padStart(2, '0')}${time.slice(2)}`), Math.floor(total / 24));
+    const { part, carry } = wrapTimePart(Number(time.slice(0, 2)) + hours, 24);
+    return addDays(joinDateTime(year, month, day, `${part}${time.slice(2)}`), carry);
 }
