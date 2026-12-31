@@ -77,8 +77,55 @@ describe('parseEnv', () => {
         });
     });
 
-    it('drops a trailing slash from APP_URL so email links can append paths', () => {
-        expect(parseEnv({ ...validSource, APP_URL: 'https://car-log.example.com/' }).appUrl).toBe('https://car-log.example.com');
+    describe('SMTP port', () => {
+        it.each([
+            ['1', 1],
+            ['65535', 65_535]
+        ])('accepts %s', (value, port) => {
+            expect(parseEnv({ ...validSource, SMTP_PORT: value }).smtp.port).toBe(port);
+        });
+
+        it.each([undefined, '', '0', '-1', '65536', '1.5', '0x10', '1e3', ' 25 ', 'abc'])(
+            'rejects %j, naming the variable and what it expects',
+            (value) => {
+                expect(() => parseEnv({ ...validSource, SMTP_PORT: value })).toThrow(
+                    /Expected a whole number from 1 to 65535\s+→ at SMTP_PORT/
+                );
+            }
+        );
+    });
+
+    describe('public URL of the app', () => {
+        it.each(['http://localhost:3000', 'https://car-log.example.com'])('accepts %s', (value) => {
+            expect(parseEnv({ ...validSource, APP_URL: value }).appUrl).toBe(value);
+        });
+
+        it('drops a trailing slash so email links can append paths', () => {
+            expect(parseEnv({ ...validSource, APP_URL: 'https://car-log.example.com/' }).appUrl).toBe('https://car-log.example.com');
+        });
+
+        it.each([undefined, '', 'abc', 'car-log.example.com', 'https://', 'ftp://car-log.example.com', 'localhost:3000'])(
+            'rejects %j, naming the variable',
+            (value) => {
+                expect(() => parseEnv({ ...validSource, APP_URL: value })).toThrow(/→ at APP_URL/);
+            }
+        );
+    });
+
+    describe('database URL', () => {
+        it.each(['postgres://carlog:carlog@localhost:5432/carlog', 'postgresql://carlog:carlog@localhost:5432/carlog'])(
+            'accepts %s',
+            (value) => {
+                expect(parseEnv({ ...validSource, DATABASE_URL: value }).databaseUrl).toBe(value);
+            }
+        );
+
+        it.each([undefined, '', 'abc', 'localhost:5432/carlog', 'mysql://carlog:carlog@localhost:3306/carlog'])(
+            'rejects %j, naming the variable',
+            (value) => {
+                expect(() => parseEnv({ ...validSource, DATABASE_URL: value })).toThrow(/→ at DATABASE_URL/);
+            }
+        );
     });
 
     describe('vehicle picture size', () => {

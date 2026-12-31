@@ -37,16 +37,20 @@ const optionalString = z
     .optional()
     .transform((value) => (value === '' ? undefined : value));
 
+/** A whole number from 1 to `max`, written with digits only. Any other value, or none, is refused with `message`. */
+function positiveInteger(message: string, max: number) {
+    return z.string(message).regex(/^\d+$/, message).transform(Number).pipe(z.number().int().min(1, message).max(max, message));
+}
+
 /** A whole number from 1 to `max`, or `fallback` when the variable is unset or empty. */
 function optionalPositiveInteger(fallback: number, message: string, max = Number.MAX_SAFE_INTEGER) {
-    return optionalString.pipe(
-        z.string().regex(/^\d+$/, message).transform(Number).pipe(z.number().int().min(1, message).max(max, message)).default(fallback)
-    );
+    return optionalString.pipe(positiveInteger(message, max).default(fallback));
 }
 
 /** Exactly `true` or `false`. */
 const strictBoolean = z.stringbool({ truthy: ['true'], falsy: ['false'], case: 'sensitive', error: 'Expected true or false' });
 
+const MAX_PORT = 65_535;
 // The limits node:crypto's argon2 accepts.
 const ARGON2_MAX = 2 ** 32 - 1;
 const ARGON2_MAX_PARALLELISM = 2 ** 24 - 1;
@@ -61,7 +65,7 @@ const envSchema = z
         REGISTRATION_ENABLED: strictBoolean,
         APP_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, '')),
         SMTP_HOST: z.string().min(1),
-        SMTP_PORT: z.coerce.number().int().min(1).max(65535),
+        SMTP_PORT: positiveInteger(`Expected a whole number from 1 to ${MAX_PORT}`, MAX_PORT),
         SMTP_USER: optionalString,
         SMTP_PASSWORD: optionalString,
         SMTP_REQUIRE_TLS: optionalString.pipe(strictBoolean.default(true)),
