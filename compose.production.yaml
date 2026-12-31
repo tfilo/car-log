@@ -14,7 +14,8 @@ x-hardening: &hardening
     read_only: true
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
-    # Processes and threads together. Each service also sets its own mem_limit and cpus.
+    # Processes and threads together. Each service also sets its own mem_limit and cpus, and
+    # a memswap_limit equal to its mem_limit, which means no swap on top of it.
     pids_limit: 256
 
 # Set CAR_LOG_IMAGE and CAR_LOG_MIGRATE_IMAGE by digest (<image>:<tag>@sha256:...); README.md "Deploying by digest" says how.
@@ -23,6 +24,7 @@ services:
         <<: *hardening
         image: ${CAR_LOG_MIGRATE_IMAGE:-car-log-migrate}
         mem_limit: 512m
+        memswap_limit: 512m
         cpus: 1
         environment:
             <<: *database
@@ -33,6 +35,7 @@ services:
         image: ${CAR_LOG_IMAGE:-car-log}
         # Raise the memory limit together with ARGON2_MEMORY or BACKUP_MAX_MB; README.md "Resource limits" says by how much.
         mem_limit: ${CAR_LOG_MEMORY_LIMIT:-2g}
+        memswap_limit: ${CAR_LOG_MEMORY_LIMIT:-2g}
         # Docker refuses to start a container with more CPUs than the host has, so the default is one.
         cpus: ${CAR_LOG_CPU_LIMIT:-1}
         depends_on:

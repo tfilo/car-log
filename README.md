@@ -80,7 +80,7 @@ To deploy a new release, replace both values and run `docker compose -f compose.
 | `app`     | `CAR_LOG_MEMORY_LIMIT`, `2g` | `CAR_LOG_CPU_LIMIT`, `1` | 256                   |
 | `migrate` | `512m`                       | `1`                      | 256                   |
 
-When the app needs more memory than its limit, the kernel stops only its container, and `restart: unless-stopped` starts it again. Requests running at that moment fail; everything else on the host keeps running. On a host with swap, Docker lets the container use as much swap again as its memory limit before that happens.
+When the app needs more memory than its limit, the kernel stops only its container, and `restart: unless-stopped` starts it again. Requests running at that moment fail; everything else on the host keeps running. The memory limit includes swap (`memswap_limit`), so the container gets no swap on top of it.
 
 The default of `2g` leaves room for the heaviest things the app does, one after another. Measured with the default settings, the app takes about 130 MB when idle and at most:
 
