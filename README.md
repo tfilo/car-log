@@ -21,7 +21,14 @@ docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --target migrate -t
 
 The images are built for the platform they are built on; add `--platform linux/arm64` (or `linux/amd64`) to build for another one.
 
-Publishing a GitHub release builds both images and pushes them to one Docker Hub repository, `<DOCKER_USER>/car-log`: the runtime image tagged with the release's tag and `latest` (for example `1.0.0`), the migration image with the same tags ending in `-migrations` (for example `1.0.0-migrations` and `latest-migrations`) (`.github/workflows/docker.yaml`, `linux/amd64` only). The workflow needs two repository secrets: `DOCKER_USER`, the Docker Hub user, and `DOCKER_PASSWORD`, a Docker Hub access token. The same account also pulls the `dhi.io` base images. Create the `car-log` repository on Docker Hub first, or let the first push create them, depending on the account's settings.
+Publishing a GitHub release builds both images and pushes them to one Docker Hub repository, `<DOCKER_USER>/car-log`: the runtime image tagged with the release's tag and `latest` (for example `1.0.0`), the migration image with the same tags ending in `-migrations` (for example `1.0.0-migrations` and `latest-migrations`) (`.github/workflows/docker.yaml`, `linux/amd64` only). The workflow needs two repository secrets: `DOCKER_USER`, the Docker Hub user, and `DOCKER_PASSWORD`, a Docker Hub access token (see below). The same account also pulls the `dhi.io` base images. Create the `car-log` repository on Docker Hub first, or let the first push create it, depending on the account's settings.
+
+Whoever holds that token can replace the images the production server runs, so give it only the permissions the workflow needs:
+
+- For a personal account, create a personal access token with the **Read & Write** permission: enough to pull the base images and push the new ones, but not to delete images or manage repositories. Such a token reaches every repository of the account; it cannot be limited to one.
+- For an organization (Docker Team or Business), use an organization access token limited to the `car-log` repository, with the **Image Pull** and **Image Push** scopes, plus read access to public repositories for the base images. `DOCKER_USER` is then the organization's name.
+- Use the token only for this workflow, and give it an expiration date.
+- The production server only pulls. If the repository is private, log in there with a separate read-only token, never with this one.
 
 ### Health check
 
@@ -40,7 +47,29 @@ The runtime image has a built-in `HEALTHCHECK`: every 30 seconds `docker/app/hea
     - `cap_drop: [ALL]` removes every Linux capability. Both images run as a non-root user and port `3000` is not a privileged port, so they need none.
     - `security_opt: [no-new-privileges:true]` stops a process from gaining more privileges than it started with, for example through a setuid program.
 - Both services have a memory, CPU and process limit, so an overloaded or attacked app cannot take down the rest of the host. See [Resource limits](#resource-limits).
-- `CAR_LOG_IMAGE` and `CAR_LOG_MIGRATE_IMAGE` choose the images (default `car-log` and `car-log-migrate`), for example `<user>/car-log:1.0.0` and `<user>/car-log:1.0.0-migrations` from Docker Hub. Build or pull both from the same commit or release, so the migrations match the app.
+- `CAR_LOG_IMAGE` and `CAR_LOG_MIGRATE_IMAGE` choose the images (default `car-log` and `car-log-migrate`), either built on the server or pulled from Docker Hub. Build or pull both from the same commit or release, so the migrations match the app. Give images from Docker Hub by digest; see [Deploying by digest](#deploying-by-digest).
+
+### Deploying by digest
+
+Anyone holding the Docker Hub token can overwrite a tag, `1.0.0` as well as `latest`, with another image. A digest (`sha256:…`) is computed from the image's content, so it always means the same image. In production, set both images in `.env` by digest:
+
+```sh
+CAR_LOG_IMAGE=<user>/car-log:1.0.0@sha256:<digest of 1.0.0>
+CAR_LOG_MIGRATE_IMAGE=<user>/car-log:1.0.0-migrations@sha256:<digest of 1.0.0-migrations>
+```
+
+Docker then pulls exactly that image and ignores the tag, which only tells people which release it is. The two images have different digests.
+
+Take the digests from the release's run of the **Docker** workflow on GitHub: the `Build and push` step of each of the two jobs, `runtime` and `migrate`, prints its image's digest in the `Digest` group near the end of its log. That is the image the workflow built, even if its tag was overwritten later. Docker Hub shows what a tag points at now, which should be the same digest:
+
+```sh
+docker buildx imagetools inspect <user>/car-log:1.0.0              # the "Digest" line at the top
+docker buildx imagetools inspect <user>/car-log:1.0.0-migrations
+```
+
+If the two differ, the tag was changed after the release: do not deploy it before you know why.
+
+To deploy a new release, replace both values and run `docker compose -f compose.production.yaml up -d`. Do not use `latest` in production: it changes with every release, does not say which version is running, and the app and the migrations can end up from different releases.
 
 ### Resource limits
 
@@ -79,13 +108,13 @@ Raise `CAR_LOG_CPU_LIMIT` when logins or picture uploads are slow. After changin
 
 The app reads the variables described in [Environment variables](#environment-variables), from the container's environment (there is no `.env` inside the image). In `compose.production.yaml`, `DATABASE_URL`, `REGISTRATION_ENABLED`, `APP_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` and `PASSWORD_PEPPER` must be set, or the stack refuses to start; `UPLOAD_DIR` is fixed to the volume. The stack also reads:
 
-| Variable                | Description                                                                 | Default             |
-| ----------------------- | --------------------------------------------------------------------------- | ------------------- |
-| `TZ`                    | Time zone the server takes "now" from (ADR-0001)                            | `Europe/Bratislava` |
-| `CAR_LOG_IMAGE`         | Runtime image the stack runs                                                | `car-log`           |
-| `CAR_LOG_MIGRATE_IMAGE` | Migration image the stack runs                                              | `car-log-migrate`   |
-| `CAR_LOG_MEMORY_LIMIT`  | Most memory the app may use, such as `3g` or `1536m`                        | `2g`                |
-| `CAR_LOG_CPU_LIMIT`     | Most CPUs the app may use, such as `2` or `0.5`; not more than the host has | `1`                 |
+| Variable                | Description                                                                       | Default             |
+| ----------------------- | --------------------------------------------------------------------------------- | ------------------- |
+| `TZ`                    | Time zone the server takes "now" from (ADR-0001)                                  | `Europe/Bratislava` |
+| `CAR_LOG_IMAGE`         | Runtime image the stack runs, [by digest](#deploying-by-digest) from Docker Hub   | `car-log`           |
+| `CAR_LOG_MIGRATE_IMAGE` | Migration image the stack runs, [by digest](#deploying-by-digest) from Docker Hub | `car-log-migrate`   |
+| `CAR_LOG_MEMORY_LIMIT`  | Most memory the app may use, such as `3g` or `1536m`                              | `2g`                |
+| `CAR_LOG_CPU_LIMIT`     | Most CPUs the app may use, such as `2` or `0.5`; not more than the host has       | `1`                 |
 
 > **Keep `REGISTRATION_ENABLED=true` for the first run.** The first User ever registered becomes the Admin. Register it, then set `REGISTRATION_ENABLED=false` (unless visitors should keep registering on their own) and run `docker compose -f compose.production.yaml up -d` again. The Admin adds other Users from the Používatelia page.
 
@@ -289,6 +318,8 @@ After changing `prisma/schema.prisma`, run `npm run db:migration -- <change>` to
 ### CI/CD Pipeline
 
 GitHub Actions runs `.github/workflows/ci.yml` on every pull request and on every push to `main`. A newer push to the same branch or pull request cancels the run it replaces. The workflow needs no repository secrets.
+
+Every action in `.github/workflows` is pinned to a full commit SHA, with its version in a comment, because a tag can be moved to other code. Pin a new action the same way, with the SHA from the action's own repository. Dependabot (`.github/dependabot.yml`) checks weekly for new versions and opens pull requests that update both the SHA and the comment.
 
 One job on Ubuntu with Node.js 26 runs these steps in order. Each check is its own step, so a red run names the check that failed:
 

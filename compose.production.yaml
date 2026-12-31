@@ -17,6 +17,7 @@ x-hardening: &hardening
     # Processes and threads together. Each service also sets its own mem_limit and cpus.
     pids_limit: 256
 
+# Set CAR_LOG_IMAGE and CAR_LOG_MIGRATE_IMAGE by digest (<image>:<tag>@sha256:...); README.md "Deploying by digest" says how.
 services:
     migrate:
         <<: *hardening
