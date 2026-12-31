@@ -7,6 +7,7 @@ import { createTestVehicle } from '../../test/test-vehicle';
 import type { SessionUser } from '../auth/auth.types';
 import { getEnv } from '../config/env.server';
 import { Role, UserState } from '../generated/prisma/client';
+import { readPictureUpload } from './vehicle-picture.server';
 import { VehiclesErrorCode } from './vehicles.errors';
 import type { PictureId } from './vehicles.schema';
 import { deleteUser } from '../users/users.server';
@@ -358,5 +359,18 @@ describe('deleting the owner of a picture', () => {
         await deleteUser(admin, peter.id, 'peter');
 
         expect(await storedFiles()).toEqual(filesOf(await pictureOf(jana, janasVehicle)));
+    });
+});
+
+describe('readPictureUpload', () => {
+    const upload = (size: number) =>
+        new Request('http://localhost:3000/vehicle-picture-upload', { method: 'POST', body: new Uint8Array(size) });
+
+    it('returns a file of exactly 10 MB', async () => {
+        expect((await readPictureUpload(upload(TEN_MB))).size).toBe(TEN_MB);
+    });
+
+    it('refuses a file one byte larger', async () => {
+        await expect(readPictureUpload(upload(TEN_MB + 1))).rejects.toMatchObject({ code: VehiclesErrorCode.PICTURE_TOO_LARGE });
     });
 });

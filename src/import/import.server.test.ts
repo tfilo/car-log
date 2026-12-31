@@ -10,7 +10,7 @@ import { listExpenses } from '../expenses/expenses.server';
 import { listRefuelings } from '../refuelings/refuelings.server';
 import { createVehicle, getVehicle, listVehicles, readVehiclePicture } from '../vehicles/vehicles.server';
 import { ImportErrorCode, type ImportError } from './import.errors';
-import { importBackup } from './import.server';
+import { importBackup, readBackup } from './import.server';
 
 const NOW = '2026-12-12T10:00:00';
 
@@ -88,6 +88,31 @@ async function refusal(promise: Promise<unknown>): Promise<ImportError> {
         (error: ImportError) => error
     );
 }
+
+describe('readBackup', () => {
+    const TEN_MB = 10 * 1024 * 1024;
+
+    const upload = (body: string) => new Request('http://localhost:3000/backup-import', { method: 'POST', body });
+
+    it('returns the text of a file of exactly BACKUP_MAX_MB', async () => {
+        const content = file(vehicle());
+        const padding = ' '.repeat(TEN_MB - Buffer.byteLength(content));
+
+        expect((await readBackup(upload(content + padding))) === content + padding).toBe(true);
+    });
+
+    it('refuses a file one byte larger, counting bytes and not characters', async () => {
+        // "é" is one character of two bytes.
+        const error = await refusal(readBackup(upload('é'.padEnd(TEN_MB, ' '))));
+
+        expect(error.code).toBe(ImportErrorCode.INVALID_FILE);
+        expect(error.issues).toEqual([{ vehicle: null, record: null, field: null, message: 'Súbor môže mať najviac 10 MB.' }]);
+    });
+
+    it('drops the byte order mark some editors add', async () => {
+        expect(await readBackup(upload('\uFEFF{}'))).toBe('{}');
+    });
+});
 
 describe('importBackup', () => {
     it('adds each Vehicle of the file with its Fuels, Refuelings and Expenses', async () => {
@@ -232,16 +257,6 @@ describe('importBackup', () => {
         ]);
         expect(await db.vehicle.count()).toBe(0);
         expect(await storedFiles()).toEqual([]);
-    });
-
-    it('refuses a file longer than BACKUP_MAX_MB before reading it', async () => {
-        const jana = await createTestUser('jana', NOW);
-        const content = file(vehicle());
-
-        const error = await refusal(importBackup(jana, content.padEnd(10 * 1024 * 1024 + 1, ' '), NOW));
-
-        expect(error.issues).toEqual([{ vehicle: null, record: null, field: null, message: 'Súbor môže mať najviac 10 MB.' }]);
-        expect(await db.vehicle.count()).toBe(0);
     });
 
     it('adds new Vehicles and never merges them into the User’s existing ones', async () => {

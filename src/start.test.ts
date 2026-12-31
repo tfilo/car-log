@@ -144,9 +144,9 @@ describe('a server function that fails', () => {
 
 describe('cross-site request protection', () => {
     /** Runs the app's request middleware for a request with these headers; returns its refusal, or 'allowed'. */
-    async function requestWith(headers: HeadersInit, handlerType: 'serverFn' | 'router' = 'serverFn') {
+    async function requestWith(headers: HeadersInit, handlerType: 'serverFn' | 'router' = 'serverFn', method = 'POST') {
         const { requestMiddleware = [] } = await startOptions();
-        const request = new Request('http://localhost:3000/_serverFn/abc', { method: 'POST', headers });
+        const request = new Request('http://localhost:3000/_serverFn/abc', { method, headers });
         for (const middleware of requestMiddleware) {
             const passed = {};
             const outcome: unknown = await middleware.options.server?.({ request, handlerType, next: () => passed } as never);
@@ -158,14 +158,17 @@ describe('cross-site request protection', () => {
     }
 
     it.each([{ 'Sec-Fetch-Site': 'cross-site' }, { Origin: 'https://evil.example.com' }, {}])(
-        'refuses a server function request with headers %o with 403',
+        'refuses a server function request and an upload with headers %o with 403',
         async (headers) => {
             expect(await requestWith(headers as HeadersInit)).toMatchObject({ status: 403 });
+            expect(await requestWith(headers as HeadersInit, 'serverFn', 'GET')).toMatchObject({ status: 403 });
+            expect(await requestWith(headers as HeadersInit, 'router')).toMatchObject({ status: 403 });
         }
     );
 
-    it('allows a server function request from the app itself, and a page opened from another site', async () => {
+    it('allows a server function request and an upload from the app itself, and a page opened from another site', async () => {
         expect(await requestWith({ 'Sec-Fetch-Site': 'same-origin' })).toBe('allowed');
-        expect(await requestWith({ 'Sec-Fetch-Site': 'cross-site' }, 'router')).toBe('allowed');
+        expect(await requestWith({ 'Sec-Fetch-Site': 'same-origin' }, 'router')).toBe('allowed');
+        expect(await requestWith({ 'Sec-Fetch-Site': 'cross-site' }, 'router', 'GET')).toBe('allowed');
     });
 });

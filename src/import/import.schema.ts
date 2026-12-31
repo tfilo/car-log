@@ -14,7 +14,7 @@ export const IMPORT_FORMAT = 'car-log-backup';
 /** The versions of the format the Import reads. */
 export const IMPORT_VERSION = 1;
 
-/** The most bytes in `megabytes` MB, the largest file the Import reads (`BACKUP_MAX_MB`). Its text has at most as many characters. */
+/** The most bytes in `megabytes` MB, the largest file the Import reads (`BACKUP_MAX_MB`). */
 export function megabytesToBytes(megabytes: number): number {
     return megabytes * 1024 * 1024;
 }
@@ -29,9 +29,6 @@ export const importFileInputSchema = (maxMegabytes: number) =>
         .refine((file) => file.size <= megabytesToBytes(maxMegabytes), {
             error: translated('import.validation.fileTooLarge', { max: maxMegabytes })
         });
-
-/** The Import's request: the text of the file the User picked. The server checks it against `BACKUP_MAX_MB`. */
-export const importRequestSchema = z.object({ content: z.string() });
 
 /** What every version of the file starts with, checked first so that a file of another kind or version gets one clear message. */
 export const importHeaderSchema = z.object({

@@ -21,6 +21,7 @@ export default defineConfig({
         // Include custom Sharp native builds, which use a computed addon path.
         nitro({
             traceDeps: ['sharp*'],
+            handlers: [{ route: '/**', middleware: true, handler: './src/nitro/limit-body.server.ts' }],
             plugins: ['./src/nitro/validate-env.server.ts', './src/nitro/cleanup.server.ts', './src/nitro/security-headers.server.ts']
         }),
         // react's vite plugin must come after start's vite plugin

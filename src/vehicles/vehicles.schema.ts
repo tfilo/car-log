@@ -95,23 +95,6 @@ export const pictureFileSchema = z
     .refine(isPictureFormat, { error: translated('validation.vehicle.picture.unsupported') });
 
 /**
- * The FormData of a picture upload: the Vehicle's id and the file. The page always sends both, so anything else is a
- * broken request and throws. The file's size and format are left to the vehicle services, which read its content and
- * refuse a wrong one with a code the page translates.
- */
-export function parseVehiclePictureUpload(data: unknown): { vehicleId: string; picture: File } {
-    if (!(data instanceof FormData)) {
-        throw new TypeError('Expected FormData');
-    }
-    const { vehicleId } = vehicleIdSchema.parse({ vehicleId: data.get('vehicleId') });
-    const picture = data.getAll('picture');
-    if (picture.length !== 1 || !(picture[0] instanceof File)) {
-        throw new TypeError('Expected exactly one picture file');
-    }
-    return { vehicleId, picture: picture[0] };
-}
-
-/**
  * The id of a Vehicle's profile picture: a UUID that names its file and its URL. It has its own type so that a
  * Vehicle's id, also a UUID, cannot be passed where a picture id belongs.
  */

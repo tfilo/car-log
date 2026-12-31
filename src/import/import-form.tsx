@@ -4,10 +4,11 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { showToast } from '../components/toast';
 import { runAction } from '../run-action';
+import { postUpload, UploadPath } from '../upload';
 import { vehicleName } from '../vehicles/vehicle-name';
 import type { ImportIssue } from './import-check';
-import { importBackupFn } from './import.functions';
 import { importFileInputSchema } from './import.schema';
+import type { ImportResult } from './import.server';
 
 /** Where a problem is in the file, such as `Vozidlo 2 (Škoda Fabia), tankovanie 3, pole amount`. */
 function issueLocation(t: TFunction, issue: ImportIssue, vehicleNames: readonly (string | null)[]): string {
@@ -53,10 +54,10 @@ export function ImportForm({ maxMegabytes }: { maxMegabytes: number }) {
     const form = useAppForm({
         defaultValues: { file: null as File | null },
         onSubmit: async ({ value, formApi }) => {
-            const content = await value.file!.text();
-            const result = await runAction(() => importBackupFn({ data: { content } }));
+            const file = value.file!;
+            const result = await runAction(() => postUpload<ImportResult>(UploadPath.BACKUP, file));
             if (!result.ok) {
-                const vehicleNames = vehicleNamesOf(content);
+                const vehicleNames = vehicleNamesOf(await file.text());
                 const issues = (result.details ?? []).map((issue) => `${issueLocation(t, issue, vehicleNames)}: ${issue.message}`);
                 showToast('error', t(`import.errors.${result.error}`), { testId: 'import-error', details: issues });
                 return;
