@@ -1,5 +1,6 @@
 import { Column, Flex, Grid, Notice, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
+import { LINK_VALID_HOURS } from '../auth/link-validity';
 import { usePasswordVisibility } from '../auth/use-password-visibility';
 import { showToast } from '../components/toast';
 import { placeRefusal } from '../form-refusal';
@@ -40,7 +41,9 @@ export function EmailChangeForm({ username, email }: Readonly<{ username: string
                 return;
             }
             formApi.reset(emptyValues);
-            showToast('success', t('profile.email.sent', { email: value.email.trim() }), { testId: 'profile-email-sent' });
+            showToast('success', t('profile.email.sent', { email: value.email.trim(), validHours: LINK_VALID_HOURS.verification }), {
+                testId: 'profile-email-sent'
+            });
         }
     });
 

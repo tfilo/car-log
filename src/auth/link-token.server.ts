@@ -4,9 +4,6 @@ import { isReached, toDbDateTime } from '../date-time.server';
 import { EmailVerificationPurpose, type Prisma } from '../generated/prisma/client';
 import { generateToken, hashToken } from './token.server';
 
-/** How long a link that verifies an email address works: for Registration, and for a User changing their email. */
-export const VERIFICATION_LINK_HOURS = 24;
-
 /** A new single-use token for an emailed link: the hash to store, and the link that carries the token itself. */
 export function createLinkToken(appUrl: string, path: string): { tokenHash: string; link: string } {
     const token = generateToken();

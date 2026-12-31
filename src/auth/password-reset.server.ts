@@ -6,6 +6,7 @@ import type { Mailer } from '../mail/mailer.types';
 import type { PasswordResetInput, PasswordResetRequestInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
 import { assertLinkTokenUsable, createLinkToken, longExpiredLinkWhere, type LinkTokenRefusal } from './link-token.server';
+import { LINK_VALID_HOURS } from './link-validity';
 import { clearLoginLimits } from './login-limit.server';
 import { setNewPassword } from './new-password.server';
 import { hashPassword } from './password.server';
@@ -14,16 +15,10 @@ import { hashToken } from './token.server';
 import { lockUserRow } from './user-lock.server';
 
 /**
- * The emails that carry a link to set a password, and how many hours their link works. "Zabudnuté heslo" sends
- * 'password-reset'; an Admin creating a User sends 'user-created', whose link waits longer because nobody expects it.
- * This is the only place the durations are set: each email states its link's duration from here.
+ * The emails that carry a link to set a password: "Zabudnuté heslo" sends 'password-reset', and an Admin creating a
+ * User sends 'user-created'. How long each link works is set in LINK_VALID_HOURS under the same name.
  */
-const PASSWORD_LINK_HOURS = {
-    'password-reset': 1,
-    'user-created': 72
-} as const;
-
-export type PasswordLinkTemplate = keyof typeof PASSWORD_LINK_HOURS;
+export type PasswordLinkTemplate = 'password-reset' | 'user-created';
 
 const RESET_TOKEN_ERRORS: Record<LinkTokenRefusal, AuthErrorCode> = {
     invalid: AuthErrorCode.RESET_TOKEN_INVALID,
@@ -49,7 +44,7 @@ export async function sendPasswordLink(
     template: PasswordLinkTemplate,
     now: string
 ): Promise<void> {
-    const validHours = PASSWORD_LINK_HOURS[template];
+    const validHours = LINK_VALID_HOURS[template];
     const { tokenHash, link } = createLinkToken(deps.appUrl, '/reset-password');
     const user = await db.$transaction(async (tx) => {
         const locked = await lockUserRow(tx, userId);

@@ -23,7 +23,7 @@ test('a User who forgot their password requests a link, sets a new password and 
     await page.getByTestId('login-forgot-password').click();
     await page.getByTestId('forgot-password-identifier').fill(USERNAME);
     await page.getByTestId('forgot-password-submit').click();
-    await expect(latestToast(page, 'forgot-password-sent')).toBeVisible();
+    await expect(latestToast(page, 'forgot-password-sent')).toContainText('Odkaz platí 1 hodinu a dá sa použiť iba raz.');
 
     const email = await waitForEmail(EMAIL);
     expect(email.subject).toBe('Nastavenie nového hesla');

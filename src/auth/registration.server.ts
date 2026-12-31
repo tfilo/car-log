@@ -6,7 +6,8 @@ import type { Mailer } from '../mail/mailer.types';
 import type { RegistrationCompleteInput, RegistrationStartInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
 import type { SessionUser } from './auth.types';
-import { VERIFICATION_LINK_HOURS, assertLinkTokenUsable, createLinkToken, type LinkTokenRefusal } from './link-token.server';
+import { assertLinkTokenUsable, createLinkToken, type LinkTokenRefusal } from './link-token.server';
+import { LINK_VALID_HOURS } from './link-validity';
 import { hashPassword } from './password.server';
 import { sessionUserSelect } from './session.server';
 import { lockAndFindTakenIdentity } from '../users/user-identity.server';
@@ -34,7 +35,7 @@ function assertRegistrationEnabled(deps: RegistrationDeps) {
     }
 }
 
-/** Step 1 of Registration: emails a single-use verification link, valid for 24 hours. No User exists yet. */
+/** Step 1 of Registration: emails a single-use verification link. No User exists yet. */
 export async function startRegistration(deps: RegistrationDeps, input: RegistrationStartInput, now: string): Promise<void> {
     assertRegistrationEnabled(deps);
 
@@ -50,18 +51,19 @@ export async function startRegistration(deps: RegistrationDeps, input: Registrat
         return;
     }
 
+    const validHours = LINK_VALID_HOURS.verification;
     const { tokenHash, link } = createLinkToken(deps.appUrl, '/register/verify');
     await db.emailVerificationToken.create({
         data: {
             tokenHash,
             email: input.email,
             purpose: EmailVerificationPurpose.REGISTRATION,
-            expiresAt: toDbDateTime(addHours(now, VERIFICATION_LINK_HOURS)),
+            expiresAt: toDbDateTime(addHours(now, validHours)),
             createdAt: toDbDateTime(now)
         }
     });
 
-    await deps.mailer.send({ to: input.email, template: 'registration-verification', variables: { link } });
+    await deps.mailer.send({ to: input.email, template: 'registration-verification', variables: { link, validHours } });
 }
 
 /** Throws unless the token is a Registration token that is unused and not yet expired. */
