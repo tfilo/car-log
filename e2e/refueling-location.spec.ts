@@ -5,6 +5,7 @@ import { clearEmails } from './maildev';
 import { registerUser, submitLogin } from './users';
 import { latestToast } from './toasts';
 import { test } from './test';
+import { addDieselVehicle } from './vehicles';
 
 const BRATISLAVA = { latitude: 48.148598, longitude: 17.107748 };
 const KOSICE = { latitude: 48.716386, longitude: 21.261075 };
@@ -29,13 +30,7 @@ test('a User records a Refueling where they are, moves its pin later, and finds 
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await submitLogin(page, 'jana');
     await page.getByTestId('header_menu_item_4').click();
-    await page.getByTestId('vehicles_action_0').click();
-    await page.getByTestId('vehicle-manufacturer').fill('Škoda');
-    await page.getByTestId('vehicle-model').fill('Octavia');
-    await page.getByTestId('vehicle-fuels').click();
-    await page.getByTestId('vehicle-fuels_option_DIESEL_btn').click();
-    await page.getByTestId('vehicle-submit').click();
-    await expect(page.getByTestId('vehicles-grid')).toBeVisible();
+    await addDieselVehicle(page);
 
     // A new Refueling starts where the device is.
     await page.getByTestId('header_menu_item_1').click();

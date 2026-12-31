@@ -6,6 +6,12 @@ export const SECURITY_HEADERS = {
     'Permissions-Policy': 'geolocation=(self), camera=(), microphone=()'
 } as const;
 
+/**
+ * The `Cache-Control` of every HTML page and server function answer (src/nitro/security-headers.server.ts): neither the
+ * browser nor a proxy may keep a copy, which could outlive the logout or reach someone else.
+ */
+export const PRIVATE_CACHE_CONTROL = 'private, no-store';
+
 /** A new random value for the `nonce` of one response's inline scripts. */
 export function createNonce(): string {
     return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));

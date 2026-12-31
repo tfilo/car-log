@@ -175,12 +175,13 @@ server {
 
 The app sends these security headers itself, so do not repeat them in the proxy: a browser applies every `Content-Security-Policy` it receives, and a second one could block what the app needs.
 
-| Header                    | Value                                                                                                  | Sent with      |
-| ------------------------- | ------------------------------------------------------------------------------------------------------ | -------------- |
-| `Content-Security-Policy` | Only the app's own files, plus OpenStreetMap's map tiles; a new script nonce for each page; no framing | HTML pages     |
-| `X-Content-Type-Options`  | `nosniff`                                                                                              | every response |
-| `Referrer-Policy`         | `strict-origin-when-cross-origin`                                                                      | every response |
-| `Permissions-Policy`      | `geolocation=(self), camera=(), microphone=()`                                                         | every response |
+| Header                    | Value                                                                                                  | Sent with                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| `Content-Security-Policy` | Only the app's own files, plus OpenStreetMap's map tiles; a new script nonce for each page; no framing | HTML pages                             |
+| `X-Content-Type-Options`  | `nosniff`                                                                                              | every response                         |
+| `Referrer-Policy`         | `strict-origin-when-cross-origin`                                                                      | every response                         |
+| `Permissions-Policy`      | `geolocation=(self), camera=(), microphone=()`                                                         | every response                         |
+| `Cache-Control`           | `private, no-store`: neither the browser nor a proxy keeps a copy                                      | HTML pages and server function answers |
 
 `Strict-Transport-Security` is the proxy's to send, because the proxy terminates HTTPS.
 
