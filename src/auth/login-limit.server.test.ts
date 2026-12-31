@@ -8,6 +8,7 @@ import { addMinutes } from '../calendar-date';
 import { getEnv } from '../config/env.server';
 import { db } from '../db.server';
 import { UserState } from '../generated/prisma/client';
+import { changePassword, changeUsername } from '../profile/profile.server';
 import { AuthErrorCode } from './auth.errors';
 import { clearLoginLimits, countLoginAttempt, deleteExpiredLoginLimits } from './login-limit.server';
 import { requestPasswordReset, resetPassword } from './password-reset.server';
@@ -22,6 +23,7 @@ vi.mock('node:crypto', async (importOriginal) => {
 const NOW = '2026-12-08T10:00:00';
 const PASSWORD = 'Abcdefghij12';
 const WRONG_PASSWORD = 'Abcdefghij13';
+const NEW_PASSWORD = 'Zyxwvutsrq98';
 const EMAIL = 'jana@example.com';
 
 const { INVALID_CREDENTIALS, TOO_MANY_FAILED_LOGINS, USER_PENDING, USER_DISABLED } = AuthErrorCode;
@@ -50,7 +52,7 @@ let warn: MockInstance<typeof console.warn>;
 
 beforeAll(() => {
     // These tests log in hundreds of times, and the strength of the hash is not what they check.
-    Object.assign(getEnv().passwordHashing, { memory: 64, passes: 1 });
+    Object.assign(getEnv().passwordHashing, { memory: 64, passes: 1, parallelism: 1 });
 });
 
 beforeEach(() => {
@@ -160,6 +162,39 @@ describe('the limit of failed logins', () => {
     });
 });
 
+describe('a wait when the clock is set back an hour at the end of daylight saving', () => {
+    it.each([
+        ['is still running', '2026-10-25T02:59:30'],
+        ['ended earlier in the hour that repeats', '2026-10-25T02:05:00']
+    ])('does not go on for the extra hour if it %s', async (_, reached) => {
+        await createTestUser('jana', NOW, { password: PASSWORD });
+        await createTestUser('eva', NOW, { password: PASSWORD });
+        await fail(10, 'jana', reached);
+        await fail(10, 'eva', reached);
+
+        expect(await outcomeOf('jana', '2026-10-25T02:00:00')).toBe('logged in');
+        // Through the other identifier too, where only the User's own count is in its wait.
+        expect(await outcomeOf('eva@example.com', '2026-10-25T02:00:00')).toBe('logged in');
+    });
+
+    it('may hold once more when the clock reaches its time again, from a minute before it', async () => {
+        await createTestUser('jana', NOW, { password: PASSWORD });
+        await fail(10, 'jana', '2026-10-25T02:30:00');
+
+        expect(await outcomeOf('jana', '2026-10-25T02:29:00')).toBe(TOO_MANY_FAILED_LOGINS);
+        expect(await outcomeOf('jana', '2026-10-25T02:30:59')).toBe(TOO_MANY_FAILED_LOGINS);
+        expect(await outcomeOf('jana', '2026-10-25T02:28:59')).toBe('logged in');
+    });
+
+    it('is not mistaken for that by an attempt that read the clock just before the wait started', async () => {
+        await createTestUser('jana', NOW, { password: PASSWORD });
+        await fail(10, 'jana', '2026-12-08T10:00:01');
+
+        expect(await outcomeOf('jana', '2026-12-08T10:00:00')).toBe(TOO_MANY_FAILED_LOGINS);
+        expect(await outcomeOf(EMAIL, '2026-12-08T10:00:00')).toBe(INVALID_CREDENTIALS);
+    });
+});
+
 describe('the ways to type one User', () => {
     it.each([
         ['username', 'jana', 'JANA'],
@@ -203,6 +238,18 @@ describe('the ways to type one User', () => {
         await fail(5, EMAIL, '2026-12-08T10:00:30');
 
         expect(await outcomeOf('jana', '2026-12-08T10:01:00')).toBe('logged in');
+    });
+});
+
+describe('a User who gets a new username', () => {
+    it('keeps their count', async () => {
+        const user = await createTestUser('jana', NOW, { password: PASSWORD });
+        await fail(10, 'jana');
+
+        await changeUsername(user, { username: 'jana.nova' }, NOW);
+
+        expect(await outcomeOf('jana.nova')).toBe(INVALID_CREDENTIALS);
+        expect(await outcomeOf('jana.nova', '2026-12-08T10:01:00')).toBe('logged in');
     });
 });
 
@@ -263,6 +310,40 @@ describe('a username or email that no User has', () => {
         expect(JSON.stringify(warn.mock.calls)).not.toMatch(new RegExp(PASSWORD, 'i'));
     });
 
+    it('is grouped by the password pepper, so the groups cannot be worked out without it', async () => {
+        await fail(1, 'peter');
+        const { passwordHashing } = getEnv();
+        const { pepper } = passwordHashing;
+        passwordHashing.pepper = `another ${pepper}`;
+        try {
+            await fail(1, 'peter');
+        } finally {
+            passwordHashing.pepper = pepper;
+        }
+
+        // Two counts in one group, and two in another.
+        expect(await db.loginLimit.count()).toBe(4);
+    });
+
+    it('is counted in one of 262144 groups, so made-up ones take only so much storage', async () => {
+        for (let i = 0; i < 20; i++) {
+            await fail(1, `made-up-${i}`);
+        }
+
+        const groups = (await db.loginLimit.findMany()).map(({ key }) => Number(key.split(':')[1]));
+        expect(groups).toHaveLength(40);
+        expect(Math.max(...groups)).toBeLessThan(262_144);
+    });
+
+    it('is still refused once a User with it is created, so that this stays unnoticed', async () => {
+        await fail(10, 'jana');
+
+        await createTestUser('jana', NOW, { password: PASSWORD });
+
+        expect(await outcomeOf('jana')).toBe(TOO_MANY_FAILED_LOGINS);
+        expect(await outcomeOf('jana', '2026-12-08T10:01:00')).toBe('logged in');
+    });
+
     it('cannot push out the count of a User', async () => {
         await createTestUser('jana', NOW, { password: PASSWORD });
         await fail(10, 'jana');
@@ -308,19 +389,42 @@ describe('clearing the count', () => {
         await fail(10, 'jana');
         await fail(10, EMAIL);
         const mailer = createInMemoryMailer();
-        const newPassword = 'Zyxwvutsrq98';
 
-        await requestPasswordReset({ mailer, appUrl: 'https://car-log.example.com' }, { identifier: 'jana' }, NOW);
+        await requestPasswordReset({ mailer, appUrl: 'https://app.example.com' }, { identifier: 'jana' }, NOW);
         // The email is sent after the answer.
         await vi.waitFor(() => expect(mailer.sent).toHaveLength(1));
         // Asking for the link clears nothing: anyone can do that.
         expect(await outcomeOf('jana')).toBe(TOO_MANY_FAILED_LOGINS);
         const token = new URL((mailer.sent[0].variables as { link: string }).link).searchParams.get('token')!;
-        await resetPassword({ token, password: newPassword, passwordConfirmation: newPassword }, NOW);
+        await resetPassword({ token, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD }, NOW);
 
         expect(await db.loginLimit.count()).toBe(0);
-        expect(await outcomeOf('jana', NOW, newPassword)).toBe('logged in');
-        expect(await outcomeOf(EMAIL, NOW, newPassword)).toBe('logged in');
+        expect(await outcomeOf('jana', NOW, NEW_PASSWORD)).toBe('logged in');
+        expect(await outcomeOf(EMAIL, NOW, NEW_PASSWORD)).toBe('logged in');
+    });
+
+    it('happens when they change their password', async () => {
+        const user = await createTestUser('jana', NOW, { password: PASSWORD });
+        await fail(10, 'jana');
+        await fail(10, EMAIL);
+
+        const change = { currentPassword: PASSWORD, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD };
+        await changePassword(user, 'own-session', change, NOW);
+
+        expect(await outcomeOf('jana', NOW, NEW_PASSWORD)).toBe('logged in');
+        expect(await outcomeOf(EMAIL, NOW, NEW_PASSWORD)).toBe('logged in');
+    });
+
+    it('leaves the counts of others alone', async () => {
+        await createTestUser('jana', NOW, { password: PASSWORD });
+        await createTestUser('eva', NOW, { password: PASSWORD });
+        await fail(10, 'eva');
+        await fail(10, 'peter');
+
+        await logIn('jana');
+
+        expect(await outcomeOf('eva')).toBe(TOO_MANY_FAILED_LOGINS);
+        expect(await outcomeOf('peter')).toBe(TOO_MANY_FAILED_LOGINS);
     });
 });
 
@@ -342,6 +446,27 @@ describe('simultaneous logins', () => {
 
         expect(values(outcomes).sort()).toEqual([INVALID_CREDENTIALS, ...repeated(TOO_MANY_FAILED_LOGINS, 4)]);
         expect(argon2).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['a User', 'jana'],
+        ['a username no User has', 'peter']
+    ])('check only 10 passwords of 30 for %s without a count yet', async (_, identifier) => {
+        await createTestUser('jana', NOW, { password: PASSWORD });
+
+        const outcomes = await Promise.all(Array.from({ length: 30 }, wrong(identifier)));
+
+        expect(outcomes.sort()).toEqual([...repeated(INVALID_CREDENTIALS, 10), ...repeated(TOO_MANY_FAILED_LOGINS, 20)]);
+    });
+
+    it('check only one password once a wait is over', async () => {
+        await createTestUser('jana', NOW, { password: PASSWORD });
+        await fail(10, 'jana');
+
+        const afterWait = () => outcomeOf('jana', '2026-12-08T10:01:00', WRONG_PASSWORD);
+        const outcomes = await raceForLoginLimits(Array.from({ length: 5 }, () => afterWait));
+
+        expect(values(outcomes).sort()).toEqual([INVALID_CREDENTIALS, ...repeated(TOO_MANY_FAILED_LOGINS, 4)]);
     });
 
     it('do not get past the limit by using both the username and the email', async () => {
@@ -398,24 +523,33 @@ describe('clearLoginLimits at the same moment as an attempt', () => {
 });
 
 describe('the log', () => {
-    it('names the User and the wait each time one starts, whichever way they were typed', async () => {
+    const startOfWait = (minutes: number) => [`Too many failed logins: refusing more of the same for ${minutes} min`];
+
+    it('says that a wait starts, the same for a User as for nobody, and never what was typed', async () => {
         await createTestUser('jana', NOW, { password: PASSWORD });
-        await fail(9, EMAIL);
-        expect(warn).not.toHaveBeenCalled();
+        const logged = async (identifier: string) => {
+            warn.mockClear();
+            await fail(9, identifier);
+            expect(warn).not.toHaveBeenCalled();
+            await fail(3, identifier);
+            await fail(3, identifier, '2026-12-08T10:01:00');
+            return warn.mock.calls;
+        };
 
-        await fail(3, EMAIL);
-        await fail(3, EMAIL, '2026-12-08T10:01:00');
-
-        expect(warn.mock.calls).toEqual([
-            ['Too many failed logins for the User jana: refusing more for 1 min'],
-            ['Too many failed logins for the User jana: refusing more for 2 min']
-        ]);
+        expect(await logged('jana')).toEqual([startOfWait(1), startOfWait(2)]);
+        expect(await logged('peter\nforged line')).toEqual([startOfWait(1), startOfWait(2)]);
     });
 
-    it('does not repeat what was typed when no User has it', async () => {
-        await fail(11, 'peter');
+    it.each([
+        ['one User', 'jana', EMAIL],
+        ['nobody', 'peter', 'peter@example.com']
+    ])('says so for the username and then for the email of %s', async (_, username, email) => {
+        await createTestUser('jana', NOW, { password: PASSWORD });
 
-        expect(warn.mock.calls).toEqual([['Too many failed logins for a username or email that no User has: refusing more for 1 min']]);
+        await fail(10, username);
+        await fail(10, email, '2026-12-08T10:00:30');
+
+        expect(warn.mock.calls).toEqual([startOfWait(1), startOfWait(1)]);
     });
 
     it('says nothing about a wait that a right password did not start', async () => {

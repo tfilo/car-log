@@ -110,7 +110,7 @@ model LoginLimit {
   failedAt     DateTime[] @db.Timestamp(0)
   // The latest wait, from the first time the limit is reached. The next failure doubles it.
   waitMinutes  Int?
-  // When that wait ends. Until then every attempt is refused.
+  // When that wait ends. Until then every attempt is refused, unless the clock was set back since (`isWaiting`).
   refusedUntil DateTime?  @db.Timestamp(0)
   // From then on the row counts for nothing and is deleted (deleteExpiredLoginLimits). Not indexed: the hourly delete
   // can read the whole table, and an index would have to be written with every failed login.

@@ -22,7 +22,10 @@ export type Env = {
     backupMaxMegabytes: number;
     /** How new password hashes are made. A stored hash keeps its parameters until its User logs in; the pepper is never stored. */
     passwordHashing: {
-        /** Passed to argon2id as its secret when hashing and verifying. Changing it makes every stored password stop matching. */
+        /**
+         * Passed to argon2id as its secret when hashing and verifying. Changing it makes every stored password stop matching.
+         * Also keys the hash that failed logins are grouped by (login-limit.server.ts).
+         */
         pepper: string;
         /** Memory cost in KiB. */
         memory: number;
