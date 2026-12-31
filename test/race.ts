@@ -54,6 +54,11 @@ export async function raceForUser(userId: string, calls: (() => Promise<unknown>
     return raceForRows([Prisma.sql`SELECT id FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`], calls, options);
 }
 
+/** Runs logins so that they overlap, by keeping every count of failed logins stored so far locked (`raceForRows`). */
+export async function raceForLoginLimits(calls: (() => Promise<unknown>)[], options: RaceOptions = {}) {
+    return raceForRows([Prisma.sql`SELECT id FROM "LoginLimit" FOR UPDATE`], calls, options);
+}
+
 /**
  * Runs service calls that change records of one Vehicle so that they overlap (`raceForRows`). It keeps the Vehicle's
  * records locked, not the Vehicle itself: a call then stops at its write, after its checks. Calls that did not lock the

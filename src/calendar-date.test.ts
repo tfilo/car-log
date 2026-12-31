@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, addHours, addMonths, daysBetween } from './calendar-date';
+import { addDays, addHours, addMinutes, addMonths, daysBetween } from './calendar-date';
 
 describe('addMonths', () => {
     it('adds months across the end of a year, keeping the day and the time', () => {
@@ -59,10 +59,21 @@ describe('addHours', () => {
     });
 });
 
+describe('addMinutes', () => {
+    it('adds and subtracts minutes across the hour, midnight and the end of a year', () => {
+        expect(addMinutes('2026-12-08T10:00:07', 15)).toBe('2026-12-08T10:15:07');
+        expect(addMinutes('2026-12-08T10:45:00', 15)).toBe('2026-12-08T11:00:00');
+        expect(addMinutes('2026-12-31T23:59:59', 1)).toBe('2027-01-01T00:00:59');
+        expect(addMinutes('2027-01-01T00:14:59', -15)).toBe('2026-12-31T23:59:59');
+        expect(addMinutes('2026-12-08T10:30:00', -90)).toBe('2026-12-08T09:00:00');
+    });
+});
+
 describe.each([
     ['addMonths', (value: string) => addMonths(value, 1)],
     ['addDays', (value: string) => addDays(value, 1)],
-    ['addHours', (value: string) => addHours(value, 1)]
+    ['addHours', (value: string) => addHours(value, 1)],
+    ['addMinutes', (value: string) => addMinutes(value, 1)]
 ])('%s', (_, add) => {
     it.each([
         '2026-02-30T10:00:00',

@@ -12,7 +12,8 @@ export type LockedUserRow = { username: string; email: string; passwordHash: str
  *  1. the identity lock (`lockAndFindTakenIdentity`), only when a username or email is being changed;
  *  2. the User's row (this function);
  *  3. their emailed links;
- *  4. their sessions.
+ *  4. their sessions;
+ *  5. their counts of failed logins (`clearLoginLimits`).
  * What was read before this lock, such as a link or a password hash, may be out of date: check it again under the lock.
  */
 export async function lockUserRow(tx: Prisma.TransactionClient, userId: string): Promise<LockedUserRow | null> {

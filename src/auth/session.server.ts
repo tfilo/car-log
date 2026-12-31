@@ -1,16 +1,20 @@
 import { db } from '../db.server';
 import { addDays } from '../calendar-date';
 import { isReached, toDbDateTime } from '../date-time.server';
-import { UserState } from '../generated/prisma/client';
+import { UserState, type User } from '../generated/prisma/client';
 import type { LoginInput } from './auth.schema';
-import { AuthError, AuthErrorCode } from './auth.errors';
+import { AuthError, AuthErrorCode, isAuthError } from './auth.errors';
 import type { SessionUser } from './auth.types';
+import { clearLoginLimits, countLoginAttempt } from './login-limit.server';
 import { hasCurrentParameters, hashPassword, verifyAgainstDummyHash, verifyPassword } from './password.server';
 import { generateToken, hashToken } from './token.server';
 import { withVerifiedPassword } from './verified-password.server';
 
 /** A session ends this many days after it was last used. */
 export const SESSION_DAYS = 30;
+
+/** What a login returns: the token for the session cookie, and when the session ends. */
+type StartedSession = { token: string; expiresAt: string };
 
 /** The User columns a SessionUser is read from. */
 export const sessionUserSelect = { id: true, username: true, email: true, role: true } as const;
@@ -30,21 +34,46 @@ export function assertUserActive(state: UserState): void {
  * Returns the token for the session cookie; only its hash is stored.
  * A login is also where a hash made with other Argon2 parameters than the configured ones is replaced. The password stays
  * the same, so nothing that follows from a new one (`setNewPassword`) happens.
+ *
+ * Repeated failures are slowed down (login-limit.server.ts). Every login that starts no session is a failure, so the
+ * right password of a Pending or Disabled User counts as one too. One whose password is right succeeds, and clears the
+ * count, when it was within the limit as it started, even if others failing meanwhile have reached it.
  */
-export async function login(input: LoginInput, now: string): Promise<{ token: string; expiresAt: string }> {
+export async function login(input: LoginInput, now: string): Promise<StartedSession> {
     // username and email are citext, so both matches ignore letter case.
     const user = await db.user.findFirst({ where: { OR: [{ username: input.identifier }, { email: input.identifier }] } });
-    const passwordMatches = user ? await verifyPassword(input.password, user.passwordHash) : await verifyAgainstDummyHash(input.password);
-    if (!user || !passwordMatches) {
+    const attempt = await countLoginAttempt(input.identifier, user?.id, now);
+    if (attempt.refused) {
+        throw new AuthError(AuthErrorCode.TOO_MANY_FAILED_LOGINS);
+    }
+    try {
+        return await startSession(user, input.password, attempt.userWaiting, now);
+    } catch (error) {
+        if (isAuthError(error) && attempt.startsWaitMinutes !== null) {
+            // What was typed is not logged when it names no User: people type their password into the wrong field.
+            const whose = user ? `the User ${user.username}` : 'a username or email that no User has';
+            console.warn(`Too many failed logins for ${whose}: refusing more for ${attempt.startsWaitMinutes} min`);
+        }
+        throw error;
+    }
+}
+
+/**
+ * The part of `login` after its attempt was counted: checks the password of the User found, if any, and starts the session.
+ * With `userWaiting`, even the right password is refused as a wrong one, after the same work.
+ */
+async function startSession(user: User | null, password: string, userWaiting: boolean, now: string): Promise<StartedSession> {
+    const passwordMatches = user ? await verifyPassword(password, user.passwordHash) : await verifyAgainstDummyHash(password);
+    if (!user || !passwordMatches || userWaiting) {
         throw new AuthError(AuthErrorCode.INVALID_CREDENTIALS);
     }
 
     // Hashing runs before the transaction opens, so the transaction stays short.
-    const renewedHash = hasCurrentParameters(user.passwordHash) ? null : await hashPassword(input.password);
+    const renewedHash = hasCurrentParameters(user.passwordHash) ? null : await hashPassword(password);
     const token = generateToken();
     const expiresAt = addDays(now, SESSION_DAYS);
     const wrongPassword = () => new AuthError(AuthErrorCode.INVALID_CREDENTIALS);
-    const verified = { userId: user.id, password: input.password, verifiedHash: user.passwordHash, wrongPassword };
+    const verified = { userId: user.id, password, verifiedHash: user.passwordHash, wrongPassword };
     await withVerifiedPassword(verified, async (tx, lockUser) => {
         // The User may have been disabled or given a new password while theirs was checked. Both end the User's sessions
         // under this lock, so a session started from what was read before it would outlive them.
@@ -67,6 +96,7 @@ export async function login(input: LoginInput, now: string): Promise<{ token: st
                 createdAt: toDbDateTime(now)
             }
         });
+        await clearLoginLimits(tx, { ...locked, id: user.id }, now);
     });
     return { token, expiresAt };
 }

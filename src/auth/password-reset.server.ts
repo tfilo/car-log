@@ -6,6 +6,7 @@ import type { Mailer } from '../mail/mailer.types';
 import type { PasswordResetInput, PasswordResetRequestInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
 import { assertLinkTokenUsable, createLinkToken, longExpiredLinkWhere, type LinkTokenRefusal } from './link-token.server';
+import { clearLoginLimits } from './login-limit.server';
 import { setNewPassword } from './new-password.server';
 import { hashPassword } from './password.server';
 import { assertUserActive } from './session.server';
@@ -106,7 +107,7 @@ async function findUsableResetToken(client: Prisma.TransactionClient, token: str
 
 /**
  * Sets a new password from a reset link, with everything that follows from a new password (`setNewPassword`), which also
- * uses up this link. No session is kept.
+ * uses up this link. No session is kept. It also ends a wait after failed logins, so the User can log in at once.
  */
 export async function resetPassword(input: PasswordResetInput, now: string): Promise<void> {
     // A made-up or used link is refused before the deliberately slow hashing, so it costs the server nothing.
@@ -117,11 +118,13 @@ export async function resetPassword(input: PasswordResetInput, now: string): Pro
     await db.$transaction(async (tx) => {
         // Every use of a link locks the User first, so the check under the lock lets only the first of two simultaneous
         // uses through, and sees a User disabled meanwhile.
-        if (!(await lockUserRow(tx, userId))) {
+        const user = await lockUserRow(tx, userId);
+        if (!user) {
             throw new AuthError(AuthErrorCode.RESET_TOKEN_INVALID);
         }
         await findUsableResetToken(tx, input.token, now);
         await setNewPassword(tx, { userId, passwordHash, now });
+        await clearLoginLimits(tx, { ...user, id: userId }, now);
     });
 }
 
