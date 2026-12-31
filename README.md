@@ -25,8 +25,8 @@ Publishing a GitHub release builds both images and pushes them to one Docker Hub
 
 Whoever holds that token can replace the images the production server runs, so give it only the permissions the workflow needs:
 
-- For a personal account, create a personal access token with the **Read & Write** permission: enough to pull the base images and push the new ones, but not to delete images or manage repositories. Such a token reaches every repository of the account; it cannot be limited to one.
-- For an organization (Docker Team or Business), use an organization access token limited to the `car-log` repository, with the **Image Pull** and **Image Push** scopes, plus read access to public repositories for the base images. `DOCKER_USER` is then the organization's name.
+- For a personal account, create a personal access token with the **Repo Read & Write** permission: enough to pull the base images and push the new ones, but not to delete images or manage repositories. Such a token reaches every repository of the account; it cannot be limited to one.
+- For an organization (Docker Team or Business), use an organization access token limited to the `car-log` repository, with the **Image Pull** and **Image Push** scopes, plus read access to public repositories for the base images. `DOCKER_USER` is then the organization's name. Such a token cannot create the repository, so create `car-log` before the first release.
 - Use the token only for this workflow, and give it an expiration date.
 - The production server only pulls. If the repository is private, log in there with a separate read-only token, never with this one.
 
