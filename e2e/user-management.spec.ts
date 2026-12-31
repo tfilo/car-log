@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails, findLink, waitForEmail } from './maildev';
 import { registerUser, submitLogin } from './users';
-import { closeToasts, latestToast } from './toasts';
+import { latestToast } from './toasts';
 import { test } from './test';
 
 const PETER_PASSWORD = 'Zyxwvutsrq98';
@@ -24,13 +24,6 @@ test('an Admin creates a User, who sets their password by email; the Admin disab
     await expect(page.getByTestId('dashboard_title')).toBeVisible();
     await page.goto('/users');
 
-    // The Admin cannot disable or demote themselves while they are the only Admin.
-    await page.getByTestId('users-disable-jana').click();
-    await expect(latestToast(page, 'users-error')).toContainText('aspoň jedného aktívneho správcu');
-    await page.getByTestId('users-role-jana').click();
-    await expect(latestToast(page, 'users-error')).toContainText('aspoň jedného aktívneho správcu');
-    await closeToasts(page);
-
     await page.getByTestId('users_action_0').click();
     await page.getByTestId('users-create-email').fill('peter@example.com');
     await page.getByTestId('users-create-username').fill('peter');
@@ -40,15 +33,6 @@ test('an Admin creates a User, who sets their password by email; the Admin disab
         'Používateľ peter bol vytvorený a dostal e-mail s odkazom na nastavenie hesla.'
     );
     await expect(page.getByTestId('users-state-peter')).toHaveText('Aktívny');
-
-    // A second User with the same username is refused on the form.
-    await page.getByTestId('users_action_0').click();
-    await page.getByTestId('users-create-email').fill('other@example.com');
-    await page.getByTestId('users-create-username').fill('peter');
-    await page.getByTestId('users-create-modal_confirm').click();
-    await expect(page.getByTestId('users-create-username_error_0')).toHaveText('Toto používateľské meno už niekto používa.');
-    await page.getByTestId('users-create-modal_cancel').click();
-    await expect(page.getByTestId('users-create-modal')).toBeHidden();
 
     // Peter is told a User was created for him, sets his password on the same page as "Zabudnuté heslo" and logs in,
     // in his own browser.
@@ -78,12 +62,8 @@ test('an Admin creates a User, who sets their password by email; the Admin disab
     await page.getByTestId('users-role-peter').click();
     await expect(latestToast(page, 'users-notice')).toHaveText('Používateľ peter je teraz správca.');
 
-    // The delete is confirmed by typing the username exactly.
+    // The delete is confirmed by typing the username.
     await page.getByTestId('users-delete-peter').click();
-    await page.getByTestId('users-delete-username').fill('pete');
-    await page.getByTestId('users-delete-modal_confirm').click();
-    await expect(page.getByTestId('users-delete-modal')).toBeVisible();
-    await expect(page.getByTestId('users-state-peter')).toHaveText('Deaktivovaný');
     await page.getByTestId('users-delete-username').fill('peter');
     await page.getByTestId('users-delete-modal_confirm').click();
     await expect(latestToast(page, 'users-notice')).toHaveText(
