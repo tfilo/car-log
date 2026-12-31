@@ -4,7 +4,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { toResult, type ActionResult } from '../action-result';
 import type { SessionUser } from '../auth/auth.types';
-import { readSessionUser } from '../auth/session-cookie.server';
+import { requireSessionUser } from '../auth/require-session-user.server';
 import { wallClockNow } from '../wall-clock';
 import type { OdometerRecord } from '../odometer/odometer-record';
 import { RefuelingsError, RefuelingsErrorCode, isRefuelingsError } from './refuelings.errors';
@@ -23,12 +23,8 @@ import {
 export type RefuelingsResult<T> = ActionResult<T, RefuelingsErrorCode, OdometerRecord>;
 
 /** The logged-in User who owns the Vehicles. Without a session the request is refused. */
-async function requireOwner(): Promise<SessionUser> {
-    const user = await readSessionUser();
-    if (!user) {
-        throw new RefuelingsError(RefuelingsErrorCode.UNAUTHENTICATED);
-    }
-    return user;
+function requireOwner(): Promise<SessionUser> {
+    return requireSessionUser(() => new RefuelingsError(RefuelingsErrorCode.UNAUTHENTICATED));
 }
 
 /** Runs a Refueling service call, returning a refusal, and the record an odometer refusal names, as a result. */

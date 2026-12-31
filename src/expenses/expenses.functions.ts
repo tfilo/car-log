@@ -4,7 +4,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { toResult, type ActionResult } from '../action-result';
 import type { SessionUser } from '../auth/auth.types';
-import { readSessionUser } from '../auth/session-cookie.server';
+import { requireSessionUser } from '../auth/require-session-user.server';
 import type { OdometerRecord } from '../odometer/odometer-record';
 import { wallClockNow } from '../wall-clock';
 import { ExpensesError, ExpensesErrorCode, isExpensesError } from './expenses.errors';
@@ -15,12 +15,8 @@ import { createExpense, deleteExpense, listExpenses, updateExpense, type Expense
 export type ExpensesResult<T> = ActionResult<T, ExpensesErrorCode, OdometerRecord>;
 
 /** The logged-in User who owns the Vehicles. Without a session the request is refused. */
-async function requireOwner(): Promise<SessionUser> {
-    const user = await readSessionUser();
-    if (!user) {
-        throw new ExpensesError(ExpensesErrorCode.UNAUTHENTICATED);
-    }
-    return user;
+function requireOwner(): Promise<SessionUser> {
+    return requireSessionUser(() => new ExpensesError(ExpensesErrorCode.UNAUTHENTICATED));
 }
 
 /** Runs an Expense service call, returning a refusal, and the record an odometer refusal names, as a result. */

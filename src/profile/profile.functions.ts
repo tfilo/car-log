@@ -5,7 +5,8 @@ import { createServerFn } from '@tanstack/react-start';
 import { toResult, type ActionResult } from '../action-result';
 import { linkTokenSchema } from '../auth/auth.schema';
 import type { SessionUser } from '../auth/auth.types';
-import { getSessionCookie, readSessionUser } from '../auth/session-cookie.server';
+import { requireSessionUser } from '../auth/require-session-user.server';
+import { getSessionCookie } from '../auth/session-cookie.server';
 import { getEnv } from '../config/env.server';
 import { wallClockNow } from '../wall-clock';
 import { getMailer } from '../mail/mailer.server';
@@ -29,12 +30,9 @@ function profileDeps(): ProfileDeps {
 
 /** The logged-in User and their session cookie's token. Without a session the change is refused. */
 async function requireSession(): Promise<{ user: SessionUser; token: string }> {
-    const user = await readSessionUser();
-    const token = getSessionCookie();
-    if (!user || !token) {
-        throw new ProfileError(ProfileErrorCode.UNAUTHENTICATED);
-    }
-    return { user, token };
+    const user = await requireSessionUser(() => new ProfileError(ProfileErrorCode.UNAUTHENTICATED));
+    // The User was found by this cookie, so the request has it.
+    return { user, token: getSessionCookie()! };
 }
 
 export const changePasswordFn = createServerFn({ method: 'POST' })

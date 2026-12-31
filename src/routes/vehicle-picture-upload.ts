@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { toResult } from '../action-result';
-import { readSessionUser } from '../auth/session-cookie.server';
+import { requireSessionUser } from '../auth/require-session-user.server';
 import { uploadResponse } from '../upload';
 import { readPictureUpload } from '../vehicles/vehicle-picture.server';
 import { VehiclesError, VehiclesErrorCode, isVehiclesError } from '../vehicles/vehicles.errors';
@@ -17,10 +17,7 @@ export const Route = createFileRoute('/vehicle-picture-upload')({
         handlers: {
             POST: async ({ request }) => {
                 const result: VehiclesResult<void> = await toResult(isVehiclesError, async () => {
-                    const owner = await readSessionUser();
-                    if (!owner) {
-                        throw new VehiclesError(VehiclesErrorCode.UNAUTHENTICATED);
-                    }
+                    const owner = await requireSessionUser(() => new VehiclesError(VehiclesErrorCode.UNAUTHENTICATED));
                     // The page always sends a valid id, so anything else is a broken request and throws.
                     const { vehicleId } = vehicleIdSchema.parse({ vehicleId: new URL(request.url).searchParams.get('vehicleId') });
                     await setVehiclePicture(owner, vehicleId, await readPictureUpload(request), wallClockNow());
