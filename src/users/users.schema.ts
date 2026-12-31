@@ -24,5 +24,10 @@ export const deleteUserSchema = userIdSchema.extend({
         .max(32, { error: translated('validation.username.tooLong') })
 });
 
+/** Whether what the Admin typed confirms the delete of the User with this username: only exactly that username does. */
+export function confirmsUsername(typed: string, username: string): boolean {
+    return typed === username;
+}
+
 /** What an Admin enters to create a User. */
 export type CreateUserInput = z.infer<typeof createUserSchema>;
