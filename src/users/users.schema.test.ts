@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createUserSchema, deleteUserSchema, userIdSchema, userRoleSchema } from './users.schema';
+import { confirmsUsername, createUserSchema, deleteUserSchema, userIdSchema, userRoleSchema } from './users.schema';
 
 const INVALID_USER_ID = 'Neplatný identifikátor používateľa.';
 const INVALID_ROLE = 'Vyberte rolu Používateľ alebo Správca.';
@@ -130,5 +130,21 @@ describe('deleteUserSchema', () => {
         ['a malformed userId', { userId: 'peter', username: 'peter' }, 'userId', INVALID_USER_ID]
     ])('rejects %s with a clear message on that field', (_, input, field, message) => {
         expect(deleteUserSchema.safeParse(input).error?.issues).toMatchObject([{ path: [field], message }]);
+    });
+});
+
+describe('confirmsUsername', () => {
+    it('accepts the same username', () => {
+        expect(confirmsUsername('peter', 'peter')).toBe(true);
+    });
+
+    it.each([
+        ['a part of the username', 'pete'],
+        ['another username', 'fero'],
+        ['the username in other letter case', 'Peter'],
+        ['the username with surrounding spaces', ' peter '],
+        ['an empty text', '']
+    ])('refuses %s', (_, typed) => {
+        expect(confirmsUsername(typed, 'peter')).toBe(false);
     });
 });

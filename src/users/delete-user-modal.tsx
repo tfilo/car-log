@@ -7,6 +7,7 @@ import { runAction } from '../run-action';
 import { usersErrorKey } from './users-error-key';
 import { UsersErrorCode } from './users.errors';
 import { deleteUserFn } from './users.functions';
+import { confirmsUsername } from './users.schema';
 import type { UserListItem } from './users.server';
 
 /** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
@@ -30,7 +31,9 @@ export function DeleteUserModal({
         defaultValues: { username: '' },
         validators: {
             onChange: ({ value }) =>
-                value.username === user.username ? undefined : { fields: { username: t(usersErrorKey(UsersErrorCode.USERNAME_MISMATCH)) } }
+                confirmsUsername(value.username, user.username)
+                    ? undefined
+                    : { fields: { username: t(usersErrorKey(UsersErrorCode.USERNAME_MISMATCH)) } }
         },
         onSubmit: async ({ value, formApi }) => {
             const result = await runAction(() => deleteUserFn({ data: { userId: user.id, username: value.username } }));

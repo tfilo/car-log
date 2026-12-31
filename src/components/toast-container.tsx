@@ -17,7 +17,6 @@ export function AppToastContainer({ containerId }: Readonly<{ containerId?: stri
             hideProgressBar
             closeButton={({ closeToast }) => (
                 <Button
-                    data-testid='toast-close'
                     variant='transparent'
                     icon={XMarkIcon}
                     showChildren={false}
