@@ -24,6 +24,15 @@ const NOW = '2026-12-08T10:00:00';
 const PASSWORD = 'Abcdefghij12';
 const NEW_PASSWORD = 'Zyxwvutsrq98';
 
+/** Which side of an overlap comes first, for `raceForUser` calls that list the change before the login. */
+const orders = [
+    { order: 'the change comes first', lastFirst: false },
+    { order: 'the login comes first', lastFirst: true }
+];
+
+/** The token of the link in an email. */
+const tokenIn = (variables: object) => new URL((variables as { link: string }).link).searchParams.get('token')!;
+
 describe('login', () => {
     it('starts a session for a username and password, which then identifies the User', async () => {
         const user = await createTestUser('jana', NOW, { password: PASSWORD, role: Role.ADMIN });
@@ -79,11 +88,6 @@ describe('login', () => {
 describe('login at the same moment as a change that logs the User out', () => {
     const logIn = () => login({ identifier: 'jana', password: PASSWORD }, NOW);
 
-    const orders = [
-        { order: 'the change comes first', lastFirst: false },
-        { order: 'the login comes first', lastFirst: true }
-    ];
-
     it.each(orders)('leaves no session when an Admin disables the User and $order', async ({ lastFirst }) => {
         const user = await createTestUser('jana', NOW, { password: PASSWORD });
         const admin = await createTestUser('peter', NOW, { role: Role.ADMIN });
@@ -115,7 +119,7 @@ describe('login at the same moment as a change that logs the User out', () => {
         const mailer = createInMemoryMailer();
         await sendPasswordLink({ mailer, appUrl: 'https://car-log.example.com' }, user.id, 'password-reset', NOW);
         const [email] = mailer.sent;
-        const token = new URL((email.variables as { link: string }).link).searchParams.get('token')!;
+        const token = tokenIn(email.variables);
         const reset = { token, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD };
 
         const [changed, loggedIn] = await raceForUser(user.id, [() => resetPassword(reset, NOW), logIn], { lastFirst });
@@ -132,9 +136,6 @@ describe('login after the Argon2 parameters have changed', () => {
     const NEW_EMAIL = 'jana.nova@example.com';
     const logIn = (password = PASSWORD) => login({ identifier: 'jana', password }, LATER);
     const storedUser = () => db.user.findUniqueOrThrow({ where: { username: 'jana' } });
-
-    /** The token of the link in an email. */
-    const tokenIn = (variables: object) => new URL((variables as { link: string }).link).searchParams.get('token')!;
 
     /** The parameters of every Argon2 hash a refused login computes. */
     async function workOfRefusedLogin(identifier: string) {
@@ -222,23 +223,25 @@ describe('login after the Argon2 parameters have changed', () => {
         expect(hasCurrentParameters((await storedUser()).passwordHash)).toBe(true);
     });
 
-    it.each([
-        { order: 'the change comes first', lastFirst: false },
-        { order: 'the login comes first', lastFirst: true }
-    ])('leaves only the new password working when the User changes it at the same moment and $order', async ({ lastFirst }) => {
-        const user = await createTestUserWithFormerHash('jana', NOW, { password: PASSWORD });
-        const change = { currentPassword: PASSWORD, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD };
+    it.each(orders)(
+        'leaves only the new password working when the User changes it at the same moment and $order',
+        async ({ lastFirst }) => {
+            const user = await createTestUserWithFormerHash('jana', NOW, { password: PASSWORD });
+            const change = { currentPassword: PASSWORD, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD };
 
-        const [changed, loggedIn] = await raceForUser(user.id, [() => changePassword(user, 'own-session', change, LATER), () => logIn()], {
-            lastFirst
-        });
+            const [changed, loggedIn] = await raceForUser(
+                user.id,
+                [() => changePassword(user, 'own-session', change, LATER), () => logIn()],
+                { lastFirst }
+            );
 
-        expect(changed).toMatchObject({ status: 'fulfilled' });
-        expectSucceededOrRefused(loggedIn, AuthErrorCode.INVALID_CREDENTIALS);
-        expect(await db.session.count()).toBe(0);
-        await expect(logIn(NEW_PASSWORD)).resolves.toBeDefined();
-        await expect(logIn(PASSWORD)).rejects.toMatchObject({ code: AuthErrorCode.INVALID_CREDENTIALS });
-    });
+            expect(changed).toMatchObject({ status: 'fulfilled' });
+            expectSucceededOrRefused(loggedIn, AuthErrorCode.INVALID_CREDENTIALS);
+            expect(await db.session.count()).toBe(0);
+            await expect(logIn(NEW_PASSWORD)).resolves.toBeDefined();
+            await expect(logIn(PASSWORD)).rejects.toMatchObject({ code: AuthErrorCode.INVALID_CREDENTIALS });
+        }
+    );
 
     it('does not refuse an email change asked for with the right password while the hash is renewed', async () => {
         const user = await createTestUserWithFormerHash('jana', NOW, { password: PASSWORD });

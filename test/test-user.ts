@@ -42,7 +42,7 @@ export async function createTestUser(username: string, now: string, overrides: T
     });
 }
 
-/** Argon2 parameters no test configures: a hash made with them is one from before the parameters were changed. */
+/** Argon2 parameters that differ from the ones the tests run with, as if those had been changed since. */
 const FORMER_PARAMETERS = { memory: 1024, passes: 1, parallelism: 2 };
 
 /** Creates a User whose password was hashed before the Argon2 parameters were changed to the ones configured now. */

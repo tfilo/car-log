@@ -28,9 +28,8 @@ export function assertUserActive(state: UserState): void {
 /**
  * Checks a username or email and a password, and starts a session for an Active User.
  * Returns the token for the session cookie; only its hash is stored.
- * This is the only moment the app knows the password of an existing User, so a hash made with other Argon2 parameters than
- * the configured ones is replaced here. The password stays the same, so nothing that follows from a new one
- * (`setNewPassword`) happens.
+ * A login is also where a hash made with other Argon2 parameters than the configured ones is replaced. The password stays
+ * the same, so nothing that follows from a new one (`setNewPassword`) happens.
  */
 export async function login(input: LoginInput, now: string): Promise<{ token: string; expiresAt: string }> {
     // username and email are citext, so both matches ignore letter case.

@@ -1,6 +1,6 @@
 import { argon2, randomBytes, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { getEnv } from '../config/env.server';
+import { getEnv, type Env } from '../config/env.server';
 
 const argon2Async = promisify(argon2);
 
@@ -9,13 +9,14 @@ const SALT_BYTES = 16;
 
 // Stored in the PHC string format, e.g. `$argon2id$v=19$m=65536,t=3,p=1$<salt>$<hash>` (base64 without padding),
 // so the parameters (ARGON2_MEMORY, ARGON2_PASSES, ARGON2_PARALLELISM) can be raised later without breaking existing
-// hashes; `login` then replaces a User's hash with one made with the new parameters. The pepper (PASSWORD_PEPPER) is passed as argon2's secret and is never stored.
+// hashes; `login` then replaces a User's hash with one made with the new parameters. The pepper (PASSWORD_PEPPER) is
+// passed as argon2's secret and is never stored.
 const PHC = /^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$/;
 
 const toBase64 = (bytes: Buffer) => bytes.toString('base64').replace(/=+$/, '');
 
 /** The start of a PHC string, up to its salt: the algorithm and its parameters. */
-const phcPrefix = ({ memory, passes, parallelism }: { memory: number; passes: number; parallelism: number }) =>
+const phcPrefix = ({ memory, passes, parallelism }: Omit<Env['passwordHashing'], 'pepper'>) =>
     `$argon2id$v=19$m=${memory},t=${passes},p=${parallelism}$`;
 
 /** Hashes a password with argon2id, a random salt, the pepper and the configured parameters. */
