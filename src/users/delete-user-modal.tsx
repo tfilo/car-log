@@ -2,12 +2,17 @@ import { Notice, useAppForm } from '@tfilo/tope-ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormModal } from '../components/form-modal';
-import { showToast } from '../components/toast';
+import { placeRefusal } from '../form-refusal';
 import { runAction } from '../run-action';
 import { usersErrorKey } from './users-error-key';
 import { UsersErrorCode } from './users.errors';
 import { deleteUserFn } from './users.functions';
 import type { UserListItem } from './users.server';
+
+/** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
+const fieldOfError = {
+    [UsersErrorCode.USERNAME_MISMATCH]: 'username'
+} as const;
 
 /**
  * Permanent delete of a Disabled User. The Admin confirms by typing the User's username; the server checks it again.
@@ -27,10 +32,15 @@ export function DeleteUserModal({
             onChange: ({ value }) =>
                 value.username === user.username ? undefined : { fields: { username: t(usersErrorKey(UsersErrorCode.USERNAME_MISMATCH)) } }
         },
-        onSubmit: async ({ value }) => {
+        onSubmit: async ({ value, formApi }) => {
             const result = await runAction(() => deleteUserFn({ data: { userId: user.id, username: value.username } }));
             if (!result.ok) {
-                showToast('error', t(usersErrorKey(result.error)), { testId: 'users-delete-error', containerId: toastContainerId });
+                placeRefusal(
+                    formApi,
+                    fieldOfError,
+                    { error: result.error, message: t(usersErrorKey(result.error)) },
+                    { testId: 'users-delete-error', containerId: toastContainerId }
+                );
                 return;
             }
             await onDeleted(user);
