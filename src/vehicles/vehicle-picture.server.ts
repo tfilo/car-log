@@ -1,12 +1,13 @@
 // The files of Vehicle profile pictures under UPLOAD_DIR, outside the public folder. Each picture is one WebP file named
 // after its picture id: `<id>.webp`. The configuration sets the most pixels its longer side may have. Only the vehicle
-// services call this module; they check who owns the Vehicle.
+// services store and delete pictures here; they check who owns the Vehicle.
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import decodeHeic from 'heic-decode';
 import sharp, { type Metadata, type SharpOptions } from 'sharp';
 import { getEnv } from '../config/env.server';
+import { readBody } from '../request-body.server';
 import { VehiclesError, VehiclesErrorCode } from './vehicles.errors';
 import { MAX_PICTURE_BYTES, pictureIdSchema, type PictureId } from './vehicles.schema';
 
@@ -81,6 +82,15 @@ async function toWebp({ input, options }: Decoded, limit: number): Promise<Buffe
         // The file looked like a supported picture, but its pixels are broken or cut off.
         throw unsupported();
     }
+}
+
+/** The picture file in an upload's body. Refuses one larger than MAX_PICTURE_BYTES, without reading more of it than that. */
+export async function readPictureUpload(request: Request): Promise<Blob> {
+    const bytes = await readBody(request, MAX_PICTURE_BYTES);
+    if (!bytes) {
+        throw new VehiclesError(VehiclesErrorCode.PICTURE_TOO_LARGE);
+    }
+    return new Blob([bytes]);
 }
 
 /**

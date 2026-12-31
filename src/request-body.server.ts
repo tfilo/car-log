@@ -19,7 +19,7 @@ export async function readBody(request: Request, maxBytes: number): Promise<Buff
         }
         size += value.byteLength;
         if (size > maxBytes) {
-            // Not cancelled: that closes the connection, and the refusal could not be sent. Node discards the rest.
+            // Not cancelled: that could close the connection before the refusal is sent.
             return null;
         }
         chunks.push(value);

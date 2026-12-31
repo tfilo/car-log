@@ -45,27 +45,20 @@ test('a visitor cannot send a large body, and a User can still import a Backup a
     page,
     baseURL
 }) => {
-    // A visitor's request to a server function, over 1 MB, with and without Content-Length.
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
+    // Only the built server shows that the limit is in place and that refusals do not wait for the body, so they are
+    // checked here once. Every other case is in Vitest.
     const loginRequest = page.waitForRequest((request) => request.url().includes('/_serverFn/') && request.method() === 'POST');
     await submitLogin(page, 'jana');
     const serverFn = (await loginRequest).url();
     await expect(page.getByTestId('dashboard_title')).toBeVisible();
-    for (const type of ['application/json', 'multipart/form-data; boundary=x', 'application/x-www-form-urlencoded']) {
-        for (const framing of [{ 'Content-Length': 400 * ONE_MB }, { 'Transfer-Encoding': 'chunked' }]) {
-            const answer = await postUnfinished(serverFn, { ...framing, 'Content-Type': type }, Buffer.alloc(ONE_MB + 1, 'a'));
-            expect(answer.status, `${type} ${JSON.stringify(framing)}`).toBe(413);
-        }
+    for (const framing of [{ 'Content-Length': 400 * ONE_MB }, { 'Transfer-Encoding': 'chunked' }]) {
+        const answer = await postUnfinished(serverFn, { ...framing, 'Content-Type': 'application/json' }, Buffer.alloc(ONE_MB + 1, 'a'));
+        expect(answer.status, JSON.stringify(framing)).toBe(413);
     }
-
-    // An upload without a session, or from another site, is refused while its body is still on its way.
-    const pictureUpload = '/vehicle-picture-upload?vehicleId=0193a5e2-7c1d-7000-8000-000000000000';
-    for (const path of ['/backup-import', pictureUpload]) {
-        const url = `${baseURL}${path}`;
-        const visitor = await postUnfinished(url, { 'Transfer-Encoding': 'chunked' }, Buffer.from('a'));
-        expect(JSON.parse(visitor.text), path).toEqual({ ok: false, error: 'UNAUTHENTICATED' });
-        const otherSite = { 'Transfer-Encoding': 'chunked', 'Sec-Fetch-Site': 'cross-site' };
-        expect((await postUnfinished(url, otherSite, Buffer.from('a'))).status, path).toBe(403);
+    for (const path of ['/backup-import', '/vehicle-picture-upload']) {
+        const answer = await postUnfinished(`${baseURL}${path}`, { 'Transfer-Encoding': 'chunked' }, Buffer.from('a'));
+        expect(JSON.parse(answer.text), path).toEqual({ ok: false, error: 'UNAUTHENTICATED' });
     }
 
     // A Backup of exactly BACKUP_MAX_MB is imported.
@@ -100,11 +93,4 @@ test('a visitor cannot send a large body, and a User can still import a Backup a
         .setInputFiles({ name: 'vehicle.heic', mimeType: 'image/heic', buffer: Buffer.concat([photo, filling]) });
     await page.getByTestId('vehicle-picture-submit').click();
     await expect(latestToast(page, 'vehicle-picture-notice')).toHaveText('Fotografia bola uložená.');
-
-    // One byte more is refused with the code of the message about its size. The page would not send it.
-    const tooLarge = await page.request.post(pictureUpload, {
-        headers: { 'Sec-Fetch-Site': 'same-origin' },
-        data: Buffer.alloc(TEN_MB + 1)
-    });
-    expect(await tooLarge.json()).toEqual({ ok: false, error: 'PICTURE_TOO_LARGE' });
 });

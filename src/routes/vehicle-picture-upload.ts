@@ -1,11 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { toResult } from '../action-result';
 import { readSessionUser } from '../auth/session-cookie.server';
-import { readBody } from '../request-body.server';
 import { uploadResponse } from '../upload';
+import { readPictureUpload } from '../vehicles/vehicle-picture.server';
 import { VehiclesError, VehiclesErrorCode, isVehiclesError } from '../vehicles/vehicles.errors';
 import type { VehiclesResult } from '../vehicles/vehicles.functions';
-import { MAX_PICTURE_BYTES, vehicleIdSchema } from '../vehicles/vehicles.schema';
+import { vehicleIdSchema } from '../vehicles/vehicles.schema';
 import { setVehiclePicture } from '../vehicles/vehicles.server';
 import { wallClockNow } from '../wall-clock';
 
@@ -16,21 +16,14 @@ export const Route = createFileRoute('/vehicle-picture-upload')({
     server: {
         handlers: {
             POST: async ({ request }) => {
-                // The page always sends a valid id, so anything else is a broken request.
-                const params = vehicleIdSchema.safeParse({ vehicleId: new URL(request.url).searchParams.get('vehicleId') });
-                if (!params.success) {
-                    return new Response(null, { status: 400, headers: { 'Cache-Control': 'no-store' } });
-                }
                 const result: VehiclesResult<void> = await toResult(isVehiclesError, async () => {
                     const owner = await readSessionUser();
                     if (!owner) {
                         throw new VehiclesError(VehiclesErrorCode.UNAUTHENTICATED);
                     }
-                    const picture = await readBody(request, MAX_PICTURE_BYTES);
-                    if (!picture) {
-                        throw new VehiclesError(VehiclesErrorCode.PICTURE_TOO_LARGE);
-                    }
-                    await setVehiclePicture(owner, params.data.vehicleId, new Blob([picture]), wallClockNow());
+                    // The page always sends a valid id, so anything else is a broken request and throws.
+                    const { vehicleId } = vehicleIdSchema.parse({ vehicleId: new URL(request.url).searchParams.get('vehicleId') });
+                    await setVehiclePicture(owner, vehicleId, await readPictureUpload(request), wallClockNow());
                 });
                 return uploadResponse(result);
             }
