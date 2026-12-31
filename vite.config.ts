@@ -4,6 +4,7 @@ import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import { nitro } from 'nitro/vite';
 import { defineConfig } from 'vite';
+import { workerSource } from './scripts/worker-source.ts';
 
 export default defineConfig({
     server: {
@@ -16,6 +17,7 @@ export default defineConfig({
         include: ['react/compiler-runtime']
     },
     plugins: [
+        workerSource(),
         tanstackStart(),
         tailwindcss(),
         // Include custom Sharp native builds, which use a computed addon path.

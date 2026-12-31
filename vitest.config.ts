@@ -1,11 +1,13 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
+import { workerSource } from './scripts/worker-source.ts';
 
 // Vitest runs against the `carlog_test` database from compose.yaml (override with TEST_DATABASE_URL).
 const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? 'postgresql://carlog:carlog@localhost:5432/carlog_test';
 
 export default defineConfig({
+    plugins: [workerSource()],
     resolve: {
         tsconfigPaths: true
     },

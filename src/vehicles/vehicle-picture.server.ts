@@ -4,10 +4,10 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import decodeHeic from 'heic-decode';
 import sharp, { type Metadata, type SharpOptions } from 'sharp';
 import { getEnv } from '../config/env.server';
 import { readBody } from '../request-body.server';
+import { UnreadableHeicError, withHeicPixels } from './heic-decoder.server';
 import { VehiclesError, VehiclesErrorCode } from './vehicles.errors';
 import { MAX_PICTURE_BYTES, pictureIdSchema, type PictureId } from './vehicles.schema';
 
@@ -34,11 +34,13 @@ function unsupported(): VehiclesError {
 }
 
 /**
- * Recognises the upload by its content, whatever its name or stated type says. JPEG, PNG and WebP go to sharp as they
- * are. A HEIC photo (HEIF with HEVC) is decoded first, because sharp's prebuilt binaries cannot decode HEVC; the
- * decoder applies its rotation and mirroring and returns bare pixels, so no metadata survives.
+ * Gives `handle` the uploaded picture in a form sharp can read, and returns what it returns. The upload is recognised by
+ * its content, whatever its name or stated type says. JPEG, PNG and WebP go to sharp as they are. A HEIC photo (HEIF
+ * with HEVC) is decoded first, because sharp's prebuilt binaries cannot decode HEVC; the decoder applies its rotation
+ * and mirroring and returns bare pixels, so no metadata survives. The next HEIC photo waits until `handle` is done
+ * (ADR 0003).
  */
-async function decode(upload: Buffer): Promise<Decoded> {
+async function withDecoded<T>(upload: Buffer, handle: (decoded: Decoded) => Promise<T>): Promise<T> {
     let metadata: Metadata;
     try {
         // sharp refuses an empty buffer as soon as it is given one, so this awaits inside the try.
@@ -50,17 +52,16 @@ async function decode(upload: Buffer): Promise<Decoded> {
         throw new VehiclesError(VehiclesErrorCode.PICTURE_TOO_MANY_PIXELS);
     }
     if (metadata.format === 'jpeg' || metadata.format === 'png' || metadata.format === 'webp') {
-        return { input: upload, options: { failOn: 'warning', limitInputPixels: MAX_PIXELS } };
+        return handle({ input: upload, options: { failOn: 'warning', limitInputPixels: MAX_PIXELS } });
     }
     if (metadata.format === 'heif' && metadata.compression === 'hevc') {
-        let heic: Awaited<ReturnType<typeof decodeHeic>>;
         try {
-            heic = await decodeHeic({ buffer: upload });
-        } catch {
-            throw unsupported();
+            return await withHeicPixels(upload, ({ width, height, data }) =>
+                handle({ input: data, options: { raw: { width, height, channels: 4 }, limitInputPixels: MAX_PIXELS } })
+            );
+        } catch (error) {
+            throw error instanceof UnreadableHeicError ? unsupported() : error;
         }
-        const { width, height, data } = heic;
-        return { input: data, options: { raw: { width, height, channels: 4 }, limitInputPixels: MAX_PIXELS } };
     }
     throw unsupported();
 }
@@ -103,7 +104,7 @@ export async function storePicture(upload: Blob): Promise<PictureId> {
     if (upload.size > MAX_PICTURE_BYTES) {
         throw new VehiclesError(VehiclesErrorCode.PICTURE_TOO_LARGE);
     }
-    const webp = await toWebp(await decode(Buffer.from(await upload.arrayBuffer())), getEnv().vehiclePictureSize);
+    const webp = await withDecoded(Buffer.from(await upload.arrayBuffer()), (decoded) => toWebp(decoded, getEnv().vehiclePictureSize));
     const pictureId = pictureIdSchema.parse(randomUUID());
     await mkdir(pictureDir(), { recursive: true });
     try {

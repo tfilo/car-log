@@ -94,6 +94,7 @@
         "lint-staged": "17.7.0",
         "prettier-plugin-tailwindcss": "0.8.1",
         "prisma": "7.10.1",
+        "rolldown": "1.5.0",
         "tailwindcss": "4.3.5",
         "typescript": "6.0.3",
         "typescript-eslint": "8.76.0",
