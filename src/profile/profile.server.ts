@@ -11,6 +11,7 @@ import { setNewPassword } from '../auth/new-password.server';
 import { hashPassword, verifyPassword } from '../auth/password.server';
 import { hashToken } from '../auth/token.server';
 import { lockUserRow } from '../auth/user-lock.server';
+import { withVerifiedPassword, type VerifiedPassword } from '../auth/verified-password.server';
 import { db } from '../db.server';
 import { addHours } from '../calendar-date';
 import { toDbDateTime } from '../date-time.server';
@@ -33,18 +34,19 @@ const EMAIL_TOKEN_ERRORS: Record<LinkTokenRefusal, ProfileErrorCode> = {
 };
 
 /**
- * Throws unless the password is the Active User's current one. Returns the hash it matched, so a change can make sure
+ * Throws unless the password is the Active User's current one. Returns what `withVerifiedPassword` needs to make sure that
  * the password was not changed meanwhile.
  */
-async function assertCurrentPassword(actor: SessionUser, currentPassword: string): Promise<string> {
+async function assertCurrentPassword(actor: SessionUser, currentPassword: string): Promise<VerifiedPassword> {
+    const wrongPassword = () => new ProfileError(ProfileErrorCode.WRONG_PASSWORD);
     const user = await db.user.findUnique({ where: { id: actor.id }, select: { passwordHash: true, state: true } });
     if (user?.state !== UserState.ACTIVE) {
         throw new ProfileError(ProfileErrorCode.UNAUTHENTICATED);
     }
     if (!(await verifyPassword(currentPassword, user.passwordHash))) {
-        throw new ProfileError(ProfileErrorCode.WRONG_PASSWORD);
+        throw wrongPassword();
     }
-    return user.passwordHash;
+    return { userId: actor.id, password: currentPassword, verifiedHash: user.passwordHash, wrongPassword };
 }
 
 /**
@@ -52,15 +54,15 @@ async function assertCurrentPassword(actor: SessionUser, currentPassword: string
  * (`setNewPassword`). The session that made the change stays.
  */
 export async function changePassword(actor: SessionUser, sessionToken: string, input: PasswordChangeInput, now: string): Promise<void> {
-    const currentHash = await assertCurrentPassword(actor, input.currentPassword);
+    const verified = await assertCurrentPassword(actor, input.currentPassword);
     // Hashing runs before the transaction opens, so the transaction stays short.
     const passwordHash = await hashPassword(input.password);
 
-    await db.$transaction(async (tx) => {
-        // Comparing the hash under the lock lets only the first of two simultaneous changes through: the second one's
-        // current password is no longer the User's.
-        const user = await lockUserRow(tx, actor.id);
-        if (user?.state !== UserState.ACTIVE || user.passwordHash !== currentHash) {
+    await withVerifiedPassword(verified, async (tx, lockUser) => {
+        // Only the first of two simultaneous changes gets through: the second one's current password is no longer the
+        // User's under the lock.
+        const user = await lockUser();
+        if (user?.state !== UserState.ACTIVE) {
             throw new ProfileError(ProfileErrorCode.WRONG_PASSWORD);
         }
         await setNewPassword(tx, { userId: actor.id, passwordHash, now, keepSessionToken: sessionToken });
@@ -96,19 +98,16 @@ export async function changeUsername(actor: SessionUser, input: UsernameChangeIn
  */
 export async function requestEmailChange(deps: ProfileDeps, actor: SessionUser, input: EmailChangeInput, now: string): Promise<void> {
     // Checked before the transaction opens, so the deliberately slow hashing does not hold the locks.
-    const currentHash = await assertCurrentPassword(actor, input.currentPassword);
+    const verified = await assertCurrentPassword(actor, input.currentPassword);
     const { tokenHash, link } = createLinkToken(deps.appUrl, '/verify-email');
-    const currentUser = await db.$transaction(async (tx) => {
+    const currentUser = await withVerifiedPassword(verified, async (tx, lockUser) => {
         // The identity lock first, as everywhere else, then the User's row: locked, it cannot be deleted before the
-        // token that points at it is stored.
+        // token that points at it is stored. A change asked for with a password that is no longer the User's is refused
+        // there, so it is not left waiting.
         const taken = await lockAndFindTakenIdentity(tx, { email: input.email }, actor.id);
-        const user = await lockUserRow(tx, actor.id);
+        const user = await lockUser();
         if (user?.state !== UserState.ACTIVE) {
             throw new ProfileError(ProfileErrorCode.UNAUTHENTICATED);
-        }
-        // The password was changed since it was checked: a change asked for with the old one must not be left waiting.
-        if (user.passwordHash !== currentHash) {
-            throw new ProfileError(ProfileErrorCode.WRONG_PASSWORD);
         }
         // Compared exactly: the User may change only the letter case of their own email.
         if (input.email === user.email) {

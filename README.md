@@ -305,7 +305,7 @@ All configuration is read and validated in one place, `src/config/env.server.ts`
 
 > **Email needs an encrypted connection to the mail server.** Port 465 uses TLS from the start; any other port must upgrade with STARTTLS, or the email is not sent. The server's certificate must be valid for `SMTP_HOST`. After upgrading from a version without `SMTP_REQUIRE_TLS`, a mail server without TLS stops receiving email until you set `SMTP_REQUIRE_TLS=false`; do that only on a network you trust, because password links and the SMTP login can then be read on the way.
 
-> **Raising the Argon2 parameters applies to passwords set from then on.** Every stored hash keeps the parameters it was made with, so existing passwords keep working.
+> **Changed Argon2 parameters reach an existing password at its User's next login.** Every stored hash keeps the parameters it was made with, so existing passwords keep working. When a User logs in, a hash made with other parameters is replaced with one made with the current ones; that one login takes longer, and nothing else changes for the User. Until then a refused login for that User takes as long as the old parameters need, while one for an unknown username or email takes as long as the new ones, so the difference can reveal that the User exists. It stays for Users who do not log in or set a new password after the change.
 
 > **Serve the app over HTTPS.** The session cookie is `Secure`, so browsers send it only over HTTPS (and to `http://localhost` during development). Without HTTPS nobody can stay logged in.
 

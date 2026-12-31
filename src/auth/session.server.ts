@@ -5,9 +5,9 @@ import { UserState } from '../generated/prisma/client';
 import type { LoginInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
 import type { SessionUser } from './auth.types';
-import { verifyAgainstDummyHash, verifyPassword } from './password.server';
+import { hasCurrentParameters, hashPassword, verifyAgainstDummyHash, verifyPassword } from './password.server';
 import { generateToken, hashToken } from './token.server';
-import { lockUserRow } from './user-lock.server';
+import { withVerifiedPassword } from './verified-password.server';
 
 /** A session ends this many days after it was last used. */
 export const SESSION_DAYS = 30;
@@ -28,6 +28,9 @@ export function assertUserActive(state: UserState): void {
 /**
  * Checks a username or email and a password, and starts a session for an Active User.
  * Returns the token for the session cookie; only its hash is stored.
+ * This is the only moment the app knows the password of an existing User, so a hash made with other Argon2 parameters than
+ * the configured ones is replaced here. The password stays the same, so nothing that follows from a new one
+ * (`setNewPassword`) happens.
  */
 export async function login(input: LoginInput, now: string): Promise<{ token: string; expiresAt: string }> {
     // username and email are citext, so both matches ignore letter case.
@@ -37,17 +40,25 @@ export async function login(input: LoginInput, now: string): Promise<{ token: st
         throw new AuthError(AuthErrorCode.INVALID_CREDENTIALS);
     }
 
+    // Hashing runs before the transaction opens, so the transaction stays short.
+    const renewedHash = hasCurrentParameters(user.passwordHash) ? null : await hashPassword(input.password);
     const token = generateToken();
     const expiresAt = addDays(now, SESSION_DAYS);
-    await db.$transaction(async (tx) => {
+    const wrongPassword = () => new AuthError(AuthErrorCode.INVALID_CREDENTIALS);
+    const verified = { userId: user.id, password: input.password, verifiedHash: user.passwordHash, wrongPassword };
+    await withVerifiedPassword(verified, async (tx, lockUser) => {
         // The User may have been disabled or given a new password while theirs was checked. Both end the User's sessions
         // under this lock, so a session started from what was read before it would outlive them.
-        const locked = await lockUserRow(tx, user.id);
-        if (locked?.passwordHash !== user.passwordHash) {
-            throw new AuthError(AuthErrorCode.INVALID_CREDENTIALS);
+        const locked = await lockUser();
+        if (!locked) {
+            throw wrongPassword();
         }
         // The User's state is revealed only to someone who knows the password.
         assertUserActive(locked.state);
+        // A login at the same moment may have renewed the hash already.
+        if (renewedHash !== null && !hasCurrentParameters(locked.passwordHash)) {
+            await tx.user.update({ where: { id: user.id }, data: { passwordHash: renewedHash } });
+        }
         await tx.session.create({
             data: {
                 tokenHash: hashToken(token),

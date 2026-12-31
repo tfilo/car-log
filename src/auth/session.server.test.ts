@@ -1,14 +1,24 @@
-import { describe, expect, it } from 'vitest';
+import { argon2 } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
 import { createInMemoryMailer } from '../../test/in-memory-mailer';
 import { expectSucceededOrRefused, raceForUser } from '../../test/race';
-import { createTestUser } from '../../test/test-user';
+import { createTestUser, createTestUserWithFormerHash } from '../../test/test-user';
+import { toDbDateTime } from '../date-time.server';
 import { db } from '../db.server';
 import { Role, UserState } from '../generated/prisma/client';
-import { changePassword } from '../profile/profile.server';
+import { changePassword, checkEmailChangeToken, requestEmailChange } from '../profile/profile.server';
 import { disableUser, enableUser } from '../users/users.server';
 import { AuthErrorCode } from './auth.errors';
-import { resetPassword, sendPasswordLink } from './password-reset.server';
+import { hasCurrentParameters, verifyPassword } from './password.server';
+import { checkPasswordResetToken, resetPassword, sendPasswordLink } from './password-reset.server';
 import { deleteExpiredSessions, login, logout, resolveSession } from './session.server';
+import { hashToken } from './token.server';
+
+// The real argon2, observed: how much work a login does is what its timing depends on.
+vi.mock('node:crypto', async (importOriginal) => {
+    const crypto = await importOriginal<typeof import('node:crypto')>();
+    return { ...crypto, argon2: vi.fn(crypto.argon2) };
+});
 
 const NOW = '2026-12-08T10:00:00';
 const PASSWORD = 'Abcdefghij12';
@@ -113,6 +123,148 @@ describe('login at the same moment as a change that logs the User out', () => {
         expect(changed.status).toBe('fulfilled');
         expectSucceededOrRefused(loggedIn, AuthErrorCode.INVALID_CREDENTIALS);
         expect(await db.session.count()).toBe(0);
+    });
+});
+
+describe('login after the Argon2 parameters have changed', () => {
+    const LATER = '2026-12-08T11:00:00';
+    const APP_URL = 'https://car-log.example.com';
+    const NEW_EMAIL = 'jana.nova@example.com';
+    const logIn = (password = PASSWORD) => login({ identifier: 'jana', password }, LATER);
+    const storedUser = () => db.user.findUniqueOrThrow({ where: { username: 'jana' } });
+
+    /** The token of the link in an email. */
+    const tokenIn = (variables: object) => new URL((variables as { link: string }).link).searchParams.get('token')!;
+
+    /** The parameters of every Argon2 hash a refused login computes. */
+    async function workOfRefusedLogin(identifier: string) {
+        vi.mocked(argon2).mockClear();
+        await expect(login({ identifier, password: 'Abcdefghij13' }, NOW)).rejects.toMatchObject({
+            code: AuthErrorCode.INVALID_CREDENTIALS
+        });
+        return vi
+            .mocked(argon2)
+            .mock.calls.map(([, { memory, passes, parallelism, tagLength }]) => ({ memory, passes, parallelism, tagLength }));
+    }
+
+    it('stores a hash with the current parameters, and the same password still works', async () => {
+        await createTestUserWithFormerHash('jana', NOW, { password: PASSWORD });
+        expect(hasCurrentParameters((await storedUser()).passwordHash)).toBe(false);
+
+        await logIn();
+
+        const { passwordHash } = await storedUser();
+        expect(hasCurrentParameters(passwordHash)).toBe(true);
+        expect(await verifyPassword(PASSWORD, passwordHash)).toBe(true);
+        await expect(logIn()).resolves.toBeDefined();
+    });
+
+    it('keeps the stored hash when it already has the current parameters', async () => {
+        await createTestUser('jana', NOW, { password: PASSWORD });
+        const before = await storedUser();
+        vi.mocked(argon2).mockClear();
+
+        await logIn();
+
+        expect(await storedUser()).toEqual(before);
+        // Only the check of the password: no hash is made in vain.
+        expect(argon2).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['the password is wrong', UserState.ACTIVE, 'Abcdefghij13', AuthErrorCode.INVALID_CREDENTIALS],
+        ['the User is Pending', UserState.PENDING, PASSWORD, AuthErrorCode.USER_PENDING],
+        ['the User is Disabled', UserState.DISABLED, PASSWORD, AuthErrorCode.USER_DISABLED]
+    ])('keeps the stored hash when %s', async (_, state, password, code) => {
+        await createTestUserWithFormerHash('jana', NOW, { state, password: PASSWORD });
+        const before = await storedUser();
+
+        await expect(logIn(password)).rejects.toMatchObject({ code });
+
+        expect(await storedUser()).toEqual(before);
+    });
+
+    it('keeps other sessions, password links, a pending email change and everything else about the User', async () => {
+        const user = await createTestUserWithFormerHash('jana', NOW, { password: PASSWORD });
+        await db.session.create({
+            data: {
+                tokenHash: hashToken('other-session'),
+                userId: user.id,
+                expiresAt: toDbDateTime('2027-01-07T10:00:00'),
+                lastUsedAt: toDbDateTime(NOW),
+                createdAt: toDbDateTime(NOW)
+            }
+        });
+        const mailer = createInMemoryMailer();
+        const deps = { mailer, appUrl: APP_URL };
+        await requestEmailChange(deps, user, { email: NEW_EMAIL, currentPassword: PASSWORD }, NOW);
+        await sendPasswordLink(deps, user.id, 'password-reset', LATER);
+        const before = await storedUser();
+
+        await logIn();
+
+        const after = await storedUser();
+        expect(after.passwordHash).not.toBe(before.passwordHash);
+        expect(after).toEqual({ ...before, passwordHash: after.passwordHash });
+        expect(await resolveSession('other-session', LATER)).not.toBeNull();
+        const emailChange = mailer.sent.find(({ template }) => template === 'email-change-verification')!;
+        await expect(checkEmailChangeToken(tokenIn(emailChange.variables), LATER)).resolves.toEqual({ email: NEW_EMAIL });
+        const passwordLink = mailer.sent.find(({ template }) => template === 'password-reset')!;
+        await expect(checkPasswordResetToken(tokenIn(passwordLink.variables), LATER)).resolves.toEqual({ username: 'jana' });
+    });
+
+    it('lets two simultaneous logins in while the hash is renewed', async () => {
+        const user = await createTestUserWithFormerHash('jana', NOW, { password: PASSWORD });
+        const outcomes = await raceForUser(user.id, [() => logIn(), () => logIn()]);
+
+        expect(outcomes.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled']);
+        expect(await db.session.count()).toBe(2);
+        expect(hasCurrentParameters((await storedUser()).passwordHash)).toBe(true);
+    });
+
+    it.each([
+        { order: 'the change comes first', lastFirst: false },
+        { order: 'the login comes first', lastFirst: true }
+    ])('leaves only the new password working when the User changes it at the same moment and $order', async ({ lastFirst }) => {
+        const user = await createTestUserWithFormerHash('jana', NOW, { password: PASSWORD });
+        const change = { currentPassword: PASSWORD, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD };
+
+        const [changed, loggedIn] = await raceForUser(user.id, [() => changePassword(user, 'own-session', change, LATER), () => logIn()], {
+            lastFirst
+        });
+
+        expect(changed).toMatchObject({ status: 'fulfilled' });
+        expectSucceededOrRefused(loggedIn, AuthErrorCode.INVALID_CREDENTIALS);
+        expect(await db.session.count()).toBe(0);
+        await expect(logIn(NEW_PASSWORD)).resolves.toBeDefined();
+        await expect(logIn(PASSWORD)).rejects.toMatchObject({ code: AuthErrorCode.INVALID_CREDENTIALS });
+    });
+
+    it('does not refuse an email change asked for with the right password while the hash is renewed', async () => {
+        const user = await createTestUserWithFormerHash('jana', NOW, { password: PASSWORD });
+        const mailer = createInMemoryMailer();
+        const requestChange = () =>
+            requestEmailChange({ mailer, appUrl: APP_URL }, user, { email: NEW_EMAIL, currentPassword: PASSWORD }, LATER);
+
+        const outcomes = await raceForUser(user.id, [() => logIn(), requestChange]);
+
+        expect(outcomes.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled']);
+        // Asked for once, though the transaction ran twice: one email to each address and one waiting change.
+        expect(mailer.sent).toHaveLength(2);
+        expect(await db.emailVerificationToken.count()).toBe(1);
+    });
+
+    it('does the same Argon2 work for a wrong password as for an unknown username once the hash is renewed', async () => {
+        await createTestUserWithFormerHash('jana', NOW, { password: PASSWORD });
+        // The first unknown username also makes the dummy hash, once per server start.
+        await workOfRefusedLogin('peter');
+        const workForUnknown = await workOfRefusedLogin('peter');
+        expect(workForUnknown).toHaveLength(1);
+        expect(await workOfRefusedLogin('jana')).not.toEqual(workForUnknown);
+
+        await logIn();
+
+        expect(await workOfRefusedLogin('jana')).toEqual(workForUnknown);
     });
 });
 
