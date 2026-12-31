@@ -41,7 +41,8 @@ services:
         restart: unless-stopped
         environment:
             <<: *database
-            # Set it to true for the first run, so the first User can register and become the Admin.
+            # Whoever registers first becomes the Admin. Set it to true for the first run, but let only yourself through the
+            # reverse proxy until you have registered; README.md "First run" gives the steps.
             REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:?set REGISTRATION_ENABLED}
             APP_URL: ${APP_URL:?set APP_URL}
             SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}

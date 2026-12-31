@@ -116,7 +116,7 @@ The app reads the variables described in [Environment variables](#environment-va
 | `CAR_LOG_MEMORY_LIMIT`  | Most memory the app may use, such as `3g` or `1536m`                              | `2g`                |
 | `CAR_LOG_CPU_LIMIT`     | Most CPUs the app may use, such as `2` or `0.5`; not more than the host has       | `1`                 |
 
-> **Keep `REGISTRATION_ENABLED=true` for the first run.** The first User ever registered becomes the Admin. Register it, then set `REGISTRATION_ENABLED=false` (unless visitors should keep registering on their own) and run `docker compose -f compose.production.yaml up -d` again. The Admin adds other Users from the Používatelia page.
+> **Whoever registers first becomes the Admin.** Do not open the app to the internet before you have registered: follow [First run](#first-run).
 
 ### Reverse proxy and login rate limiting
 
@@ -198,6 +198,43 @@ bantime  = 1h
 
 Tune `rate`, `burst` and `maxretry` to your Users: a person filling in forms stays far below 30 a minute, while a password-guessing script runs into the limit at once and is banned soon after.
 
+### First run
+
+**Whoever registers first becomes the Admin**, without Approval. If the app is already reachable from the internet, that can be a stranger. So register while the reverse proxy lets in only you, and open it to everyone afterwards:
+
+1. Set up the [reverse proxy](#reverse-proxy-and-login-rate-limiting) so that it accepts only your own address. In nginx, add this to the `server` block; it applies to every `location` in it:
+
+    ```nginx
+    # Only until the first Admin exists: your own public address.
+    allow 203.0.113.7;
+    deny  all;
+    ```
+
+    If you also have an IPv6 address, allow it on a second `allow` line. If another proxy or a CDN stands in front of nginx, set the restriction there instead: nginx sees only that proxy's address, and allowing it would let everyone in. Reload nginx, then check from another network, such as a phone on mobile data, that `APP_URL` answers `403 Forbidden`.
+
+    Do not go around the proxy, for example through an SSH tunnel to port `3000`: the verification link in the email leads to `APP_URL`, so your browser must reach the app there.
+
+2. Set `REGISTRATION_ENABLED=true` in `.env` and start the stack with `docker compose -f compose.production.yaml up -d`. Open `APP_URL`, register (enter your email, open the link you are sent, then choose a username and password) and log in. Then check on the Používatelia page that you are the Admin and the only User. If you are not, see [below](#someone-else-registered-first).
+3. Set `REGISTRATION_ENABLED=false`, unless visitors should keep registering on their own, and run `docker compose -f compose.production.yaml up -d` again. You can add other Users from the Používatelia page. With Registration left on, everyone who registers waits for your Approval.
+4. Only now remove the `allow` and `deny` lines and reload nginx.
+
+#### Someone else registered first
+
+You can tell by the login refusing you because your User waits for Approval, by the Používatelia page missing because you are not an Admin, or by an Active User you do not know on that page. An unknown User who is only waiting for Approval registered after you: reject them, and nothing else is needed.
+
+Otherwise do not keep using that database. Stop the app and start again with an empty one. **This deletes every User, Vehicle and picture**, so do it only on a new installation:
+
+1. Restrict the proxy as in step 1 of [First run](#first-run).
+2. Stop the stack and delete its `uploads` volume: `docker compose -f compose.production.yaml down -v`.
+3. Drop the database and create it again, connected to the PostgreSQL server as a user who may do that. With the database and its owner both named `carlog`:
+
+    ```sql
+    DROP DATABASE carlog;
+    CREATE DATABASE carlog OWNER carlog;
+    ```
+
+4. Continue from step 2 of [First run](#first-run). `migrate` creates the tables again.
+
 ## For developers
 
 Development and CI run on Linux and macOS only. Windows is not supported.
@@ -263,7 +300,7 @@ All configuration is read and validated in one place, `src/config/env.server.ts`
 | `ARGON2_PARALLELISM`   | no       | Argon2id lanes of new password hashes. Defaults to `1`                                                                                                                                                                                                                 | `1`                                                                 |
 | `SHADOW_DATABASE_URL`  | no       | Empty database that `db:migration` and `db:check` replay migrations into. Not read by the app. Prisma empties it on every run, so never point it at real data                                                                                                          | `postgresql://carlog:carlog@localhost:5432/carlog_shadow` (default) |
 
-> **Keep `REGISTRATION_ENABLED=true` for the first run.** The first User ever registered becomes the Admin. Once that Admin exists, you can turn Registration off and add other Users from the Používatelia page.
+> **Keep `REGISTRATION_ENABLED=true` until the first User has registered.** Whoever registers first becomes the Admin, so in production follow [First run](#first-run). Once that Admin exists, you can turn Registration off and add other Users from the Používatelia page.
 
 > **Email needs an encrypted connection to the mail server.** Port 465 uses TLS from the start; any other port must upgrade with STARTTLS, or the email is not sent. The server's certificate must be valid for `SMTP_HOST`. After upgrading from a version without `SMTP_REQUIRE_TLS`, a mail server without TLS stops receiving email until you set `SMTP_REQUIRE_TLS=false`; do that only on a network you trust, because password links and the SMTP login can then be read on the way.
 
