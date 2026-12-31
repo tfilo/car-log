@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { getEnv } from '../config/env.server';
-import { hashPassword, verifyPassword } from './password.server';
+import { hasCurrentParameters, hashPassword, verifyPassword } from './password.server';
 
 const PASSWORD = 'correct horse battery staple';
 
@@ -34,6 +34,16 @@ describe('password hashing', () => {
         Object.assign(getEnv().passwordHashing, { memory: original.memory, passes: original.passes, parallelism: original.parallelism });
 
         expect(await verifyPassword(PASSWORD, hash)).toBe(true);
+    });
+
+    it.each([{ memory: 2048 }, { passes: 2 }, { parallelism: 1 }])('tells a hash made before %o was configured', async (changed) => {
+        Object.assign(getEnv().passwordHashing, { memory: 1024, passes: 1, parallelism: 2 });
+        const hash = await hashPassword(PASSWORD);
+        expect(hasCurrentParameters(hash)).toBe(true);
+
+        Object.assign(getEnv().passwordHashing, changed);
+
+        expect(hasCurrentParameters(hash)).toBe(false);
     });
 
     it('rejects the right password once the pepper changes', async () => {

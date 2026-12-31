@@ -1,6 +1,6 @@
 import { argon2, randomBytes, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { getEnv } from '../config/env.server';
+import { getEnv, type Env } from '../config/env.server';
 
 const argon2Async = promisify(argon2);
 
@@ -9,10 +9,15 @@ const SALT_BYTES = 16;
 
 // Stored in the PHC string format, e.g. `$argon2id$v=19$m=65536,t=3,p=1$<salt>$<hash>` (base64 without padding),
 // so the parameters (ARGON2_MEMORY, ARGON2_PASSES, ARGON2_PARALLELISM) can be raised later without breaking existing
-// hashes. The pepper (PASSWORD_PEPPER) is passed as argon2's secret and is never stored.
+// hashes; `login` then replaces a User's hash with one made with the new parameters. The pepper (PASSWORD_PEPPER) is
+// passed as argon2's secret and is never stored.
 const PHC = /^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$/;
 
 const toBase64 = (bytes: Buffer) => bytes.toString('base64').replace(/=+$/, '');
+
+/** The start of a PHC string, up to its salt: the algorithm and its parameters. */
+const phcPrefix = ({ memory, passes, parallelism }: Omit<Env['passwordHashing'], 'pepper'>) =>
+    `$argon2id$v=19$m=${memory},t=${passes},p=${parallelism}$`;
 
 /** Hashes a password with argon2id, a random salt, the pepper and the configured parameters. */
 export async function hashPassword(password: string): Promise<string> {
@@ -27,7 +32,12 @@ export async function hashPassword(password: string): Promise<string> {
         parallelism,
         tagLength: TAG_LENGTH
     });
-    return `$argon2id$v=19$m=${memory},t=${passes},p=${parallelism}$${toBase64(salt)}$${toBase64(hash)}`;
+    return `${phcPrefix({ memory, passes, parallelism })}${toBase64(salt)}$${toBase64(hash)}`;
+}
+
+/** Whether a stored hash was made with the parameters configured now, so hashing its password again would gain nothing. */
+export function hasCurrentParameters(storedHash: string): boolean {
+    return storedHash.startsWith(phcPrefix(getEnv().passwordHashing));
 }
 
 /**

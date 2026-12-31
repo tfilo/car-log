@@ -20,7 +20,7 @@ export type Env = {
     vehiclePictureSize: number;
     /** The largest Backup file the Import reads, in MB. */
     backupMaxMegabytes: number;
-    /** How new password hashes are made. A stored hash keeps the parameters it was made with; the pepper is never stored. */
+    /** How new password hashes are made. A stored hash keeps its parameters until its User logs in; the pepper is never stored. */
     passwordHashing: {
         /** Passed to argon2id as its secret when hashing and verifying. Changing it makes every stored password stop matching. */
         pepper: string;

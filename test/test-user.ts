@@ -1,6 +1,7 @@
 import type { SessionUser } from '../src/auth/auth.types';
 import { hashPassword } from '../src/auth/password.server';
 import { sessionUserSelect } from '../src/auth/session.server';
+import { getEnv } from '../src/config/env.server';
 import { toDbDateTime } from '../src/date-time.server';
 import { db } from '../src/db.server';
 import { Role, UserState } from '../src/generated/prisma/client';
@@ -39,4 +40,23 @@ export async function createTestUser(username: string, now: string, overrides: T
         },
         select: sessionUserSelect
     });
+}
+
+/** Argon2 parameters that differ from the ones the tests run with, as if those had been changed since. */
+const FORMER_PARAMETERS = { memory: 1024, passes: 1, parallelism: 2 };
+
+/** Creates a User whose password was hashed before the Argon2 parameters were changed to the ones configured now. */
+export async function createTestUserWithFormerHash(
+    username: string,
+    now: string,
+    overrides: TestUserOverrides & { password: string }
+): Promise<SessionUser> {
+    const { passwordHashing } = getEnv();
+    const configured = { ...passwordHashing };
+    Object.assign(passwordHashing, FORMER_PARAMETERS);
+    try {
+        return await createTestUser(username, now, overrides);
+    } finally {
+        Object.assign(passwordHashing, configured);
+    }
 }
