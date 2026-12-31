@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { readSessionUser } from '../auth/session-cookie.server';
+import { requireSessionUser } from '../auth/require-session-user.server';
 import { exportBackup } from '../export/export.server';
 import { wallClockNow } from '../wall-clock';
 
@@ -9,10 +9,7 @@ export const Route = createFileRoute('/backup-export')({
     server: {
         handlers: {
             GET: async () => {
-                const user = await readSessionUser();
-                if (!user) {
-                    return new Response(null, { status: 401, headers: { 'Cache-Control': 'no-store' } });
-                }
+                const user = await requireSessionUser(() => new Response(null, { status: 401, headers: { 'Cache-Control': 'no-store' } }));
                 const backup = await exportBackup(user);
                 const date = wallClockNow().slice(0, 10);
                 return new Response(JSON.stringify(backup, null, 2), {

@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { toResult } from '../action-result';
-import { readSessionUser } from '../auth/session-cookie.server';
+import { requireSessionUser } from '../auth/require-session-user.server';
 import { ImportError, ImportErrorCode, isImportError } from '../import/import.errors';
 import { importBackup, readBackup, type ImportResult } from '../import/import.server';
 import { uploadResponse } from '../upload';
@@ -15,10 +15,7 @@ export const Route = createFileRoute('/backup-import')({
                 const result: ImportResult = await toResult(
                     isImportError,
                     async () => {
-                        const user = await readSessionUser();
-                        if (!user) {
-                            throw new ImportError(ImportErrorCode.UNAUTHENTICATED);
-                        }
+                        const user = await requireSessionUser(() => new ImportError(ImportErrorCode.UNAUTHENTICATED));
                         return importBackup(user, await readBackup(request), wallClockNow());
                     },
                     (refusal) => (refusal.issues.length > 0 ? refusal.issues : undefined)

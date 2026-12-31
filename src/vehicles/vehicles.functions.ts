@@ -4,7 +4,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { toResult, type ActionResult } from '../action-result';
 import type { SessionUser } from '../auth/auth.types';
-import { readSessionUser } from '../auth/session-cookie.server';
+import { requireSessionUser } from '../auth/require-session-user.server';
 import { wallClockNow } from '../wall-clock';
 import { VehiclesError, VehiclesErrorCode, isVehiclesError } from './vehicles.errors';
 import { vehicleIdSchema, vehicleSchema, vehicleUpdateSchema } from './vehicles.schema';
@@ -23,12 +23,8 @@ import {
 export type VehiclesResult<T> = ActionResult<T, VehiclesErrorCode>;
 
 /** The logged-in User who owns the Vehicles. Without a session the request is refused. */
-async function requireOwner(): Promise<SessionUser> {
-    const user = await readSessionUser();
-    if (!user) {
-        throw new VehiclesError(VehiclesErrorCode.UNAUTHENTICATED);
-    }
-    return user;
+function requireOwner(): Promise<SessionUser> {
+    return requireSessionUser(() => new VehiclesError(VehiclesErrorCode.UNAUTHENTICATED));
 }
 
 export const listVehiclesFn = createServerFn({ method: 'GET' }).handler((): Promise<VehiclesResult<VehicleListItem[]>> =>

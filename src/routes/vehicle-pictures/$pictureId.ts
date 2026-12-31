@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { readSessionUser } from '../../auth/session-cookie.server';
+import { requireSessionUser } from '../../auth/require-session-user.server';
 import { isVehiclesError } from '../../vehicles/vehicles.errors';
 import { vehiclePictureParamsSchema } from '../../vehicles/vehicles.schema';
 import { readVehiclePicture } from '../../vehicles/vehicles.server';
@@ -19,10 +19,7 @@ export const Route = createFileRoute('/vehicle-pictures/$pictureId')({
                 if (!parsed.success) {
                     return refuse(404);
                 }
-                const user = await readSessionUser();
-                if (!user) {
-                    return refuse(401);
-                }
+                const user = await requireSessionUser(() => refuse(401));
                 try {
                     const picture = await readVehiclePicture(user, parsed.data.pictureId);
                     return new Response(new Uint8Array(picture), {

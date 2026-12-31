@@ -4,7 +4,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { toResult, type ActionResult } from '../action-result';
 import type { SessionUser } from '../auth/auth.types';
-import { readSessionUser } from '../auth/session-cookie.server';
+import { requireSessionUser } from '../auth/require-session-user.server';
 import { vehicleIdSchema } from '../vehicles/vehicles.schema';
 import { wallClockNow } from '../wall-clock';
 import { CategoriesError, CategoriesErrorCode, isCategoriesError } from './categories.errors';
@@ -15,12 +15,8 @@ import { createCategory, deleteCategory, listCategories, updateCategory, type Ca
 export type CategoriesResult<T> = ActionResult<T, CategoriesErrorCode>;
 
 /** The logged-in User who owns the Vehicles. Without a session the request is refused. */
-async function requireOwner(): Promise<SessionUser> {
-    const user = await readSessionUser();
-    if (!user) {
-        throw new CategoriesError(CategoriesErrorCode.UNAUTHENTICATED);
-    }
-    return user;
+function requireOwner(): Promise<SessionUser> {
+    return requireSessionUser(() => new CategoriesError(CategoriesErrorCode.UNAUTHENTICATED));
 }
 
 export const listCategoriesFn = createServerFn({ method: 'GET' })
