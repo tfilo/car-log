@@ -1,25 +1,15 @@
-import { expect, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails } from './maildev';
 import { registerUser, submitLogin } from './users';
 import { latestToast } from './toasts';
 import { test } from './test';
+import { addDieselVehicle } from './vehicles';
 
 test.beforeEach(async () => {
     await resetDatabase();
     await clearEmails();
 });
-
-/** Adds a Škoda Octavia that runs on Diesel, from the Vehicles page. */
-async function addDieselVehicle(page: Page) {
-    await page.getByTestId('vehicles_action_0').click();
-    await page.getByTestId('vehicle-manufacturer').fill('Škoda');
-    await page.getByTestId('vehicle-model').fill('Octavia');
-    await page.getByTestId('vehicle-fuels').click();
-    await page.getByTestId('vehicle-fuels_option_DIESEL_btn').click();
-    await page.getByTestId('vehicle-submit').click();
-    await expect(page.getByTestId('vehicles-grid')).toBeVisible();
-}
 
 test('a User adds a Refueling, sees its Unit price while typing, and finds it in the list', async ({ page, baseURL }) => {
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });

@@ -4,6 +4,7 @@ import { clearEmails } from './maildev';
 import { registerUser, submitLogin } from './users';
 import { latestToast } from './toasts';
 import { test } from './test';
+import { addDieselVehicle } from './vehicles';
 
 test.beforeEach(async () => {
     await resetDatabase();
@@ -14,13 +15,7 @@ test('a User creates a Category on the Vehicle, adds an Expense in it, and finds
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await submitLogin(page, 'jana');
     await page.getByTestId('header_menu_item_4').click();
-    await page.getByTestId('vehicles_action_0').click();
-    await page.getByTestId('vehicle-manufacturer').fill('Škoda');
-    await page.getByTestId('vehicle-model').fill('Octavia');
-    await page.getByTestId('vehicle-fuels').click();
-    await page.getByTestId('vehicle-fuels_option_DIESEL_btn').click();
-    await page.getByTestId('vehicle-submit').click();
-    await expect(page.getByTestId('vehicles-grid')).toBeVisible();
+    await addDieselVehicle(page);
 
     // A new Vehicle has no Categories, so Výdavky sends the User to the Vehicle's edit page to add one.
     await expect(page.getByTestId('header_menu_item_2')).toHaveAccessibleName('Výdavky');

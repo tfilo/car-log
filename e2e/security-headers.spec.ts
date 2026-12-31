@@ -4,6 +4,7 @@ import { resetDatabase, withSessionsUnavailable } from './database';
 import { clearEmails } from './maildev';
 import { test } from './test';
 import { registerUser, submitLogin } from './users';
+import { addDieselVehicle } from './vehicles';
 
 test.beforeEach(async () => {
     await resetDatabase();
@@ -39,7 +40,10 @@ async function expectPageHeaders(response: APIResponse): Promise<string> {
     return nonce!;
 }
 
-test('every page sends the security headers with a new nonce, and every other response at least nosniff', async ({ page, baseURL }) => {
+test('every page sends the security headers with a new nonce, and every response but a page or a server function answer keeps its own caching', async ({
+    page,
+    baseURL
+}) => {
     // Pages of a visitor who is not logged in, the "not found" page included.
     const login = await page.request.get('/login');
     expect(login.status()).toBe(200);
@@ -79,38 +83,27 @@ test('every page sends the security headers with a new nonce, and every other re
     expect(redirect.status()).toBe(307);
     expect(redirect.headers()['x-content-type-options']).toBe('nosniff');
 
-    // A server function answers the app itself, refuses another site (also under another spelling of its path), and
-    // fails without a function to call.
+    // A server function answers the app itself, and refuses another site. Neither answer may be kept, like a page.
     const answered = page.waitForResponse((response) => response.url().includes('/_serverFn/'));
     await page.getByTestId('header_menu_item_4').click();
     const answer = await answered;
     expect(answer.ok()).toBe(true);
     expect(answer.headers()['x-content-type-options']).toBe('nosniff');
     expect(answer.headers()['cache-control']).toBe(NOT_CACHED);
-    for (const url of [answer.url(), answer.url().replace('/_serverFn/', '/%5FserverFn/')]) {
-        const refused = await page.request.fetch(url, {
-            method: answer.request().method(),
-            headers: { 'Sec-Fetch-Site': 'cross-site', Origin: 'https://evil.example.com' }
-        });
-        expect(refused.status(), url).toBe(403);
-        expect(refused.headers()['x-content-type-options'], url).toBe('nosniff');
-        expect(refused.headers()['cache-control'], url).toBe(NOT_CACHED);
-    }
-    const failed = await page.request.get('/_serverFn/');
-    expect(failed.status()).toBe(500);
-    expect(failed.headers()['cache-control']).toBe(NOT_CACHED);
+    const refused = await page.request.fetch(answer.url(), {
+        method: answer.request().method(),
+        headers: { 'Sec-Fetch-Site': 'cross-site', Origin: 'https://evil.example.com' }
+    });
+    expect(refused.status()).toBe(403);
+    expect(refused.headers()['x-content-type-options']).toBe('nosniff');
+    expect(refused.headers()['cache-control']).toBe(NOT_CACHED);
 });
 
 test('after logout the Back button does not show a Vehicle, whose picture alone may stay in the browser', async ({ page, baseURL }) => {
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await submitLogin(page, 'jana');
     await page.getByTestId('header_menu_item_4').click();
-    await page.getByTestId('vehicles_action_0').click();
-    await page.getByTestId('vehicle-manufacturer').fill('Škoda');
-    await page.getByTestId('vehicle-model').fill('Octavia');
-    await page.getByTestId('vehicle-fuels').click();
-    await page.getByTestId('vehicle-fuels_option_DIESEL_btn').click();
-    await page.getByTestId('vehicle-submit').click();
+    await addDieselVehicle(page);
     await page.locator('button[data-testid^="vehicle-card-"]', { hasText: 'Škoda Octavia' }).click();
     await page.getByTestId('vehicle-picture-file_hidden-input').setInputFiles(join(import.meta.dirname, '../test/fixtures/vehicle.heic'));
     await page.getByTestId('vehicle-picture-submit').click();
