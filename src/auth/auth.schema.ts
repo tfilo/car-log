@@ -3,6 +3,9 @@
 import { z } from 'zod';
 import { translated } from '../validation';
 
+/** The message for a whole input that is missing or not an object. Only a forged request sends one. */
+const inputError = { error: translated('validation.input.invalid') };
+
 /** An email address, trimmed of surrounding spaces. Uniqueness ignores letter case (citext). */
 export const emailSchema = z
     .string({ error: translated('validation.required') })
@@ -27,13 +30,15 @@ export const passwordSchema = z
     .regex(/[0-9]/, { error: translated('validation.password.digit') });
 
 /** Step 1 of Registration: the email to verify. */
-export const registrationStartSchema = z.object({ email: emailSchema });
+export const registrationStartSchema = z.object({ email: emailSchema }, inputError);
+
+const tokenError = { error: translated('validation.token.invalid') };
 
 /** The token from an emailed link: a verification link or a password reset link. */
-export const linkTokenSchema = z.object({ token: z.string().min(1).max(200) });
+export const linkTokenSchema = z.object({ token: z.string(tokenError).min(1, tokenError).max(200, tokenError) }, inputError);
 
 /** A new password that follows the password rules, typed twice. */
-const newPasswordShape = { password: passwordSchema, passwordConfirmation: z.string() };
+const newPasswordShape = { password: passwordSchema, passwordConfirmation: z.string({ error: translated('validation.required') }) };
 
 /** Adds the check that the password was typed the same way twice. */
 const withMatchingPasswords = <T extends z.ZodType<{ password: string; passwordConfirmation: string }>>(schema: T) =>
@@ -47,25 +52,28 @@ export const registrationCompleteSchema = withMatchingPasswords(linkTokenSchema.
 
 /** A username or an email, as typed on the login and "Zabudnuté heslo" forms. */
 const identifierSchema = z
-    .string()
+    .string({ error: translated('validation.required') })
     .trim()
     .min(1, { error: translated('validation.required') })
     .max(254, { error: translated('validation.identifier.tooLong') });
 
 /** "Zabudnuté heslo": the username or email of the User who wants a reset link. */
-export const passwordResetRequestSchema = z.object({ identifier: identifierSchema });
+export const passwordResetRequestSchema = z.object({ identifier: identifierSchema }, inputError);
 
 /** Setting a new password from a reset link. */
 export const passwordResetSchema = withMatchingPasswords(linkTokenSchema.extend(newPasswordShape));
 
 /** Login with a username or an email. The password is not checked against the rules, only against the stored hash. */
-export const loginSchema = z.object({
-    identifier: identifierSchema,
-    password: z
-        .string()
-        .min(1, { error: translated('validation.required') })
-        .max(128, { error: translated('validation.password.tooLong') })
-});
+export const loginSchema = z.object(
+    {
+        identifier: identifierSchema,
+        password: z
+            .string({ error: translated('validation.required') })
+            .min(1, { error: translated('validation.required') })
+            .max(128, { error: translated('validation.password.tooLong') })
+    },
+    inputError
+);
 
 export type RegistrationStartInput = z.infer<typeof registrationStartSchema>;
 export type RegistrationCompleteInput = z.infer<typeof registrationCompleteSchema>;
