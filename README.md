@@ -132,7 +132,7 @@ The app limits the size of request bodies itself. It counts the bytes as they ar
 
 Give the proxy matching limits, as the example below does: 1 MB everywhere, and a little over 10 MB for the two uploads only. Raise the uploads' limit when you raise `BACKUP_MAX_MB`.
 
-The app does no rate limiting of its own. The proxy limits how often one address may send forms (login, Registration, "Zabudnuté heslo"), and fail2ban bans addresses that keep hitting that limit. Every form is a `POST` to `/_serverFn/…` (the function ids change with every build) or to one of the two upload paths, so the limit applies to `POST` requests under those paths. An nginx example:
+The app itself slows down repeated failed logins to one User, whatever addresses they come from; see [Failed logins](#failed-logins). It has no limit per address. That is the proxy's job: it limits how often one address may send forms (login, Registration, "Zabudnuté heslo"), and fail2ban bans addresses that keep hitting that limit. Every form is a `POST` to `/_serverFn/…` (the function ids change with every build) or to one of the two upload paths, so the limit applies to `POST` requests under those paths. An nginx example:
 
 ```nginx
 # In the http block: one bucket per client address, for POST requests only.
@@ -198,6 +198,21 @@ bantime  = 1h
 ```
 
 Tune `rate`, `burst` and `maxretry` to your Users: a person filling in forms stays far below 30 a minute, while a password-guessing script runs into the limit at once and is banned soon after.
+
+#### Failed logins
+
+The proxy's limit does not stop someone who guesses one User's password from many addresses, so the app counts failed logins itself, in the database:
+
+- After 10 failed logins within 15 minutes, it refuses every login for 1 minute, even one with the right password. The first failure after a wait starts one twice as long, up to 15 minutes. Attempts during a wait do not make it longer.
+- A successful login or a password reset clears the count. "Zabudnuté heslo" works during a wait, so a User who is being attacked can always get in that way. Otherwise the count ends 15 minutes after the last failure, or 15 minutes after the last wait.
+- A User's username and email share one count, in any letter case. A username or email that no User has is counted and refused the same way, so a refusal does not tell whether a User exists.
+- The login page says "try again later" only to someone who used up the attempts of the very username or email they typed. When the wait was caused through the User's other one, or partly through each, even the right password is refused as a wrong one. Anything else would tell an attacker which email belongs to which username. **So a User who is sure of their password but refused should wait 15 minutes or use "Zabudnuté heslo".**
+- What cannot be hidden is that a count starts again early: whoever is guessing at that moment can tell that the User exists and has just logged in or reset their password.
+- Anyone who knows a username or an email can cause these waits for its User. That is the price of the limit, and why a wait is never longer than 15 minutes.
+
+The counts of made-up usernames and emails take at most about 130 MB of the database, and the hourly [cleanup](#cleanup-of-unusable-data) deletes those that ended.
+
+Each time a wait starts, the app logs `Too many failed logins for the User <username>: refusing more for <n> min`, or `… for a username or email that no User has: …`, without what was typed, because people sometimes type a password there.
 
 ### First run
 
@@ -313,7 +328,7 @@ All configuration is read and validated in one place, `src/config/env.server.ts`
 
 ### Cleanup of unusable data
 
-The app's server deletes data that can no longer be used: expired sessions, and email verification links (for Registration and email changes) and password links (for "Zabudnuté heslo" and created Users) 7 days after they expire, used or not. Until then, opening such a link still says it was used or has expired; to keep links longer or shorter, change `EXPIRED_LINK_KEPT_DAYS` in `src/auth/link-token.server.ts`.
+The app's server deletes data that can no longer be used: expired sessions, and email verification links (for Registration and email changes) and password links (for "Zabudnuté heslo" and created Users) 7 days after they expire, used or not. Until then, opening such a link still says it was used or has expired; to keep links longer or shorter, change `EXPIRED_LINK_KEPT_DAYS` in `src/auth/link-token.server.ts`. It also deletes the counts of [failed logins](#failed-logins) that ended.
 
 The cleanup runs once when the server starts and then every hour, from the Nitro plugin `src/nitro/cleanup.server.ts`, so production needs no separate job or manual step. To change how often it runs, change `CLEANUP_INTERVAL_MS` there. Each run deletes only rows that can no longer be used, so runs from several app instances at the same time are safe.
 

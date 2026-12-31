@@ -101,6 +101,15 @@ export function daysBetween(from: string, to: string): number {
     return dayNumber(end.year, end.month, end.day) - dayNumber(start.year, start.month, start.day);
 }
 
+/** The wall-clock date and time `minutes` later, or earlier when `minutes` is negative. Daylight saving is ignored (ADR-0001). */
+export function addMinutes(value: string, minutes: number): string {
+    const { year, month, day, time } = splitDateTime(value);
+    const total = Number(time.slice(3, 5)) + minutes;
+    const minute = ((total % 60) + 60) % 60;
+    const withMinute = `${time.slice(0, 3)}${String(minute).padStart(2, '0')}${time.slice(5)}`;
+    return addHours(joinDateTime(year, month, day, withMinute), Math.floor(total / 60));
+}
+
 /** The wall-clock date and time `hours` later, or earlier when `hours` is negative. Daylight saving is ignored (ADR-0001). */
 export function addHours(value: string, hours: number): string {
     const { year, month, day, time } = splitDateTime(value);
