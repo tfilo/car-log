@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { importFileInputSchema, importRequestSchema, megabytesToBytes } from './import.schema';
+import { importFileInputSchema, megabytesToBytes } from './import.schema';
 
 /** The message of the first problem `schema` finds in `value`, or undefined when it accepts it. */
 function messageOf(
@@ -28,18 +28,5 @@ describe('importFileInputSchema', () => {
 
     it.each([null, undefined, 'export.json'])('refuses %j instead of a file', (value) => {
         expect(messageOf(schema, value)).toBe('Vyberte súbor.');
-    });
-});
-
-describe('importRequestSchema', () => {
-    it('accepts text; its length is checked against the configured limit by the Import', () => {
-        expect(importRequestSchema.safeParse({ content: '{}' }).success).toBe(true);
-    });
-
-    it.each([
-        ['no text', {}],
-        ['a value that is not text', { content: 42 }]
-    ])('refuses %s', (_, value) => {
-        expect(importRequestSchema.safeParse(value).success).toBe(false);
     });
 });

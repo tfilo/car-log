@@ -55,9 +55,19 @@ The app reads the variables described in [Environment variables](#environment-va
 
 ### Reverse proxy and login rate limiting
 
-Put the app behind a reverse proxy that terminates HTTPS: the session cookie is `Secure`, so without HTTPS nobody can stay logged in. Set `APP_URL` to the public `https://` address. The proxy must accept request bodies of at least 16 MB, because a vehicle picture or an import file may be up to 10 MB; raise it when you raise `BACKUP_MAX_MB`.
+Put the app behind a reverse proxy that terminates HTTPS: the session cookie is `Secure`, so without HTTPS nobody can stay logged in. Set `APP_URL` to the public `https://` address.
 
-The app does no rate limiting of its own. The proxy limits how often one address may send forms (login, Registration, "Zabudnuté heslo"), and fail2ban bans addresses that keep hitting that limit. Every form is a `POST` to `/_serverFn/…` (the function ids change with every build), so the limit applies to `POST` requests under that path. An nginx example:
+The app limits the size of request bodies itself. It counts the bytes as they arrive, so a request without `Content-Length` is limited too:
+
+| Request                                        | Largest body                                | Without a session         |
+| ---------------------------------------------- | ------------------------------------------- | ------------------------- |
+| `POST /backup-import` (an import)              | `BACKUP_MAX_MB`, 10 MB unless set otherwise | refused before it is read |
+| `POST /vehicle-picture-upload` (a picture)     | 10 MB                                       | refused before it is read |
+| Anything else, such as a form (`/_serverFn/…`) | 1 MB, refused with `413`                    | the same limit            |
+
+Give the proxy matching limits, as the example below does: 1 MB everywhere, and a little over 10 MB for the two uploads only. Raise the uploads' limit when you raise `BACKUP_MAX_MB`.
+
+The app does no rate limiting of its own. The proxy limits how often one address may send forms (login, Registration, "Zabudnuté heslo"), and fail2ban bans addresses that keep hitting that limit. Every form is a `POST` to `/_serverFn/…` (the function ids change with every build) or to one of the two upload paths, so the limit applies to `POST` requests under those paths. An nginx example:
 
 ```nginx
 # In the http block: one bucket per client address, for POST requests only.
@@ -71,11 +81,20 @@ server {
     listen 443 ssl;
     server_name car-log.example.com;
     # ssl_certificate and ssl_certificate_key here
-    client_max_body_size 16m;
+    client_max_body_size 1m;
     # Browsers then use only HTTPS for this host, for a year. The app sends its other security headers itself.
     add_header Strict-Transport-Security "max-age=31536000" always;
 
     location /_serverFn/ {
+        limit_req zone=forms burst=20 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:3000;
+        include proxy_params;
+    }
+
+    # The uploads: a vehicle picture of up to 10 MB, and an import of up to BACKUP_MAX_MB.
+    location ~ ^/(backup-import|vehicle-picture-upload)$ {
+        client_max_body_size 11m;
         limit_req zone=forms burst=20 nodelay;
         limit_req_status 429;
         proxy_pass http://127.0.0.1:3000;
@@ -172,7 +191,7 @@ All configuration is read and validated in one place, `src/config/env.server.ts`
 | `SMTP_FROM`            | yes      | Sender of all emails. Quote it in `.env` when it contains spaces or `<>`                                                                                                                                                                                               | `"Denník vozidla <noreply@example.com>"`                            |
 | `UPLOAD_DIR`           | yes      | Directory for uploaded vehicle pictures, outside the public folder                                                                                                                                                                                                     | `/data/uploads`                                                     |
 | `VEHICLE_PICTURE_SIZE` | no       | Most pixels the longer side of a vehicle picture may have. Defaults to `800`. A change applies to pictures uploaded from then on                                                                                                                                       | `800`                                                               |
-| `BACKUP_MAX_MB`        | no       | Largest backup file the import reads, in MB, from 1 to 500. Defaults to `10`. The reverse proxy must accept request bodies a few MB larger                                                                                                                             | `10`                                                                |
+| `BACKUP_MAX_MB`        | no       | Largest backup file the import reads, in MB, from 1 to 500. Defaults to `10`. The reverse proxy must accept a slightly larger body on `/backup-import`                                                                                                                 | `10`                                                                |
 | `PASSWORD_PEPPER`      | yes      | Secret, at least 32 characters, mixed into every password hash and never stored in the database. Generate it with `openssl rand -base64 32`. Changing or losing it makes every stored password stop matching, so keep it, and back it up, for the life of the database | `dGhpcyBpcyBub3QgYSByZWFsIHBlcHBlciwgbWFrZSBvbmU=`                  |
 | `ARGON2_MEMORY`        | no       | Argon2id memory cost of new password hashes, in KiB. Defaults to `65536` (64 MiB). At least 8 for each lane of `ARGON2_PARALLELISM`                                                                                                                                    | `65536`                                                             |
 | `ARGON2_PASSES`        | no       | Argon2id passes of new password hashes. Defaults to `3`                                                                                                                                                                                                                | `3`                                                                 |

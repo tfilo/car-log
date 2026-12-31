@@ -11,10 +11,12 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as BackupExportRouteImport } from './routes/backup-export'
+import { Route as BackupImportRouteImport } from './routes/backup-import'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HealthRouteImport } from './routes/health'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as VehiclePictureUploadRouteImport } from './routes/vehicle-picture-upload'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticated/expenses'
@@ -38,6 +40,11 @@ const BackupExportRoute = BackupExportRouteImport.update({
   path: '/backup-export',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BackupImportRoute = BackupImportRouteImport.update({
+  id: '/backup-import',
+  path: '/backup-import',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
@@ -56,6 +63,11 @@ const LoginRoute = LoginRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VehiclePictureUploadRoute = VehiclePictureUploadRouteImport.update({
+  id: '/vehicle-picture-upload',
+  path: '/vehicle-picture-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VerifyEmailRoute = VerifyEmailRouteImport.update({
@@ -131,10 +143,12 @@ const AuthenticatedVehiclesNewRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/backup-export': typeof BackupExportRoute
+  '/backup-import': typeof BackupImportRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/health': typeof HealthRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/vehicle-picture-upload': typeof VehiclePictureUploadRoute
   '/verify-email': typeof VerifyEmailRoute
   '/expenses': typeof AuthenticatedExpensesRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -150,10 +164,12 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/backup-export': typeof BackupExportRoute
+  '/backup-import': typeof BackupImportRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/health': typeof HealthRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/vehicle-picture-upload': typeof VehiclePictureUploadRoute
   '/verify-email': typeof VerifyEmailRoute
   '/expenses': typeof AuthenticatedExpensesRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -172,10 +188,12 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/backup-export': typeof BackupExportRoute
+  '/backup-import': typeof BackupImportRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/health': typeof HealthRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/vehicle-picture-upload': typeof VehiclePictureUploadRoute
   '/verify-email': typeof VerifyEmailRoute
   '/_authenticated/expenses': typeof AuthenticatedExpensesRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
@@ -195,10 +213,12 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/backup-export'
+    | '/backup-import'
     | '/forgot-password'
     | '/health'
     | '/login'
     | '/reset-password'
+    | '/vehicle-picture-upload'
     | '/verify-email'
     | '/expenses'
     | '/profile'
@@ -214,10 +234,12 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/backup-export'
+    | '/backup-import'
     | '/forgot-password'
     | '/health'
     | '/login'
     | '/reset-password'
+    | '/vehicle-picture-upload'
     | '/verify-email'
     | '/expenses'
     | '/profile'
@@ -235,10 +257,12 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_authenticated'
     | '/backup-export'
+    | '/backup-import'
     | '/forgot-password'
     | '/health'
     | '/login'
     | '/reset-password'
+    | '/vehicle-picture-upload'
     | '/verify-email'
     | '/_authenticated/expenses'
     | '/_authenticated/profile'
@@ -257,10 +281,12 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   BackupExportRoute: typeof BackupExportRoute
+  BackupImportRoute: typeof BackupImportRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HealthRoute: typeof HealthRoute
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  VehiclePictureUploadRoute: typeof VehiclePictureUploadRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   RegisterVerifyRoute: typeof RegisterVerifyRoute
   VehiclePicturesPictureIdRoute: typeof VehiclePicturesPictureIdRoute
@@ -281,6 +307,13 @@ declare module '@tanstack/react-router' {
       path: '/backup-export'
       fullPath: '/backup-export'
       preLoaderRoute: typeof BackupExportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/backup-import': {
+      id: '/backup-import'
+      path: '/backup-import'
+      fullPath: '/backup-import'
+      preLoaderRoute: typeof BackupImportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -309,6 +342,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vehicle-picture-upload': {
+      id: '/vehicle-picture-upload'
+      path: '/vehicle-picture-upload'
+      fullPath: '/vehicle-picture-upload'
+      preLoaderRoute: typeof VehiclePictureUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/verify-email': {
@@ -436,10 +476,12 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   BackupExportRoute: BackupExportRoute,
+  BackupImportRoute: BackupImportRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   HealthRoute: HealthRoute,
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  VehiclePictureUploadRoute: VehiclePictureUploadRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   RegisterVerifyRoute: RegisterVerifyRoute,
   VehiclePicturesPictureIdRoute: VehiclePicturesPictureIdRoute,

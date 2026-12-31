@@ -1,3 +1,4 @@
+import type { ActionResult } from '../action-result';
 import type { SessionUser } from '../auth/auth.types';
 import { getEnv } from '../config/env.server';
 import { db } from '../db.server';
@@ -5,6 +6,7 @@ import { toDbDate, toDbDateTime } from '../date-time.server';
 import type { Prisma } from '../generated/prisma/client';
 import { i18n } from '../i18n';
 import { refuelingData } from '../refuelings/refuelings.server';
+import { readBody } from '../request-body.server';
 import { deletePictures, storePicture } from '../vehicles/vehicle-picture.server';
 import { vehiclesErrorKey } from '../vehicles/vehicles-error-key';
 import { isVehiclesError } from '../vehicles/vehicles.errors';
@@ -15,6 +17,9 @@ import { megabytesToBytes, type ImportVehicle } from './import.schema';
 
 /** How much an Import added. */
 export type ImportSummary = { vehicles: number; refuelings: number; expenses: number };
+
+/** The outcome of an Import: what it added, or why it was refused, with every problem of a refused file. */
+export type ImportResult = ActionResult<ImportSummary, ImportErrorCode, ImportIssue[]>;
 
 /** Adds one Vehicle of the file, with its picture, Fuels, Categories, Refuelings and Expenses, to the User's Vehicles. */
 async function addVehicle(
@@ -87,18 +92,25 @@ async function storePictures(vehicles: ImportVehicle[]): Promise<(PictureId | nu
     return pictureIds;
 }
 
+/** The text of the Backup in an upload's body. Refuses one larger than `BACKUP_MAX_MB`, without reading more of it than that. */
+export async function readBackup(request: Request): Promise<string> {
+    const { backupMaxMegabytes } = getEnv();
+    const bytes = await readBody(request, megabytesToBytes(backupMaxMegabytes));
+    if (!bytes) {
+        throw new ImportError(ImportErrorCode.INVALID_FILE, [
+            { vehicle: null, record: null, field: null, message: i18n.t('import.validation.fileTooLarge', { max: backupMaxMegabytes }) }
+        ]);
+    }
+    // Not `toString`, which would keep a byte order mark.
+    return new TextDecoder().decode(bytes);
+}
+
 /**
  * Imports the text of a Backup as new Vehicles of the User; existing Vehicles are never changed. The whole file is
  * checked first, its pictures are stored, and the rest is written in one transaction: when anything is wrong, nothing
  * is kept and the refusal lists every problem.
  */
 export async function importBackup(actor: SessionUser, content: string, now: string): Promise<ImportSummary> {
-    const { backupMaxMegabytes } = getEnv();
-    if (content.length > megabytesToBytes(backupMaxMegabytes)) {
-        throw new ImportError(ImportErrorCode.INVALID_FILE, [
-            { vehicle: null, record: null, field: null, message: i18n.t('import.validation.fileTooLarge', { max: backupMaxMegabytes }) }
-        ]);
-    }
     const check = checkImportFile(content);
     if (!check.ok) {
         throw new ImportError(ImportErrorCode.INVALID_FILE, check.issues);

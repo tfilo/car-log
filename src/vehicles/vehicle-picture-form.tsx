@@ -6,10 +6,11 @@ import { useTranslation } from 'react-i18next';
 import { showOutcome } from '../components/toast';
 import { placeRefusal } from '../form-refusal';
 import { runAction } from '../run-action';
+import { postUpload, UploadPath } from '../upload';
 import { vehiclePictureUrl } from './vehicle-picture-url';
 import { vehiclesErrorKey } from './vehicles-error-key';
 import { VehiclesErrorCode } from './vehicles.errors';
-import { removeVehiclePictureFn, uploadVehiclePictureFn } from './vehicles.functions';
+import { removeVehiclePictureFn, type VehiclesResult } from './vehicles.functions';
 import { PICTURE_ACCEPT, pictureFileSchema, type PictureId } from './vehicles.schema';
 
 /** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
@@ -35,10 +36,8 @@ export function VehiclePictureForm({
     const form = useAppForm({
         defaultValues: { picture: null as File | null },
         onSubmit: async ({ value, formApi }) => {
-            const body = new FormData();
-            body.append('vehicleId', vehicleId);
-            body.append('picture', value.picture!);
-            const result = await runAction(() => uploadVehiclePictureFn({ data: body }));
+            const path = `${UploadPath.VEHICLE_PICTURE}?${new URLSearchParams({ vehicleId })}`;
+            const result = await runAction(() => postUpload<VehiclesResult<void>>(path, value.picture!));
             if (!result.ok) {
                 placeRefusal(
                     formApi,
