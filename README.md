@@ -39,17 +39,53 @@ The runtime image has a built-in `HEALTHCHECK`: every 30 seconds `docker/app/hea
     - `read_only: true` makes the container's root filesystem read-only. The app writes only to the `uploads` volume, which stays writable, and `migrate` needs to write only to the database (it skips Prisma's optional cache in the home folder), so neither needs a writable `/tmp`. If a later version does, add `tmpfs: [/tmp]` to that service: a temporary folder kept in memory.
     - `cap_drop: [ALL]` removes every Linux capability. Both images run as a non-root user and port `3000` is not a privileged port, so they need none.
     - `security_opt: [no-new-privileges:true]` stops a process from gaining more privileges than it started with, for example through a setuid program.
+- Both services have a memory, CPU and process limit, so an overloaded or attacked app cannot take down the rest of the host. See [Resource limits](#resource-limits).
 - `CAR_LOG_IMAGE` and `CAR_LOG_MIGRATE_IMAGE` choose the images (default `car-log` and `car-log-migrate`), for example `<user>/car-log:1.0.0` and `<user>/car-log:1.0.0-migrations` from Docker Hub. Build or pull both from the same commit or release, so the migrations match the app.
+
+### Resource limits
+
+`compose.production.yaml` limits what each container may take from the host:
+
+| Service   | Memory                       | CPUs                     | Processes and threads |
+| --------- | ---------------------------- | ------------------------ | --------------------- |
+| `app`     | `CAR_LOG_MEMORY_LIMIT`, `2g` | `CAR_LOG_CPU_LIMIT`, `1` | 256                   |
+| `migrate` | `512m`                       | `1`                      | 256                   |
+
+When the app needs more memory than its limit, the kernel stops only its container, and `restart: unless-stopped` starts it again. Requests running at that moment fail; everything else on the host keeps running. On a host with swap, Docker lets the container use as much swap again as its memory limit before that happens.
+
+The default of `2g` leaves room for the heaviest things the app does, one after another. Measured with the default settings, the app takes about 130 MB when idle and at most:
+
+| What the app does                                                                         | Peak memory |
+| ----------------------------------------------------------------------------------------- | ----------- |
+| 40 logins at once (4 passwords are hashed at a time, 64 MiB each)                         | 410 MB      |
+| One HEIC picture of 64 megapixels, uploaded or in an Import                               | 930 MB      |
+| Three such uploads at once                                                                | 1.5 GB      |
+| An Import of a 9 MB Backup with only Refuelings (about 47 000)                            | 1.3 GB      |
+| An Import of a 9 MB Backup with 40 Vehicle pictures                                       | 280 MB      |
+| Four Exports of 24 MB with 120 Vehicle pictures, three of them at once                    | 470 MB      |
+| Logins, a HEIC upload, the Import of Refuelings and an Export, repeated one after another | 2.0 GB      |
+
+The Import with only Refuelings is a stress test: it uses that much memory, but saving so many records takes longer than the 5 seconds a database transaction may take, so it fails and nothing is imported. One with 10 000 Refuelings works.
+
+The last case only just fits, and several of the heaviest ones at the same moment can go over the limit. Raise `CAR_LOG_MEMORY_LIMIT` when:
+
+- you raise `ARGON2_MEMORY`: add 4 times the increase, because up to 4 passwords are hashed at once (for `131072`, 128 MiB, add 256 MB);
+- you raise `BACKUP_MAX_MB`, because the whole Backup is held in memory while it is checked and saved. Each extra MB takes about 5 MB when it is mostly pictures (a 90 MB Backup peaked at 530 MB), but about 120 MB when it is only records. Node.js uses at most about half of the memory limit, and never more than about 2 GB, for such records, so a Backup with more than about 20 MB of records can stop the app whatever the limit is;
+- many Users upload pictures or run an Export or Import at the same time, or the app's container restarts on its own and the host's kernel log (`journalctl -k`) shows that its `node` process was killed for running out of memory, or the app's log ends with `JavaScript heap out of memory`.
+
+Raise `CAR_LOG_CPU_LIMIT` when logins or picture uploads are slow. After changing either, run `docker compose -f compose.production.yaml up -d`.
 
 ### Environment variables in production
 
 The app reads the variables described in [Environment variables](#environment-variables), from the container's environment (there is no `.env` inside the image). In `compose.production.yaml`, `DATABASE_URL`, `REGISTRATION_ENABLED`, `APP_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` and `PASSWORD_PEPPER` must be set, or the stack refuses to start; `UPLOAD_DIR` is fixed to the volume. The stack also reads:
 
-| Variable                | Description                                      | Default             |
-| ----------------------- | ------------------------------------------------ | ------------------- |
-| `TZ`                    | Time zone the server takes "now" from (ADR-0001) | `Europe/Bratislava` |
-| `CAR_LOG_IMAGE`         | Runtime image the stack runs                     | `car-log`           |
-| `CAR_LOG_MIGRATE_IMAGE` | Migration image the stack runs                   | `car-log-migrate`   |
+| Variable                | Description                                                                 | Default             |
+| ----------------------- | --------------------------------------------------------------------------- | ------------------- |
+| `TZ`                    | Time zone the server takes "now" from (ADR-0001)                            | `Europe/Bratislava` |
+| `CAR_LOG_IMAGE`         | Runtime image the stack runs                                                | `car-log`           |
+| `CAR_LOG_MIGRATE_IMAGE` | Migration image the stack runs                                              | `car-log-migrate`   |
+| `CAR_LOG_MEMORY_LIMIT`  | Most memory the app may use, such as `3g` or `1536m`                        | `2g`                |
+| `CAR_LOG_CPU_LIMIT`     | Most CPUs the app may use, such as `2` or `0.5`; not more than the host has | `1`                 |
 
 > **Keep `REGISTRATION_ENABLED=true` for the first run.** The first User ever registered becomes the Admin. Register it, then set `REGISTRATION_ENABLED=false` (unless visitors should keep registering on their own) and run `docker compose -f compose.production.yaml up -d` again. The Admin adds other Users from the Používatelia page.
 
