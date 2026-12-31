@@ -55,19 +55,23 @@ When the app needs more memory than its limit, the kernel stops only its contain
 
 The default of `2g` leaves room for the heaviest things the app does, one after another. Measured with the default settings, the app takes about 130 MB when idle and at most:
 
-| What the app does                                                 | Peak memory |
-| ----------------------------------------------------------------- | ----------- |
-| 40 logins at once (4 passwords are hashed at a time, 64 MiB each) | 410 MB      |
-| One HEIC picture of 64 megapixels, uploaded or in an Import       | 930 MB      |
-| Three such uploads at once                                        | 1.5 GB      |
-| An Import of a 9 MB Backup with only Refuelings (about 47 000)    | 1.3 GB      |
-| All of these kinds of work one after another                      | 2.0 GB      |
+| What the app does                                                                         | Peak memory |
+| ----------------------------------------------------------------------------------------- | ----------- |
+| 40 logins at once (4 passwords are hashed at a time, 64 MiB each)                         | 410 MB      |
+| One HEIC picture of 64 megapixels, uploaded or in an Import                               | 930 MB      |
+| Three such uploads at once                                                                | 1.5 GB      |
+| An Import of a 9 MB Backup with only Refuelings (about 47 000)                            | 1.3 GB      |
+| An Import of a 9 MB Backup with 40 Vehicle pictures                                       | 280 MB      |
+| Four Exports of 24 MB with 120 Vehicle pictures, three of them at once                    | 470 MB      |
+| Logins, a HEIC upload, the Import of Refuelings and an Export, repeated one after another | 2.0 GB      |
 
-Several of the heaviest ones at the same moment can still go over the limit. Raise `CAR_LOG_MEMORY_LIMIT` when:
+The Import with only Refuelings is a stress test: it uses that much memory, but saving so many records takes longer than the 5 seconds a database transaction may take, so it fails and nothing is imported. One with 10 000 Refuelings works.
+
+The last case only just fits, and several of the heaviest ones at the same moment can go over the limit. Raise `CAR_LOG_MEMORY_LIMIT` when:
 
 - you raise `ARGON2_MEMORY`: add 4 times the increase, because up to 4 passwords are hashed at once (for `131072`, 128 MiB, add 256 MB);
-- you raise `BACKUP_MAX_MB`: add about 130 MB for each extra MB, because the whole Backup is held in memory while it is checked and saved. That is for a Backup full of records; one that is mostly pictures needs much less;
-- many Users upload pictures or run an Export or Import at the same time, or the app's container restarts on its own and the host's kernel log (`journalctl -k`) shows that its `node` process was killed for running out of memory.
+- you raise `BACKUP_MAX_MB`, because the whole Backup is held in memory while it is checked and saved. Each extra MB takes about 5 MB when it is mostly pictures (a 90 MB Backup peaked at 530 MB), but about 120 MB when it is only records. Node.js uses at most about half of the memory limit, and never more than about 2 GB, for such records, so a Backup with more than about 20 MB of records can stop the app whatever the limit is;
+- many Users upload pictures or run an Export or Import at the same time, or the app's container restarts on its own and the host's kernel log (`journalctl -k`) shows that its `node` process was killed for running out of memory, or the app's log ends with `JavaScript heap out of memory`.
 
 Raise `CAR_LOG_CPU_LIMIT` when logins or picture uploads are slow. After changing either, run `docker compose -f compose.production.yaml up -d`.
 
