@@ -214,15 +214,17 @@ Tune `rate`, `burst` and `maxretry` to your Users: a person filling in forms sta
 
     Do not go around the proxy, for example through an SSH tunnel to port `3000`: the verification link in the email leads to `APP_URL`, so your browser must reach the app there.
 
-2. Set `REGISTRATION_ENABLED=true` in `.env` and start the stack with `docker compose -f compose.production.yaml up -d`. Open `APP_URL`, register, use the link from the email and log in. Then check on the Používatelia page that you are the Admin and the only User. If you are not, see [below](#someone-else-registered-first).
-3. Set `REGISTRATION_ENABLED=false`, unless visitors should keep registering on their own, and run `docker compose -f compose.production.yaml up -d` again. You can add other Users from the Používatelia page. With Registration left on, every new User waits for your Approval.
+2. Set `REGISTRATION_ENABLED=true` in `.env` and start the stack with `docker compose -f compose.production.yaml up -d`. Open `APP_URL`, register (enter your email, open the link you are sent, then choose a username and password) and log in. Then check on the Používatelia page that you are the Admin and the only User. If you are not, see [below](#someone-else-registered-first).
+3. Set `REGISTRATION_ENABLED=false`, unless visitors should keep registering on their own, and run `docker compose -f compose.production.yaml up -d` again. You can add other Users from the Používatelia page. With Registration left on, everyone who registers waits for your Approval.
 4. Only now remove the `allow` and `deny` lines and reload nginx.
 
 #### Someone else registered first
 
-You can tell by the login refusing you because your User waits for Approval, or by a User you do not know on the Používatelia page. Do not keep using that database. Stop the app and start again with an empty one. **This deletes every User, Vehicle and picture**, so do it only on a new installation:
+You can tell by the login refusing you because your User waits for Approval, by the Používatelia page missing because you are not an Admin, or by an Active User you do not know on that page. An unknown User who is only waiting for Approval registered after you: reject them, and nothing else is needed.
 
-1. Restrict the proxy as in step 1 above.
+Otherwise do not keep using that database. Stop the app and start again with an empty one. **This deletes every User, Vehicle and picture**, so do it only on a new installation:
+
+1. Restrict the proxy as in step 1 of [First run](#first-run).
 2. Stop the stack and delete its `uploads` volume: `docker compose -f compose.production.yaml down -v`.
 3. Drop the database and create it again, connected to the PostgreSQL server as a user who may do that. With the database and its owner both named `carlog`:
 
@@ -231,7 +233,7 @@ You can tell by the login refusing you because your User waits for Approval, or 
     CREATE DATABASE carlog OWNER carlog;
     ```
 
-4. Continue from step 2 above. `migrate` creates the tables again.
+4. Continue from step 2 of [First run](#first-run). `migrate` creates the tables again.
 
 ## For developers
 
