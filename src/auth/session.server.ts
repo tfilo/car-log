@@ -50,8 +50,8 @@ export async function login(input: LoginInput, now: string): Promise<StartedSess
         return await startSession(user, input.password, attempt.userWaiting, now);
     } catch (error) {
         if (isAuthError(error) && attempt.startsWaitMinutes !== null) {
-            // Names nobody and is the same for a User as for nobody. What was typed may be a password in the wrong field.
-            console.warn(`Too many failed logins for one username or email: refusing more for ${attempt.startsWaitMinutes} min`);
+            // Names nobody, and does not say whether a User has what was typed. That may be a password in the wrong field.
+            console.warn(`Too many failed logins: refusing more of the same for ${attempt.startsWaitMinutes} min`);
         }
         throw error;
     }

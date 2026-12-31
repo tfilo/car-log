@@ -36,7 +36,7 @@ const IDENTIFIER_GROUPS = 2 ** 18;
 /**
  * The group of a username or email, in lower case because both are matched regardless of it. The hash is keyed with the
  * password pepper, so nobody without it can work out which identifiers share a group, or test guesses of what was typed
- * against the stored groups. With another pepper, only the running counts of typed identifiers start from zero.
+ * against the stored groups. When the pepper changes, the running counts of typed identifiers start from zero.
  */
 function identifierGroup(identifier: string): number {
     const { pepper } = getEnv().passwordHashing;
@@ -64,8 +64,9 @@ async function lockLimits(tx: Prisma.TransactionClient, keys: string[], now: str
 
 /**
  * Whether the wait of this count is running at `now`. Its end alone does not tell: wall-clock time goes back an hour when
- * daylight saving ends, and a wait from before that would last the extra hour. So one that starts only after `now` does
- * not count. In the repeated hour a wait may then hold once more, when the clock reaches its time again.
+ * daylight saving ends, and a wait from before that would last the extra hour. So one that starts later than
+ * CLOCK_TOLERANCE_MINUTES after `now` does not count. In the repeated hour a wait may then hold once more, when the clock
+ * reaches its time again.
  */
 function isWaiting({ refusedUntil, waitMinutes }: LoginLimit, now: string): boolean {
     if (refusedUntil === null || waitMinutes === null || isReached(refusedUntil, now)) {
@@ -128,8 +129,8 @@ export async function countLoginAttempt(identifier: string, userId: string | und
         // wait longer. The row is written all the same, so that the answer takes as long.
         const { failedAt, waitMinutes, refusedUntil, expiresAt } = userWaiting ? own : withFailure(own, now);
         await tx.loginLimit.update({ where: { key: ownKey }, data: { failedAt, waitMinutes, refusedUntil, expiresAt } });
-        const startedWaits = [typedAfter.waitMinutes, userWaiting ? null : waitMinutes].filter((minutes) => minutes !== null);
-        return { refused: false, userWaiting, startsWaitMinutes: startedWaits.length > 0 ? Math.max(...startedWaits) : null };
+        const ownWaitStarted = userWaiting ? null : waitMinutes;
+        return { refused: false, userWaiting, startsWaitMinutes: Math.max(typedAfter.waitMinutes ?? 0, ownWaitStarted ?? 0) || null };
     });
 }
 

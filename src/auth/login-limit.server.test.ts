@@ -177,6 +177,15 @@ describe('a wait when the clock is set back an hour at the end of daylight savin
         expect(await outcomeOf('eva@example.com', '2026-10-25T02:00:00')).toBe('logged in');
     });
 
+    it('may hold once more when the clock reaches its time again, from a minute before it', async () => {
+        await createTestUser('jana', NOW, { password: PASSWORD });
+        await fail(10, 'jana', '2026-10-25T02:30:00');
+
+        expect(await outcomeOf('jana', '2026-10-25T02:29:00')).toBe(TOO_MANY_FAILED_LOGINS);
+        expect(await outcomeOf('jana', '2026-10-25T02:30:59')).toBe(TOO_MANY_FAILED_LOGINS);
+        expect(await outcomeOf('jana', '2026-10-25T02:28:59')).toBe('logged in');
+    });
+
     it('is not mistaken for that by an attempt that read the clock just before the wait started', async () => {
         await createTestUser('jana', NOW, { password: PASSWORD });
         await fail(10, 'jana', '2026-12-08T10:00:01');
@@ -314,6 +323,16 @@ describe('a username or email that no User has', () => {
 
         // Two counts in one group, and two in another.
         expect(await db.loginLimit.count()).toBe(4);
+    });
+
+    it('is counted in one of 262144 groups, so made-up ones take only so much storage', async () => {
+        for (let i = 0; i < 20; i++) {
+            await fail(1, `made-up-${i}`);
+        }
+
+        const groups = (await db.loginLimit.findMany()).map(({ key }) => Number(key.split(':')[1]));
+        expect(groups).toHaveLength(40);
+        expect(Math.max(...groups)).toBeLessThan(262_144);
     });
 
     it('is still refused once a User with it is created, so that this stays unnoticed', async () => {
@@ -504,7 +523,7 @@ describe('clearLoginLimits at the same moment as an attempt', () => {
 });
 
 describe('the log', () => {
-    const startOfWait = (minutes: number) => [`Too many failed logins for one username or email: refusing more for ${minutes} min`];
+    const startOfWait = (minutes: number) => [`Too many failed logins: refusing more of the same for ${minutes} min`];
 
     it('says that a wait starts, the same for a User as for nobody, and never what was typed', async () => {
         await createTestUser('jana', NOW, { password: PASSWORD });
