@@ -7,9 +7,16 @@ import {
     passwordResetSchema,
     passwordSchema,
     registrationCompleteSchema,
+    registrationStartSchema,
     linkTokenSchema,
     usernameSchema
 } from './auth.schema';
+
+const REQUIRED = 'Toto pole je povinné.';
+const INVALID_TOKEN = 'Neplatný odkaz.';
+
+/** Values that are not a text. */
+const NOT_A_TEXT = [undefined, null, 42, {}];
 
 function errorsOf(schema: z.ZodType, value: unknown): string[] {
     const result = schema.safeParse(value);
@@ -29,8 +36,8 @@ describe('usernameSchema', () => {
         expect(errorsOf(usernameSchema, value)).toContain('Používateľské meno môže obsahovať iba malé písmená a-z, číslice a znaky . _ -');
     });
 
-    it.each([undefined, null, 42])('rejects the non-text value %s as a required field', (value) => {
-        expect(errorsOf(usernameSchema, value)).toEqual(['Toto pole je povinné.']);
+    it.each(NOT_A_TEXT)('rejects the non-text value %s as a required field', (value) => {
+        expect(errorsOf(usernameSchema, value)).toEqual([REQUIRED]);
     });
 });
 
@@ -57,8 +64,8 @@ describe('passwordSchema', () => {
         }
     );
 
-    it.each([undefined, null, 42])('rejects the non-text value %s as a required field', (value) => {
-        expect(errorsOf(passwordSchema, value)).toEqual(['Toto pole je povinné.']);
+    it.each(NOT_A_TEXT)('rejects the non-text value %s as a required field', (value) => {
+        expect(errorsOf(passwordSchema, value)).toEqual([REQUIRED]);
     });
 });
 
@@ -77,8 +84,39 @@ describe('emailSchema', () => {
         ]);
     });
 
-    it.each([undefined, null, 42])('rejects the non-text value %s as a required field', (value) => {
-        expect(errorsOf(emailSchema, value)).toEqual(['Toto pole je povinné.']);
+    it.each(NOT_A_TEXT)('rejects the non-text value %s as a required field', (value) => {
+        expect(errorsOf(emailSchema, value)).toEqual([REQUIRED]);
+    });
+});
+
+describe('every input schema', () => {
+    const password = 'Abcdefghij12';
+    const registration = { token: 'abc', username: 'jana', password, passwordConfirmation: password };
+    const reset = { token: 'abc', password, passwordConfirmation: password };
+    const schemas: [string, z.ZodType, Record<string, string>][] = [
+        ['registrationStartSchema', registrationStartSchema, { email: 'jana@example.com' }],
+        ['linkTokenSchema', linkTokenSchema, { token: 'abc' }],
+        ['registrationCompleteSchema', registrationCompleteSchema, registration],
+        ['passwordResetRequestSchema', passwordResetRequestSchema, { identifier: 'jana' }],
+        ['passwordResetSchema', passwordResetSchema, reset],
+        ['loginSchema', loginSchema, { identifier: 'jana', password }]
+    ];
+    const fields = schemas.flatMap(([name, schema, valid]) => Object.keys(valid).map((field) => ({ name, schema, valid, field })));
+
+    it.each(schemas)('%s rejects an input that is missing or not an object with a clear message', (_, schema) => {
+        for (const value of [undefined, null, 42, 'jana', []]) {
+            expect(schema.safeParse(value).error?.issues).toMatchObject([{ path: [], message: 'Neplatné údaje.' }]);
+        }
+    });
+
+    it.each(fields)('$name rejects a value for $field that is missing or not a text with a clear message', ({ schema, valid, field }) => {
+        const message = field === 'token' ? INVALID_TOKEN : REQUIRED;
+        const withoutField = { ...valid };
+        delete withoutField[field];
+
+        for (const value of [withoutField, ...NOT_A_TEXT.map((notText) => ({ ...valid, [field]: notText }))]) {
+            expect(schema.safeParse(value).error?.issues).toMatchObject([{ path: [field], message }]);
+        }
     });
 });
 
@@ -106,7 +144,7 @@ describe('loginSchema', () => {
         [{ identifier: '   ', password: 'x' }, 'identifier'],
         [{ identifier: 'jana', password: '' }, 'password']
     ])('rejects %j as missing its %s', (value, field) => {
-        expect(loginSchema.safeParse(value).error?.issues).toMatchObject([{ path: [field], message: 'Toto pole je povinné.' }]);
+        expect(loginSchema.safeParse(value).error?.issues).toMatchObject([{ path: [field], message: REQUIRED }]);
     });
 
     it('accepts an identifier of 254 characters and a password of 128 characters', () => {
@@ -119,13 +157,6 @@ describe('loginSchema', () => {
     ])('rejects %j for the length of its %s', (value, field, message) => {
         expect(loginSchema.safeParse(value).error?.issues).toMatchObject([{ path: [field], message }]);
     });
-
-    it.each([
-        [{ identifier: 42, password: 'x' }, 'identifier'],
-        [{ identifier: 'jana' }, 'password']
-    ])('rejects %j for its %s', (value, field) => {
-        expect(loginSchema.safeParse(value).error?.issues).toMatchObject([{ path: [field] }]);
-    });
 });
 
 describe('linkTokenSchema', () => {
@@ -133,8 +164,12 @@ describe('linkTokenSchema', () => {
         expect(errorsOf(linkTokenSchema, { token: 'abc_DEF-123' })).toEqual([]);
     });
 
-    it.each([{ token: '' }, { token: 'a'.repeat(201) }, { token: 42 }, {}])('rejects %j', (value) => {
-        expect(errorsOf(linkTokenSchema, value)).not.toEqual([]);
+    it('accepts a token of 200 characters', () => {
+        expect(errorsOf(linkTokenSchema, { token: 'a'.repeat(200) })).toEqual([]);
+    });
+
+    it.each(['', 'a'.repeat(201)])('rejects the token "%s" for its length', (token) => {
+        expect(errorsOf(linkTokenSchema, { token })).toEqual([INVALID_TOKEN]);
     });
 });
 
@@ -148,7 +183,7 @@ describe('passwordResetRequestSchema', () => {
     });
 
     it.each(['', '   '])('requires a value, rejecting "%s"', (identifier) => {
-        expect(errorsOf(passwordResetRequestSchema, { identifier })).toContain('Toto pole je povinné.');
+        expect(errorsOf(passwordResetRequestSchema, { identifier })).toEqual([REQUIRED]);
     });
 
     it('accepts an identifier of 254 characters and rejects one of 255', () => {
@@ -156,10 +191,6 @@ describe('passwordResetRequestSchema', () => {
         expect(errorsOf(passwordResetRequestSchema, { identifier: 'a'.repeat(255) })).toEqual([
             'Používateľské meno alebo e-mail môže mať najviac 254 znakov.'
         ]);
-    });
-
-    it.each([{}, { identifier: 42 }])('rejects the malformed input %j', (value) => {
-        expect(errorsOf(passwordResetRequestSchema, value)).not.toEqual([]);
     });
 });
 
@@ -182,11 +213,7 @@ describe('passwordResetSchema', () => {
         expect(result.error?.issues).toMatchObject([{ path: ['passwordConfirmation'], message: 'Heslá sa nezhodujú.' }]);
     });
 
-    it.each([
-        { ...valid, token: '' },
-        { ...valid, token: 'a'.repeat(201) },
-        { password: valid.password, passwordConfirmation: valid.password }
-    ])('rejects a missing or malformed token in %j', (value) => {
-        expect(errorsOf(passwordResetSchema, value)).not.toEqual([]);
+    it.each(['', 'a'.repeat(201)])('rejects the token "%s" for its length', (token) => {
+        expect(errorsOf(passwordResetSchema, { ...valid, token })).toEqual([INVALID_TOKEN]);
     });
 });

@@ -58,6 +58,12 @@
     },
     "validation": {
         "required": "Toto pole je povinné.",
+        "input": {
+            "invalid": "Neplatné údaje."
+        },
+        "token": {
+            "invalid": "Neplatný odkaz."
+        },
         "email": {
             "invalid": "Zadajte platnú e-mailovú adresu.",
             "tooLong": "E-mailová adresa môže mať najviac 254 znakov."
